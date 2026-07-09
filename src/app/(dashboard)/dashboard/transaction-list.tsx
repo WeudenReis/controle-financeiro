@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { Trash2, StickyNote, Search, Filter, TrendingUp, TrendingDown, ChevronDown } from 'lucide-react'
+import { deleteLocalTransaction, isLocalMode } from '@/lib/local-data'
 import { createClient } from '@/lib/supabase/client'
 
 interface Props {
@@ -42,7 +43,16 @@ export default function TransactionList({ transactions, onUpdate }: Props) {
   const hasMore = filtered.length > limit
 
   async function handleDelete(id: string) {
+    if (!confirm('Excluir esta transação?')) return
     setDeleting(id)
+
+    if (isLocalMode) {
+      const next = deleteLocalTransaction(id)
+      onUpdate(next)
+      setDeleting(null)
+      return
+    }
+
     const supabase = createClient()
     const { error } = await supabase.from('transactions').delete().eq('id', id)
     if (!error) onUpdate(transactions.filter(t => t.id !== id))
@@ -102,11 +112,11 @@ export default function TransactionList({ transactions, onUpdate }: Props) {
           visible.map(t => (
             <div key={t.id} className="flex items-center gap-3 px-5 py-4 hover:bg-secondary/30 transition-colors group">
               <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                t.type === 'receita' ? 'bg-emerald-500/10' : 'bg-red-500/10'
+                t.type === 'receita' ? 'bg-[var(--p-pos-soft)]' : 'bg-[var(--p-neg-soft)]'
               }`}>
                 {t.type === 'receita'
-                  ? <TrendingUp size={16} className="text-emerald-500" />
-                  : <TrendingDown size={16} className="text-red-500" />
+                  ? <TrendingUp size={16} className="income-text" />
+                  : <TrendingDown size={16} className="expense-text" />
                 }
               </div>
               <div className="flex-1 min-w-0">
@@ -134,7 +144,7 @@ export default function TransactionList({ transactions, onUpdate }: Props) {
               <button
                 onClick={() => handleDelete(t.id)}
                 disabled={deleting === t.id}
-                className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all ml-1 disabled:opacity-50"
+                className="opacity-60 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all ml-1 disabled:opacity-50"
               >
                 {deleting === t.id
                   ? <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin block" />

@@ -6,29 +6,40 @@ import { ReactNode } from 'react'
 
 interface Props {
   title: string
+  subtitle?: string
   icon?: ReactNode
   backHref?: string
+  action?: ReactNode
   children: ReactNode
 }
 
-export default function PageShell({ title, icon, backHref, children }: Props) {
+// Casca editorial full-width das páginas internas (mesmo container da home).
+export default function PageShell({ title, subtitle, backHref, action, children }: Props) {
   return (
     <div className="page-bg min-h-screen">
-      {/* Header da página */}
-      <div className="glass-header sticky top-0 z-30 px-5 py-4">
-        <div className="max-w-2xl mx-auto flex items-center gap-3">
-          {backHref && (
-            <Link href={backHref} className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/5 transition text-muted-foreground">
-              <ArrowLeft size={18} />
-            </Link>
-          )}
-          {icon && <div className="flex-shrink-0">{icon}</div>}
-          <h1 className="text-lg font-bold text-foreground">{title}</h1>
+      <div className="w-full max-w-[1680px] mx-auto px-4 md:px-8 pt-7 pb-10">
+        {/* Título da página */}
+        <div className="flex items-end justify-between gap-4 mb-6">
+          <div className="flex items-center gap-3 min-w-0">
+            {backHref && (
+              <Link
+                href={backHref}
+                className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                style={{ background: 'var(--p-panel)', border: '1px solid var(--p-line2)', color: 'var(--p-ink2)' }}
+              >
+                <ArrowLeft size={18} />
+              </Link>
+            )}
+            <div className="min-w-0">
+              <h1 className="font-display text-[30px] md:text-[40px] leading-[1.05] truncate" style={{ color: 'var(--p-ink)' }}>
+                {title}
+              </h1>
+              {subtitle && <p className="text-[13.5px] mt-0.5" style={{ color: 'var(--p-ink2)' }}>{subtitle}</p>}
+            </div>
+          </div>
+          {action && <div className="shrink-0">{action}</div>}
         </div>
-      </div>
 
-      {/* Conteúdo */}
-      <div className="max-w-2xl mx-auto px-4 pt-5">
         {children}
       </div>
     </div>

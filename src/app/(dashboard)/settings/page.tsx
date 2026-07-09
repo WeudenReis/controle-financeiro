@@ -1,10 +1,12 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { getLocalProfile, getLocalUser, isLocalMode, saveLocalProfile } from '@/lib/local-data'
 import { createClient } from '@/lib/supabase/client'
-import { ArrowLeft, Save, Users, LogOut, User, DollarSign, Mail, CheckCircle2, AlertCircle, Loader2, X, Shield, Eye, EyeOff, ChevronRight, Crown } from 'lucide-react'
+import { ArrowLeft, Save, Users, User, DollarSign, Mail, CheckCircle2, AlertCircle, Loader2, X, Shield, Eye, EyeOff, Crown } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import ConnectBank from '@/components/open-finance/connect-bank'
 
 function Alert({ type, msg, onClose }: { type: 'success' | 'error'; msg: string; onClose?: () => void }) {
   return (
@@ -43,9 +45,23 @@ export default function SettingsPage() {
 
   useEffect(() => {
     async function load() {
+      if (isLocalMode) {
+        const user = getLocalUser()
+        const profile = getLocalProfile()
+        setUserEmail(user.email || 'local@localhost')
+        setUserId(user.id || 'local-user')
+        setFullName(profile.full_name || '')
+        setMonthlyIncome(profile.monthly_income != null ? String(profile.monthly_income) : '')
+        setUserRole(profile.role || 'admin')
+        setIsShared(false)
+        setPartnerName('')
+        setAllUsers([])
+        return
+      }
+
       const supabase = createClient()
       const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { router.push('/login'); return }
+      if (!user) { router.push('/'); return }
       setUserEmail(user.email || '')
       setUserId(user.id)
 
@@ -83,6 +99,19 @@ export default function SettingsPage() {
 
     setSaveLoading(true); setSaveAlert(null)
     try {
+      if (isLocalMode) {
+        saveLocalProfile({
+          id: userId || 'local-user',
+          email: userEmail || 'local@localhost',
+          full_name: fullName.trim(),
+          monthly_income: income,
+          role: userRole || 'admin',
+        })
+        setSaveAlert({ type: 'success', msg: '✅ Perfil salvo no modo local!' })
+        setTimeout(() => router.refresh(), 800)
+        return
+      }
+
       const supabase = createClient()
       const { error } = await supabase
         .from('profiles')
@@ -102,6 +131,11 @@ export default function SettingsPage() {
 
     setShareLoading(true); setShareAlert(null)
     try {
+      if (isLocalMode) {
+        setShareAlert({ type: 'error', msg: 'Compartilhamento com parceiro está desativado no modo local.' })
+        return
+      }
+
       const supabase = createClient()
       // Usa RPC SECURITY DEFINER que bypassa RLS para criar grupo + vincular membros
       const { data, error } = await supabase.rpc('share_with_partner', {
@@ -121,6 +155,11 @@ export default function SettingsPage() {
   }
 
   async function handleRoleChange(targetId: string, newRole: string) {
+    if (isLocalMode) {
+      setRoleAlert({ type: 'error', msg: 'Gestão de papéis indisponível no modo local.' })
+      return
+    }
+
     const supabase = createClient()
     const { error } = await supabase.from('profiles').update({ role: newRole }).eq('id', targetId)
     if (error) { setRoleAlert({ type: 'error', msg: error.message }); return }
@@ -128,190 +167,186 @@ export default function SettingsPage() {
     setRoleAlert({ type: 'success', msg: '✅ Função atualizada!' })
   }
 
-  async function handleLogout() {
-    const supabase = createClient()
-    await supabase.auth.signOut({ scope: 'local' })
-    // Força limpeza da sessão do Google também
-    window.location.href = '/login'
-  }
-
   return (
     <div className="page-bg min-h-screen pb-28 md:pb-10">
-      {/* Header */}
-      <header className="glass-header sticky top-0 z-40">
-        <div className="max-w-2xl mx-auto px-5 py-4 flex items-center gap-3">
-          <Link href="/dashboard" className="p-2 rounded-xl hover:bg-secondary/60 transition text-muted-foreground">
-            <ArrowLeft size={18} />
+      <main className="w-full max-w-[1680px] mx-auto px-4 md:px-8 pt-6 md:pt-8">
+
+        {/* Header editorial (no fluxo — a top bar global já é fixa) */}
+        <div className="flex items-start gap-4 mb-7 md:mb-9">
+          <Link
+            href="/dashboard"
+            aria-label="Voltar ao dashboard"
+            className="mt-1 flex items-center justify-center w-10 h-10 rounded-full transition hover:brightness-110 flex-shrink-0"
+            style={{ background: 'var(--p-panel)', border: '1px solid var(--p-line2)', color: 'var(--p-ink2)' }}
+          >
+            <ArrowLeft size={17} />
           </Link>
-          <div>
-            <h1 className="text-lg font-bold text-foreground">Configurações</h1>
-            <p className="text-xs text-muted-foreground truncate max-w-[200px]">{userEmail}</p>
+          <div className="flex-1 min-w-0">
+            <h1 className="font-display text-[30px] md:text-[40px] leading-tight" style={{ color: 'var(--p-ink)' }}>
+              Configurações
+            </h1>
+            <p className="text-sm mt-0.5 truncate" style={{ color: 'var(--p-ink2)' }}>{userEmail}</p>
           </div>
-          {userRole === 'admin' && (
-            <span className="ml-auto flex items-center gap-1 text-xs font-bold text-amber-500 bg-amber-500/10 px-2.5 py-1 rounded-full border border-amber-500/20">
-              <Crown size={11} /> Admin
+          {!isLocalMode && userRole === 'admin' && (
+            <span
+              className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full flex-shrink-0"
+              style={{ background: 'var(--p-accent-soft)', color: 'var(--p-accent)', border: '1px solid var(--p-line2)' }}
+            >
+              <Crown size={12} /> Admin
             </span>
           )}
         </div>
-      </header>
 
-      <main className="max-w-2xl mx-auto px-4 pt-5 space-y-5">
+        {/* Grid de seções — preenche a largura */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
 
-        {/* Perfil */}
-        <div className="glass-card p-5 space-y-4">
-          <div className="flex items-center gap-2 mb-1">
-            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-              <User size={15} className="text-primary" />
+          {/* Perfil */}
+          <div className="glass-card p-5 md:p-6 space-y-5">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: 'var(--p-accent-soft)' }}>
+                <User size={15} style={{ color: 'var(--p-accent)' }} />
+              </div>
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em]" style={{ color: 'var(--p-ink2)' }}>Meu Perfil</h2>
             </div>
-            <h2 className="font-bold text-foreground">Meu Perfil</h2>
+
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] mb-1.5" style={{ color: 'var(--p-ink2)' }}>Nome completo</label>
+              <div className="flex items-center gap-2.5 px-3 py-3 rounded-xl border-2 border-[var(--p-line)] bg-[var(--p-card2)] focus-within:border-[var(--p-accent)] focus-within:ring-2 focus-within:ring-[var(--p-accent-soft)] transition">
+                <User size={15} className="flex-shrink-0" style={{ color: 'var(--p-muted)' }} />
+                <input
+                  type="text"
+                  placeholder="Seu nome"
+                  value={fullName}
+                  onChange={e => setFullName(e.target.value)}
+                  className="flex-1 bg-transparent outline-none text-sm placeholder:text-[var(--p-muted)]"
+                  style={{ color: 'var(--p-ink)' }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] mb-1.5" style={{ color: 'var(--p-ink2)' }}>Renda mensal (R$)</label>
+              <div className="flex items-center gap-2.5 px-3 py-3 rounded-xl border-2 border-[var(--p-line)] bg-[var(--p-card2)] focus-within:border-[var(--p-accent)] focus-within:ring-2 focus-within:ring-[var(--p-accent-soft)] transition">
+                <DollarSign size={15} className="flex-shrink-0" style={{ color: 'var(--p-muted)' }} />
+                <input
+                  type={showIncome ? 'text' : 'password'}
+                  placeholder="Ex: 3500"
+                  value={monthlyIncome}
+                  onChange={e => { const v = e.target.value; if(v===''||/^\d*[,.]?\d{0,2}$/.test(v)) setMonthlyIncome(v) }}
+                  inputMode="decimal"
+                  className="flex-1 bg-transparent outline-none text-sm placeholder:text-[var(--p-muted)]"
+                  style={{ color: 'var(--p-ink)' }}
+                />
+                <button onClick={() => setShowIncome(v => !v)} className="transition hover:text-[var(--p-ink)]" style={{ color: 'var(--p-muted)' }}>
+                  {showIncome ? <EyeOff size={14}/> : <Eye size={14}/>}
+                </button>
+              </div>
+              <p className="text-[11px] mt-1.5 ml-1" style={{ color: 'var(--p-muted)' }}>Essa renda aparece no dashboard como base de comparação com suas despesas.</p>
+            </div>
+
+            {saveAlert && <Alert type={saveAlert.type} msg={saveAlert.msg} onClose={() => setSaveAlert(null)} />}
+
+            <button onClick={handleSave} disabled={saveLoading} className="btn-primary w-full justify-center">
+              {saveLoading ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+              {saveLoading ? 'Salvando...' : 'Salvar perfil'}
+            </button>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1.5">Nome completo</label>
-            <div className="flex items-center gap-2.5 px-3 py-3 rounded-xl border bg-white/60 dark:bg-white/4 border-border focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition">
-              <User size={15} className="text-muted-foreground flex-shrink-0" />
-              <input
-                type="text"
-                placeholder="Seu nome"
-                value={fullName}
-                onChange={e => setFullName(e.target.value)}
-                className="flex-1 bg-transparent outline-none text-sm text-foreground placeholder:text-muted-foreground"
-              />
+          {/* Conexão com parceiro */}
+          <div className="glass-card p-5 md:p-6 space-y-5">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(197, 139, 90, .14)' }}>
+                <Users size={15} style={{ color: 'var(--p-accent2)' }} />
+              </div>
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em]" style={{ color: 'var(--p-ink2)' }}>Conexão Familiar</h2>
+              {isShared && (
+                <span className="ml-auto text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">Ativo</span>
+              )}
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1.5">Renda mensal (R$)</label>
-            <div className="flex items-center gap-2.5 px-3 py-3 rounded-xl border bg-white/60 dark:bg-white/4 border-border focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition">
-              <DollarSign size={15} className="text-muted-foreground flex-shrink-0" />
-              <input
-                type={showIncome ? 'text' : 'password'}
-                placeholder="Ex: 3500"
-                value={monthlyIncome}
-                onChange={e => { const v = e.target.value; if(v===''||/^\d*[,.]?\d{0,2}$/.test(v)) setMonthlyIncome(v) }}
-                inputMode="decimal"
-                className="flex-1 bg-transparent outline-none text-sm text-foreground placeholder:text-muted-foreground"
-              />
-              <button onClick={() => setShowIncome(v => !v)} className="text-muted-foreground hover:text-foreground transition">
-                {showIncome ? <EyeOff size={14}/> : <Eye size={14}/>}
-              </button>
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-1.5 ml-1">💡 Essa renda aparece no dashboard como base de comparação com suas despesas.</p>
-          </div>
-
-          {saveAlert && <Alert type={saveAlert.type} msg={saveAlert.msg} onClose={() => setSaveAlert(null)} />}
-
-          <button onClick={handleSave} disabled={saveLoading} className="btn-primary w-full justify-center py-3 rounded-xl gap-2">
-            {saveLoading ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-            {saveLoading ? 'Salvando...' : 'Salvar perfil'}
-          </button>
-        </div>
-
-        {/* Conexão com parceiro */}
-        <div className="glass-card p-5 space-y-4">
-          <div className="flex items-center gap-2 mb-1">
-            <div className="w-8 h-8 rounded-xl bg-blue-500/10 flex items-center justify-center">
-              <Users size={15} className="text-blue-500" />
-            </div>
-            <h2 className="font-bold text-foreground">Conexão Familiar</h2>
-            {isShared && (
-              <span className="ml-auto text-xs font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-full">Ativo</span>
+            {isShared ? (
+              <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-4 text-sm text-emerald-700 dark:text-emerald-400">
+                Conectado com <strong>{partnerName}</strong>. Vocês compartilham as finanças.
+              </div>
+            ) : (
+              <div className="bg-amber-500/10 border border-amber-500/15 rounded-xl p-3 text-xs text-amber-700 dark:text-amber-400">
+                <strong>Como funciona:</strong> Seu parceiro(a) precisa ter feito login no app com o e-mail Google antes de ser conectado.
+              </div>
             )}
+
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] mb-1.5" style={{ color: 'var(--p-ink2)' }}>E-mail do parceiro(a)</label>
+              <div className="flex items-center gap-2.5 px-3 py-3 rounded-xl border-2 border-[var(--p-line)] bg-[var(--p-card2)] focus-within:border-[var(--p-accent)] focus-within:ring-2 focus-within:ring-[var(--p-accent-soft)] transition">
+                <Mail size={15} className="flex-shrink-0" style={{ color: 'var(--p-muted)' }} />
+                <input
+                  type="email"
+                  placeholder="email@exemplo.com"
+                  value={partnerEmail}
+                  onChange={e => setPartnerEmail(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && handleShare()}
+                  className="flex-1 bg-transparent outline-none text-sm placeholder:text-[var(--p-muted)]"
+                  style={{ color: 'var(--p-ink)' }}
+                />
+              </div>
+            </div>
+
+            {shareAlert && <Alert type={shareAlert.type} msg={shareAlert.msg} onClose={() => setShareAlert(null)} />}
+
+            <button onClick={handleShare} disabled={shareLoading} className="btn-secondary w-full justify-center">
+              {shareLoading ? <Loader2 size={16} className="animate-spin" /> : <Users size={16} />}
+              {shareLoading ? 'Conectando...' : 'Compartilhar com parceiro(a)'}
+            </button>
           </div>
 
-          {isShared ? (
-            <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-4 text-sm text-emerald-700 dark:text-emerald-400">
-              ✅ Conectado com <strong>{partnerName}</strong>. Vocês compartilham as finanças.
-            </div>
-          ) : (
-            <div className="bg-amber-500/8 border border-amber-500/15 rounded-xl p-3 text-xs text-amber-700 dark:text-amber-400">
-              💡 <strong>Como funciona:</strong> Seu parceiro(a) precisa ter feito login no app com o e-mail Google antes de ser conectado.
+          {/* Painel Admin — só visível para admin */}
+          {!isLocalMode && userRole === 'admin' && (
+            <div className="glass-card p-5 md:p-6 space-y-5 lg:col-span-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: 'var(--p-accent-soft)' }}>
+                  <Shield size={15} style={{ color: 'var(--p-accent)' }} />
+                </div>
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em]" style={{ color: 'var(--p-ink2)' }}>Painel Admin</h2>
+                <Crown size={14} className="ml-1" style={{ color: 'var(--p-accent)' }} />
+              </div>
+
+              <p className="text-xs" style={{ color: 'var(--p-muted)' }}>Gerencie os papéis de todos os usuários da plataforma.</p>
+
+              {roleAlert && <Alert type={roleAlert.type} msg={roleAlert.msg} onClose={() => setRoleAlert(null)} />}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {allUsers.map(u => (
+                  <div key={u.id} className="flex items-center gap-3 p-3 rounded-xl bg-secondary/30 hover:bg-secondary/50 transition">
+                    <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
+                      <span className="text-xs font-bold text-primary-foreground">{(u.full_name || u.email || '?')[0].toUpperCase()}</span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold truncate" style={{ color: 'var(--p-ink)' }}>{u.full_name || '—'}</p>
+                      <p className="text-xs truncate" style={{ color: 'var(--p-muted)' }}>{u.email}</p>
+                    </div>
+                    <select
+                      value={u.role || 'user'}
+                      onChange={e => handleRoleChange(u.id, e.target.value)}
+                      disabled={u.id === userId} // admin não muda seu próprio role
+                      className="text-xs px-2 py-1.5 rounded-lg border border-border bg-secondary/50 text-foreground outline-none disabled:opacity-40"
+                    >
+                      <option value="user">Usuário</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                  </div>
+                ))}
+                {allUsers.length === 0 && (
+                  <p className="text-xs text-center py-4 md:col-span-2" style={{ color: 'var(--p-muted)' }}>Carregando usuários...</p>
+                )}
+              </div>
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1.5">E-mail do parceiro(a)</label>
-            <div className="flex items-center gap-2.5 px-3 py-3 rounded-xl border bg-white/60 dark:bg-white/4 border-border focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition">
-              <Mail size={15} className="text-muted-foreground flex-shrink-0" />
-              <input
-                type="email"
-                placeholder="email@exemplo.com"
-                value={partnerEmail}
-                onChange={e => setPartnerEmail(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleShare()}
-                className="flex-1 bg-transparent outline-none text-sm text-foreground placeholder:text-muted-foreground"
-              />
-            </div>
+          {/* Open Finance */}
+          <div className="lg:col-span-2">
+            <ConnectBank />
           </div>
 
-          {shareAlert && <Alert type={shareAlert.type} msg={shareAlert.msg} onClose={() => setShareAlert(null)} />}
-
-          <button onClick={handleShare} disabled={shareLoading} className="btn-secondary w-full justify-center py-3 rounded-xl gap-2">
-            {shareLoading ? <Loader2 size={16} className="animate-spin" /> : <Users size={16} />}
-            {shareLoading ? 'Conectando...' : 'Compartilhar com parceiro(a)'}
-          </button>
         </div>
-
-        {/* Painel Admin — só visível para admin */}
-        {userRole === 'admin' && (
-          <div className="glass-card p-5 space-y-4">
-            <div className="flex items-center gap-2 mb-1">
-              <div className="w-8 h-8 rounded-xl bg-amber-500/10 flex items-center justify-center">
-                <Shield size={15} className="text-amber-500" />
-              </div>
-              <h2 className="font-bold text-foreground">Painel Admin</h2>
-              <Crown size={14} className="text-amber-500 ml-1" />
-            </div>
-
-            <p className="text-xs text-muted-foreground">Gerencie os papéis de todos os usuários da plataforma.</p>
-
-            {roleAlert && <Alert type={roleAlert.type} msg={roleAlert.msg} onClose={() => setRoleAlert(null)} />}
-
-            <div className="space-y-2">
-              {allUsers.map(u => (
-                <div key={u.id} className="flex items-center gap-3 p-3 rounded-xl bg-secondary/30 hover:bg-secondary/50 transition">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary/20 to-cyan-400/20 flex items-center justify-center flex-shrink-0">
-                    <span className="text-xs font-bold text-primary">{(u.full_name || u.email || '?')[0].toUpperCase()}</span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-foreground truncate">{u.full_name || '—'}</p>
-                    <p className="text-xs text-muted-foreground truncate">{u.email}</p>
-                  </div>
-                  <select
-                    value={u.role || 'user'}
-                    onChange={e => handleRoleChange(u.id, e.target.value)}
-                    disabled={u.id === userId} // admin não muda seu próprio role
-                    className="text-xs px-2 py-1.5 rounded-lg border border-border bg-secondary/50 text-foreground outline-none disabled:opacity-40"
-                  >
-                    <option value="user">Usuário</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </div>
-              ))}
-              {allUsers.length === 0 && (
-                <p className="text-xs text-muted-foreground text-center py-4">Carregando usuários...</p>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Sair */}
-        <div className="glass-card p-5">
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-destructive/8 text-destructive transition group"
-          >
-            <div className="flex items-center gap-3">
-              <LogOut size={17} />
-              <div className="text-left">
-                <p className="text-sm font-semibold">Sair da conta</p>
-                <p className="text-xs text-muted-foreground">Desconectar de {userEmail}</p>
-              </div>
-            </div>
-            <ChevronRight size={16} className="text-muted-foreground group-hover:translate-x-0.5 transition" />
-          </button>
-        </div>
-
       </main>
     </div>
   )

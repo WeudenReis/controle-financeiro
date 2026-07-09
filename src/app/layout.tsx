@@ -1,15 +1,29 @@
 import type { Metadata, Viewport } from 'next'
+import { Instrument_Sans, Instrument_Serif } from 'next/font/google'
 import './globals.css'
 import { ThemeProvider } from '@/components/theme-provider'
 
+const instrumentSans = Instrument_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans-app',
+})
+
+const instrumentSerif = Instrument_Serif({
+  subsets: ['latin'],
+  weight: ['400'],
+  style: ['normal', 'italic'],
+  variable: '--font-serif-app',
+})
+
 export const metadata: Metadata = {
-  title: 'Dashboard Financeiro',
-  description: 'Controle financeiro pessoal mobile',
+  title: 'Poupi — Finanças',
+  description: 'Controle financeiro pessoal, elegante e sem esforço',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Finanças'
+    title: 'Poupi'
   },
   formatDetection: {
     telephone: false
@@ -17,7 +31,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#1a1a2e',
+  themeColor: '#12211B',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -31,11 +45,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
-      <body>
+      <body className={`${instrumentSans.variable} ${instrumentSerif.variable}`}>
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
-          enableSystem
+          defaultTheme="dark"
+          enableSystem={false}
           disableTransitionOnChange
         >
           {children}

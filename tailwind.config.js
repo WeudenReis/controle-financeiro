@@ -54,8 +54,8 @@ module.exports = {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        inter: ['Inter', 'sans-serif'],
-        sora: ['Sora', 'sans-serif'],
+        sans: ['var(--font-sans-app)', 'Instrument Sans', 'system-ui', 'sans-serif'],
+        display: ['var(--font-serif-app)', 'Instrument Serif', 'Georgia', 'serif'],
       },
       backdropFilter: {
         none: 'none',

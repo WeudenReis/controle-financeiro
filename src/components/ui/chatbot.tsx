@@ -53,8 +53,8 @@ export default function Chatbot({ context, inline, open: openProp, onOpenChange 
     <div className={`${inline ? 'w-full' : 'fixed bottom-20 right-4 md:bottom-6 md:right-6 z-50 w-[calc(100vw-2rem)] max-w-sm'} h-[420px] glass-card shadow-2xl flex flex-col overflow-hidden animate-slideUp`}>
       <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-primary/5 flex-shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary to-cyan-400 flex items-center justify-center shadow-sm">
-            <Sparkles size={14} className="text-white" />
+          <div className="w-8 h-8 rounded-xl flex items-center justify-center shadow-sm" style={{ background: 'var(--p-accent)' }}>
+            <Sparkles size={14} style={{ color: 'var(--p-accent-ink)' }} />
           </div>
           <div>
             <span className="text-sm font-bold text-foreground block leading-none">Assistente IA</span>
@@ -70,7 +70,7 @@ export default function Chatbot({ context, inline, open: openProp, onOpenChange 
         {msgs.map(m => (
           <div key={m.id} className={`flex ${m.sender === "user" ? "justify-end" : "justify-start"} gap-2`}>
             {m.sender === "bot" && (
-              <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-primary/20 to-cyan-400/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <div className="w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: 'var(--p-accent-soft)' }}>
                 <Bot size={12} className="text-primary" />
               </div>
             )}
@@ -85,7 +85,7 @@ export default function Chatbot({ context, inline, open: openProp, onOpenChange 
         ))}
         {loading && (
           <div className="flex justify-start gap-2">
-            <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-primary/20 to-cyan-400/20 flex items-center justify-center flex-shrink-0">
+            <div className="w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'var(--p-accent-soft)' }}>
               <Bot size={12} className="text-primary" />
             </div>
             <div className="bg-secondary px-4 py-3 rounded-2xl rounded-bl-sm flex gap-1.5 items-center">
@@ -125,7 +125,8 @@ export default function Chatbot({ context, inline, open: openProp, onOpenChange 
       {!inline && !open && (
         <button
           onClick={() => setOpen(true)}
-          className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-50 w-[52px] h-[52px] bg-gradient-to-br from-primary to-cyan-500 hover:opacity-90 text-white rounded-full shadow-lg shadow-primary/30 flex items-center justify-center transition-all active:scale-95 animate-pulseGlow"
+          className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-50 w-[52px] h-[52px] rounded-full flex items-center justify-center transition-all active:translate-y-[3px]"
+          style={{ background: 'var(--p-accent)', color: 'var(--p-accent-ink)', boxShadow: '0 5px 0 var(--p-lip)' }}
           aria-label="Abrir assistente IA"
         >
           <Sparkles size={22} />

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { getLocalTransactions, isLocalMode } from '@/lib/local-data'
 import { createClient } from '@/lib/supabase/client'
 import { Calendar, Plus, Trash2, Loader2, ChevronDown, Target } from 'lucide-react'
 import PageShell from '@/components/layout/page-shell'
@@ -81,7 +82,10 @@ function CustomSelect({
 export default function PlanningPage() {
   const [txs, setTxs] = useState<any[]>([])
   const [budgets, setBudgets] = useState<Budget[]>([])
-  const [form, setForm] = useState({ category: 'Alimentação', limit: '', month: new Date().toISOString().slice(0, 7) })
+  const [form, setForm] = useState(() => {
+    const d = new Date()
+    return { category: 'Alimentação', limit: '', month: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
+  })
   const [showForm, setShowForm] = useState(false)
   const [loading, setLoading] = useState(true)
 
@@ -95,6 +99,11 @@ export default function PlanningPage() {
   }, [])
 
   async function load() {
+    if (isLocalMode) {
+      setTxs(getLocalTransactions())
+      return
+    }
+
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
@@ -105,7 +114,7 @@ export default function PlanningPage() {
   function save(b: Budget[]) { setBudgets(b); localStorage.setItem('finance_budgets', JSON.stringify(b)) }
 
   function addBudget() {
-    if (!form.limit || parseFloat(form.limit) <= 0) return
+    if (!(parseFloat(form.limit.replace(',', '.')) > 0)) return
     const cat = CATS.find(c => c.name === form.category)
     const b: Budget = {
       id: Date.now().toString(),
@@ -128,6 +137,13 @@ export default function PlanningPage() {
   const monthBudgets = budgets.filter(b => b.month === form.month)
   const totalBudget = monthBudgets.reduce((s, b) => s + b.limit, 0)
   const totalSpent = monthBudgets.reduce((s, b) => s + getSpent(b.category), 0)
+  const totalOver = totalSpent > totalBudget
+  const totalPct = totalBudget > 0 ? Math.min((totalSpent / totalBudget) * 100, 100) : 0
+  const totalRemaining = totalBudget - totalSpent
+  const monthLabel = (() => {
+    try { return new Date(form.month + '-01T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) }
+    catch { return form.month }
+  })()
 
   if (loading) return (
     <PageShell title="Planejamento" icon={<Calendar size={20} className="text-primary" />}>
@@ -137,142 +153,190 @@ export default function PlanningPage() {
 
   return (
     <PageShell title="Planejamento" icon={<Calendar size={20} className="text-primary" />}>
-      <div className="space-y-4 pb-24 md:pb-6">
+      <div className="space-y-5 pb-24 md:pb-6">
 
-        {/* Seletor de mês */}
-        <div className="glass-card p-4 flex items-center gap-3">
-          <Calendar size={15} className="text-primary flex-shrink-0" />
-          <label className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Mês de referência</label>
-          <input
-            type="month"
-            value={form.month}
-            onChange={e => setForm(f => ({ ...f, month: e.target.value }))}
-            className="ml-auto text-sm font-semibold text-foreground bg-transparent border-none outline-none"
-          />
-        </div>
-
-        {/* Resumo total */}
-        {monthBudgets.length > 0 && (
-          <div className="glass-card p-4 space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Orçamento total</span>
-              <span className={`text-sm font-bold ${totalSpent > totalBudget ? 'text-red-500' : 'text-primary'}`}>
-                {fmt(totalSpent)} / {fmt(totalBudget)}
-              </span>
+        {/* Resumo do orçamento total — destaque full-width */}
+        <div className="glass-card p-6 md:p-8">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            {/* Totais */}
+            <div className="min-w-0 space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Orçamento total</span>
+                <span className="text-[11px] font-medium capitalize" style={{ color: 'var(--p-accent)' }}>· {monthLabel}</span>
+              </div>
+              {monthBudgets.length > 0 ? (
+                <>
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span className={`font-display text-4xl md:text-5xl leading-none ${totalOver ? 'expense-text' : 'text-foreground'}`}>
+                      {fmt(totalSpent)}
+                    </span>
+                    <span className="font-display text-lg text-muted-foreground">/ {fmt(totalBudget)}</span>
+                  </div>
+                  <p className="text-sm font-medium">
+                    {totalOver ? (
+                      <span className="expense-text">Você ultrapassou o limite em {fmt(Math.abs(totalRemaining))}</span>
+                    ) : (
+                      <span className="text-muted-foreground">
+                        Restam <span className="font-display" style={{ color: 'var(--p-pos)' }}>{fmt(totalRemaining)}</span> para gastar este mês
+                      </span>
+                    )}
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground pt-1">Nenhum limite definido para este mês ainda.</p>
+              )}
             </div>
-            <div className="h-2 bg-secondary rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all ${totalSpent > totalBudget ? 'bg-red-500' : 'bg-gradient-to-r from-primary to-cyan-400'}`}
-                style={{ width: `${Math.min((totalSpent / totalBudget) * 100, 100)}%` }}
-              />
+
+            {/* Seletor de mês + barra */}
+            <div className="w-full lg:w-[400px] space-y-3 flex-shrink-0">
+              <label className="flex items-center gap-2.5 px-4 py-3 rounded-2xl border border-border bg-secondary/40 hover:bg-secondary/60 transition cursor-pointer">
+                <Calendar size={15} style={{ color: 'var(--p-accent)' }} className="flex-shrink-0" />
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Mês</span>
+                <input
+                  type="month"
+                  value={form.month}
+                  onChange={e => setForm(f => ({ ...f, month: e.target.value }))}
+                  className="ml-auto text-sm font-semibold text-foreground bg-transparent border-none outline-none"
+                />
+              </label>
+
+              {monthBudgets.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="h-3 rounded-full overflow-hidden" style={{ background: totalOver ? 'var(--p-neg-soft)' : 'var(--p-accent-soft)' }}>
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{ width: `${totalPct}%`, background: totalOver ? 'var(--p-neg)' : 'var(--p-accent)' }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[11px] text-muted-foreground">
+                    <span>{monthBudgets.length} {monthBudgets.length === 1 ? 'categoria' : 'categorias'}</span>
+                    <span className="font-display">{Math.round(totalPct)}% utilizado</span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
-        )}
+        </div>
 
-        {/* Botão adicionar */}
-        <button
-          onClick={() => setShowForm(v => !v)}
-          className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-all border-2 ${
-            showForm
-              ? 'border-destructive/30 bg-destructive/8 text-destructive'
-              : 'border-primary/30 bg-primary/8 text-primary hover:bg-primary/12'
-          }`}
-        >
-          <Plus size={16} className={showForm ? 'rotate-45 transition-transform' : 'transition-transform'} />
-          {showForm ? 'Cancelar' : 'Definir orçamento'}
-        </button>
+        {/* Cabeçalho da seção + botão adicionar */}
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-lg font-display text-foreground">Orçamentos por categoria</h2>
+          <button
+            onClick={() => setShowForm(v => !v)}
+            className={showForm ? 'btn-secondary' : 'btn-primary'}
+          >
+            <Plus size={16} className={showForm ? 'rotate-45 transition-transform' : 'transition-transform'} />
+            {showForm ? 'Cancelar' : 'Definir orçamento'}
+          </button>
+        </div>
 
         {/* Formulário */}
         {showForm && (
-          <div className="glass-card p-5 space-y-4 animate-slideUp">
-            <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-              <Target size={15} className="text-primary" /> Novo orçamento
+          <div className="glass-card p-5 md:p-6 animate-slideUp">
+            <h3 className="text-sm font-bold text-foreground flex items-center gap-2 mb-4">
+              <Target size={15} style={{ color: 'var(--p-accent)' }} /> Novo orçamento
             </h3>
-
-            <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1.5">Categoria</label>
-              <CustomSelect
-                value={form.category}
-                onChange={v => setForm(f => ({ ...f, category: v }))}
-                options={CATS.map(c => ({ value: c.name, label: c.name, emoji: c.emoji }))}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1.5">Limite (R$)</label>
-              <div className="flex items-center gap-2 px-3 py-3 rounded-xl border border-border bg-secondary/40 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition">
-                <span className="text-muted-foreground text-sm font-bold">R$</span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="0,00"
-                  value={form.limit}
-                  onChange={e => { const v = e.target.value; if (v === '' || /^\d*[,.]?\d{0,2}$/.test(v)) setForm(f => ({ ...f, limit: v })) }}
-                  className="flex-1 bg-transparent outline-none text-sm font-semibold text-foreground placeholder:text-muted-foreground"
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-4 md:items-end">
+              <div>
+                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1.5">Categoria</label>
+                <CustomSelect
+                  value={form.category}
+                  onChange={v => setForm(f => ({ ...f, category: v }))}
+                  options={CATS.map(c => ({ value: c.name, label: c.name, emoji: c.emoji }))}
                 />
               </div>
-            </div>
 
-            <button
-              type="button"
-              onClick={addBudget}
-              disabled={!form.limit || parseFloat(form.limit) <= 0}
-              className="btn-primary w-full justify-center disabled:opacity-40"
-            >
-              <Plus size={16} /> Salvar orçamento
-            </button>
+              <div>
+                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1.5">Limite (R$)</label>
+                <div className="flex items-center gap-2 px-3 py-3 rounded-xl border border-border bg-secondary/40 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition">
+                  <span className="text-muted-foreground text-sm font-bold">R$</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    value={form.limit}
+                    onChange={e => { const v = e.target.value; if (v === '' || /^\d*[,.]?\d{0,2}$/.test(v)) setForm(f => ({ ...f, limit: v })) }}
+                    className="flex-1 bg-transparent outline-none text-sm font-display font-semibold text-foreground placeholder:text-muted-foreground"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={addBudget}
+                disabled={!(parseFloat(form.limit.replace(',', '.')) > 0)}
+                className="btn-primary justify-center disabled:opacity-40 md:w-auto"
+              >
+                <Plus size={16} /> Salvar
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Lista de orçamentos */}
+        {/* Grid de orçamentos */}
         {monthBudgets.length === 0 ? (
-          <div className="glass-card p-10 text-center text-muted-foreground">
+          <div className="glass-card p-12 text-center text-muted-foreground">
             <div className="text-4xl mb-3">🗓️</div>
-            <p className="font-medium text-sm">Nenhum orçamento para este mês</p>
-            <p className="text-xs mt-1 opacity-70">Defina limites por categoria acima</p>
+            <p className="font-display text-lg text-foreground">Nenhum orçamento para este mês</p>
+            <p className="text-sm mt-1 opacity-70">Defina limites por categoria para acompanhar seus gastos.</p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
             {monthBudgets.map(b => {
               const spent = getSpent(b.category)
               const pct = Math.min((spent / b.limit) * 100, 100)
               const over = spent > b.limit
+              const remaining = b.limit - spent
+              const barColor = over ? 'var(--p-neg)' : pct > 80 ? 'var(--p-accent3)' : 'var(--p-accent)'
               return (
-                <div key={b.id} className="glass-card p-4 space-y-3">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-2xl flex items-center justify-center text-lg flex-shrink-0 ${over ? 'bg-red-500/12' : 'bg-primary/10'}`}>
-                      {b.emoji}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-bold text-foreground">{b.category}</p>
-                        <button
-                          onClick={() => save(budgets.filter(x => x.id !== b.id))}
-                          className="p-1 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition opacity-0 group-hover:opacity-100"
-                        >
-                          <Trash2 size={13} />
-                        </button>
+                <div key={b.id} className="glass-card p-5 flex flex-col gap-4">
+                  {/* Cabeçalho do card */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className="w-11 h-11 rounded-2xl flex items-center justify-center text-xl flex-shrink-0"
+                        style={{ background: over ? 'var(--p-neg-soft)' : 'var(--p-accent-soft)' }}
+                      >
+                        {b.emoji}
                       </div>
-                      <p className={`text-xs mt-0.5 font-medium ${over ? 'text-red-500' : 'text-muted-foreground'}`}>
-                        {fmt(spent)} de {fmt(b.limit)} {over && '— Acima do limite!'}
-                      </p>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-foreground truncate">{b.category}</p>
+                        <p className={`text-xs mt-0.5 ${over ? 'expense-text font-medium' : 'text-muted-foreground'}`}>
+                          {over ? 'Acima do limite' : `${Math.round(pct)}% utilizado`}
+                        </p>
+                      </div>
                     </div>
                     <button
-                      onClick={() => save(budgets.filter(x => x.id !== b.id))}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition"
+                      onClick={() => {
+                        if (!confirm('Excluir este orçamento?')) return
+                        save(budgets.filter(x => x.id !== b.id))
+                      }}
+                      className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition flex-shrink-0"
                     >
                       <Trash2 size={14} />
                     </button>
                   </div>
 
-                  <div className="space-y-1">
-                    <div className="h-2 bg-secondary rounded-full overflow-hidden">
+                  {/* Valores */}
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <span className={`font-display text-2xl leading-none ${over ? 'expense-text' : 'text-foreground'}`}>{fmt(spent)}</span>
+                    <span className="font-display text-sm text-muted-foreground">de {fmt(b.limit)}</span>
+                  </div>
+
+                  {/* Barra de progresso */}
+                  <div className="space-y-1.5 mt-auto">
+                    <div className="h-2.5 rounded-full overflow-hidden" style={{ background: over ? 'var(--p-neg-soft)' : 'var(--p-accent-soft)' }}>
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${over ? 'bg-red-500' : pct > 80 ? 'bg-amber-400' : 'bg-gradient-to-r from-primary to-cyan-400'}`}
-                        style={{ width: `${pct}%` }}
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{ width: `${pct}%`, background: barColor }}
                       />
                     </div>
-                    <p className="text-[11px] text-muted-foreground text-right">{Math.round(pct)}% utilizado</p>
+                    <div className="flex justify-between text-[11px]">
+                      <span className={over ? 'expense-text font-medium' : 'text-muted-foreground'}>
+                        {over ? `+${fmt(Math.abs(remaining))}` : `Restam ${fmt(Math.max(remaining, 0))}`}
+                      </span>
+                      <span className="font-display text-muted-foreground">{Math.round(pct)}%</span>
+                    </div>
                   </div>
                 </div>
               )
