@@ -160,7 +160,7 @@ describe('classificação', () => {
     expect(row.date < bar.date.slice(0, 10)).toBe(true)
   })
 
-  it('categoria em português quando existe, original quando não, "Outros" sem categoria', async () => {
+  it('leva a categoria da Pluggy para a do app, original quando não conhece, "Outros" sem categoria', async () => {
     await ctx.control({
       extras: [
         raw({ id: 'x-sem-categoria', description: 'COISA SEM CATEGORIA', category: null, categoryId: null, amount: -5.5 }),
@@ -172,18 +172,18 @@ describe('classificação', () => {
     expect(await cat('x-sem-categoria')).toBe('Outros')
     expect(await cat('x-so-ingles')).toBe('Pets')
     const sup = (await all()).find(r => r.description.includes('BRETAS'))!
-    expect(sup.category).toBe('Supermercado')
+    expect(sup.category).toBe('Mercado')
   })
 
   it('aplica as regras de categoria do dono na importação', async () => {
     const key = normalizeDescription('NETFLIX.COM', 'Netflix')
-    await db.insert(categoryRules).values({ key, type: 'despesa', category: 'Assinaturas' })
+    await db.insert(categoryRules).values({ key, type: 'despesa', category: 'Lazer' })
     await runSync(db, force)
     const netflix = (await all()).filter(r => r.description === 'NETFLIX.COM')
     expect(netflix.length).toBeGreaterThan(3)
-    expect(netflix.every(r => r.category === 'Assinaturas')).toBe(true)
+    expect(netflix.every(r => r.category === 'Lazer')).toBe(true)
     const spotify = (await all()).find(r => r.description === 'SPOTIFY')!
-    expect(spotify.category).toBe('Streaming de música')
+    expect(spotify.category).toBe('Assinaturas')
   })
 })
 
@@ -221,7 +221,7 @@ describe('lançamentos que já existem', () => {
     extra.category = 'Pharmacy'
     extra.categoryId = '18020000'
     await runSync(db, force)
-    expect((await db.select().from(transactions).where(eq(transactions.external_id, 'x-pend')))[0]).toMatchObject({ status: 'pago', category: 'Farmácia' })
+    expect((await db.select().from(transactions).where(eq(transactions.external_id, 'x-pend')))[0]).toMatchObject({ status: 'pago', category: 'Saúde' })
   })
 
   it('pendente que some do banco é removido (e o agendado também)', async () => {

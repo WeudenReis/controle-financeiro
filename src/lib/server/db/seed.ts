@@ -17,6 +17,8 @@ export const DEFAULT_EXPENSE_CATEGORIES: Array<[string, string]> = [
   ['Vestuário', 'TShirt'],
   ['Assinaturas', 'Repeat'],
   ['Contas de casa', 'Lightning'],
+  ['Compras', 'ShoppingBag'],
+  ['Pix e transferências', 'ArrowsLeftRight'],
   ['Cartão de crédito', 'CreditCard'],
   ['Impostos e taxas', 'Receipt'],
   ['Outros', 'DotsThreeCircle'],
@@ -28,6 +30,8 @@ export const DEFAULT_INCOME_CATEGORIES: Array<[string, string]> = [
   ['Freelance', 'Laptop'],
   ['Investimentos', 'ChartLineUp'],
   ['Reembolso', 'ArrowUDownLeft'],
+  ['Pix e transferências', 'ArrowsLeftRight'],
+  ['Compras', 'ShoppingBag'],
   ['Outros', 'DotsThreeCircle'],
 ]
 

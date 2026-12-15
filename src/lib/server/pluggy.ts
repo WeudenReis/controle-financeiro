@@ -178,8 +178,15 @@ export async function refreshItem(itemId: string): Promise<void> {
 const RECONNECT_MESSAGE = 'O consentimento com o banco venceu ou as credenciais mudaram. Reconecte o banco para voltar a importar.'
 
 // Estados em que só o dono resolve (widget de conexão)
+// USER_AUTHORIZATION_EXPIRED: a autorização do Meu Pluggy (vale 1 ano) venceu; só refazendo a conexão.
 function needsUser(item: PluggyItem): boolean {
-  return item.status === 'LOGIN_ERROR' || item.status === 'WAITING_USER_INPUT' || item.status === 'WAITING_USER_ACTION'
+  return (
+    item.status === 'LOGIN_ERROR' ||
+    item.status === 'WAITING_USER_INPUT' ||
+    item.status === 'WAITING_USER_ACTION' ||
+    item.executionStatus === 'USER_AUTHORIZATION_EXPIRED' ||
+    item.executionStatus === 'USER_AUTHORIZATION_PENDING'
+  )
 }
 
 // Espera o item sair de UPDATING (limite de tempo curto; se estourar, segue com o que já existe).

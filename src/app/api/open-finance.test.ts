@@ -221,12 +221,16 @@ describe('GET /api/cron/sync', () => {
     vi.stubEnv('CRON_SECRET', 'segredo-do-cron-123')
     // mesmo com uma rodada boa há pouco tempo, o cron roda
     await syncPOST(req('POST', '/api/open-finance/sync', {}), none)
+    // os dois bancos do simulado são do Meu Pluggy; um deles passa a ser de conexão direta
+    await db.update(bankItems).set({ connector_name: 'Itaú' }).where(eq(bankItems.item_id, 'item-itau'))
+    const antes = (await ctx.control()).chamadas['PATCH /items/:id'] ?? 0
     const r = await cronGET(req('GET', '/api/cron/sync', undefined, { authorization: 'Bearer segredo-do-cron-123' }), none)
     expect(r.status).toBe(200)
     expect(await json<SyncSummary>(r)).toMatchObject({ skipped: false, errors: [] })
     const runs = await db.select().from(syncRuns)
     expect(runs.map(x => x.trigger).sort()).toEqual(['auto', 'cron'])
-    expect((await ctx.control()).chamadas['PATCH /items/:id']).toBe(2)
+    // só o banco de conexão direta recebe o pedido: o Meu Pluggy se atualiza sozinho
+    expect((await ctx.control()).chamadas['PATCH /items/:id']).toBe(antes + 1)
   })
 })
 

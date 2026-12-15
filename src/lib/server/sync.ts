@@ -7,6 +7,7 @@ import type { SyncSummary, Transaction, TransactionNature, TransactionStatus, Tr
 import { addDays, pluggyDateToBR, todayBR } from '@/lib/domain/dates'
 import { toCents } from '@/lib/domain/money'
 import { classifyNature } from '@/lib/domain/nature'
+import { mapPluggyCategory } from '@/lib/domain/pluggy-categories'
 import { findManualMatch } from '@/lib/domain/reconcile'
 import { applyRules } from '@/lib/domain/rules'
 import { recordChange } from './changes'
@@ -104,8 +105,10 @@ export function mapPluggyTransaction(tx: PluggyTransaction, ctx: MapContext): Ma
   const date = pluggyDateToBR(tx.date)
   const description = (tx.description || tx.descriptionRaw || '').trim().slice(0, 200) || 'Lançamento importado'
   const merchant = (tx.merchant?.name || tx.merchant?.businessName || '').trim().slice(0, 120) || null
+  // 1º a categoria padrão do app que corresponde à da Pluggy; sem correspondência, a tradução
+  // em português que a Pluggy dá; por último o texto original
   const translated = tx.categoryId ? ctx.categoryMap.get(String(tx.categoryId)) : undefined
-  let category = translated || (tx.category || '').trim() || 'Outros'
+  let category = mapPluggyCategory(tx.category, type) || translated || (tx.category || '').trim() || 'Outros'
   let nature = classifyNature({
     description,
     type,
@@ -298,7 +301,8 @@ async function importAll(db: Db, opts: RunSyncOptions, now: Date): Promise<Outco
   const ready: ReadyBank[] = []
   for (const bank of banks) {
     try {
-      if (opts.refresh) {
+      // Conexões do Meu Pluggy se atualizam sozinhas a cada 24 h e recusam o pedido de atualização
+      if (opts.refresh && bank.connector_name !== 'MeuPluggy') {
         try {
           await refreshItem(bank.item_id)
         } catch (err) {
