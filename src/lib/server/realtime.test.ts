@@ -80,12 +80,11 @@ describe('getRealtimeConfig', () => {
     expect(getRealtimeConfig()).toBeNull()
   })
 
-  it('a chave de serviço nunca aparece na config do navegador', () => {
+  it('o segredo da sessão nunca aparece na config do navegador', () => {
     vi.stubEnv('SUPABASE_URL', 'https://abc.supabase.co')
     vi.stubEnv('SUPABASE_ANON_KEY', 'anon')
-    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'servico-secreta')
     vi.stubEnv('SESSION_SECRET', secret)
-    expect(JSON.stringify(getRealtimeConfig())).not.toContain('servico-secreta')
+    expect(JSON.stringify(getRealtimeConfig())).not.toContain(secret)
   })
 })
 
@@ -122,7 +121,6 @@ describe('publicação no Supabase Realtime (servidor local no lugar do Supabase
     port = (server.address() as AddressInfo).port
     vi.stubEnv('SUPABASE_URL', `http://127.0.0.1:${port}`)
     vi.stubEnv('SUPABASE_ANON_KEY', 'anon-publica')
-    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'servico-secreta')
     vi.stubEnv('SESSION_SECRET', 'k'.repeat(40))
   })
   afterEach(async () => {
@@ -138,15 +136,15 @@ describe('publicação no Supabase Realtime (servidor local no lugar do Supabase
     const v = visto[0]
     expect(v.method).toBe('POST')
     expect(v.url).toBe('/realtime/v1/api/broadcast')
-    expect(v.headers.apikey).toBe('servico-secreta')
-    expect(v.headers.authorization).toBe('Bearer servico-secreta')
+    expect(v.headers.apikey).toBe('anon-publica')
+    expect(v.headers.authorization).toBe('Bearer anon-publica')
     expect(v.headers['content-type']).toMatch(/application\/json/)
     const canal = getRealtimeConfig()!.channel
     expect(JSON.parse(v.body)).toEqual({ messages: [{ topic: canal, event: 'rev', payload: { rev: 42 } }] })
   })
 
-  it('sem a chave de serviço não publica (só o emissor local)', async () => {
-    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '')
+  it('sem a chave pública não publica (só o emissor local)', async () => {
+    vi.stubEnv('SUPABASE_ANON_KEY', '')
     const fn = vi.fn()
     const off = subscribe(fn)
     await notifyChange(3)

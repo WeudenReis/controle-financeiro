@@ -51,12 +51,13 @@ export function getRealtimeConfig(): RealtimeConfig | null {
 
 async function publishToSupabase(rev: number): Promise<void> {
   const url = env('SUPABASE_URL').replace(/\/+$/, '')
-  const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY')
+  // a chave pública basta para avisar num canal público: a chave mestra do Supabase não entra no app
+  const key = env('SUPABASE_ANON_KEY')
   const channel = channelName()
-  if (!url || !serviceKey || !channel) return
+  if (!url || !key || !channel) return
   const res = await fetch(`${url}/realtime/v1/api/broadcast`, {
     method: 'POST',
-    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json' },
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ messages: [{ topic: channel, event: 'rev', payload: { rev } }] }),
     signal: AbortSignal.timeout(BROADCAST_TIMEOUT_MS),
   })
