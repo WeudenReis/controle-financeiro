@@ -101,7 +101,7 @@ export function EvolutionChart({ points, selected, onSelect }: Props) {
   } Os valores de cada mês estão na tabela a seguir.`
 
   return (
-    <div>
+    <div className="relative overflow-hidden">
       <ul className="mb-3 flex gap-5 text-sm text-p-ink-2" aria-hidden>
         <li className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-sm bg-p-in" />

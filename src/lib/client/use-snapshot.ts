@@ -258,15 +258,18 @@ export const snapshotActions = {
 
   // decision null = apaga a decisão do dono (volta à detecção automática)
   setRecurrence(input: { key: string; decision: 'sim' | 'nao' | null; label?: string | null }) {
+    // sem `commit` a tela voltava ao estado antigo até a revalidação chegar: a mesma troca vale nos dois momentos
+    const apply = (s: Snapshot): Snapshot => ({
+      ...s,
+      recurrence_overrides: [
+        ...s.recurrence_overrides.filter((o) => o.key !== input.key),
+        ...(input.decision ? [{ key: input.key, decision: input.decision, label: input.label ?? null }] : []),
+      ],
+    })
     return run({
-      optimistic: (s) => ({
-        ...s,
-        recurrence_overrides: [
-          ...s.recurrence_overrides.filter((o) => o.key !== input.key),
-          ...(input.decision ? [{ key: input.key, decision: input.decision, label: input.label ?? null }] : []),
-        ],
-      }),
+      optimistic: apply,
       request: () => api.recurrences.set(input),
+      commit: (s) => apply(s),
     })
   },
 

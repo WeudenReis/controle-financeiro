@@ -22,6 +22,7 @@ import { monthName } from '@/lib/client/format'
 import { useSnapshot } from '@/lib/client/use-snapshot'
 import { monthKey } from '@/lib/domain/dates'
 
+const SHOWN_ELSEWHERE = new Set(['comprometido', 'maior-gasto', 'ganho-extra'])
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 
 // Mês da URL (?m=2026-12): inválido ou no futuro vira o mês de hoje.
@@ -120,7 +121,8 @@ export function AnalysisView() {
   const sum = summary(month)
   const isCurrent = month === current
   const history = historyFor(12, current)
-  const insights = insightsFor(month)
+  // avisos que repetem um bloco desta mesma tela (comprometido, maior gasto, ganho extra) ficam de fora
+  const insights = insightsFor(month).filter((i) => !SHOWN_ELSEWHERE.has(i.id))
   const rate = sum.savingsRate
   const note =
     rate === null
@@ -145,7 +147,7 @@ export function AnalysisView() {
           <Card title="Gasto por categoria" className="order-2 lg:order-none">
             {hasSpend ? (
               <>
-                <p className="mb-2 text-base text-p-ink-2">Toque em uma categoria para ver os lançamentos. A comparação é com a média dos 3 meses anteriores.</p>
+                <p className="mb-2 text-base text-p-ink-2">Comparação com a média dos 3 meses anteriores. Toque para ver os lançamentos.</p>
                 <CategorySpend items={sum.byCategory} categories={data.categories} budgets={data.budgets} onOpen={setOpenCategory} />
               </>
             ) : (
@@ -157,6 +159,13 @@ export function AnalysisView() {
             <p className="mb-3 text-base text-p-ink-2">Escolha um mês no gráfico para ver o resumo dele.</p>
             <EvolutionChart points={history} selected={month} onSelect={goMonth} />
           </Card>
+
+
+          {showExcluded && (
+            <Card title="O que não entrou na conta" className="order-8 lg:order-none">
+              <ExcludedBlock month={month} sum={sum} isCurrent={isCurrent} />
+            </Card>
+          )}
         </div>
 
         <div className="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-6">
@@ -175,16 +184,9 @@ export function AnalysisView() {
               <InsightList items={insights} />
             </Card>
           )}
-
           {sum.topExpenses.length > 0 && (
             <Card title="Maiores gastos do mês" className="order-7 lg:order-none">
               <TopExpenses items={sum.topExpenses} onOpen={detail.open} />
-            </Card>
-          )}
-
-          {showExcluded && (
-            <Card title="O que não entrou na conta" className="order-8 lg:order-none">
-              <ExcludedBlock month={month} sum={sum} isCurrent={isCurrent} />
             </Card>
           )}
         </div>
