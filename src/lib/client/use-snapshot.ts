@@ -23,6 +23,8 @@ import type {
   TransactionPatch,
   TransactionType,
 } from '@/types/finance'
+import { isPersonTransfer, sameParty } from '@/lib/domain/merchants'
+import { normalizeDescription } from '@/lib/domain/normalize'
 import { monthKey, todayBR } from '@/lib/domain/dates'
 import { buildInsights } from '@/lib/domain/insights'
 import { goalProgress } from '@/lib/domain/goals'
@@ -275,14 +277,34 @@ export const snapshotActions = {
   // Troca categoria e/ou natureza; com apply_to_similar o servidor aplica aos parecidos e o snapshot recarrega.
   categorize(id: string, input: { category?: string; nature?: TransactionNature; apply_to_similar: boolean }) {
     return run({
-      optimistic: (s) =>
-        mapTx(s, id, (t) => ({
-          ...t,
-          category: input.category ?? t.category,
-          nature: input.nature ?? t.nature,
-          category_locked: input.category !== undefined ? true : t.category_locked,
-          nature_locked: input.nature !== undefined ? true : t.nature_locked,
-        })),
+      optimistic: (s) => {
+        const target = s.transactions.find((t) => t.id === id)
+        if (!target) return s
+        const key = normalizeDescription(target.description, target.merchant)
+        const person = isPersonTransfer(target.description)
+        return {
+          ...s,
+          transactions: s.transactions.map((t) => {
+            if (t.id === id) {
+              return {
+                ...t,
+                category: input.category ?? t.category,
+                nature: input.nature ?? t.nature,
+                category_locked: input.category !== undefined ? true : t.category_locked,
+                nature_locked: input.nature !== undefined ? true : t.nature_locked,
+              }
+            }
+            if (!input.apply_to_similar || t.type !== target.type) return t
+            const k = normalizeDescription(t.description, t.merchant)
+            if (k !== key && !(person && isPersonTransfer(t.description) && sameParty(k, key))) return t
+            return { ...t, category: input.category && !t.category_locked ? input.category : t.category, nature: input.nature && !t.nature_locked ? input.nature : t.nature }
+          }),
+          // a regra nova já vale para a lista do que falta organizar
+          rules: input.apply_to_similar
+            ? [...s.rules.filter((r) => !(r.key === key && r.type === target.type)), { id: tmpId(), key, type: target.type, category: input.category ?? null, nature: input.nature ?? null, created_at: nowIso() }]
+            : s.rules,
+        }
+      },
       request: () => api.transactions.categorize(id, input),
     })
   },

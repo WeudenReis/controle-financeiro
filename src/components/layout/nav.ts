@@ -10,6 +10,7 @@ export type NavIconName =
   | 'Tag'
   | 'ClockCounterClockwise'
   | 'GearSix'
+  | 'ListChecks'
 
 export interface NavItem {
   href: string
@@ -28,6 +29,7 @@ export const MAIN_NAV: NavItem[] = [
 ]
 
 export const FOOT_NAV: NavItem[] = [
+  { href: '/organize', label: 'Organizar', icon: 'ListChecks' },
   { href: '/activity', label: 'Atividade', icon: 'ClockCounterClockwise' },
   { href: '/settings', label: 'Ajustes', icon: 'GearSix' },
 ]
@@ -38,6 +40,7 @@ export const MORE_NAV: NavItem[] = [
   { href: '/recurring', label: 'Recorrentes', icon: 'ArrowsClockwise' },
   { href: '/board', label: 'Quadro', icon: 'Kanban' },
   { href: '/accounts', label: 'Contas', icon: 'Bank' },
+  { href: '/organize', label: 'Organizar', icon: 'ListChecks' },
   { href: '/categories', label: 'Categorias', icon: 'Tag' },
   { href: '/activity', label: 'Atividade', icon: 'ClockCounterClockwise' },
   { href: '/settings', label: 'Ajustes', icon: 'GearSix' },
@@ -51,6 +54,7 @@ const TITLES: Record<string, string> = {
   '/goals': 'Metas',
   '/board': 'Quadro',
   '/accounts': 'Contas',
+  '/organize': 'Organizar',
   '/categories': 'Categorias',
   '/activity': 'Atividade',
   '/settings': 'Ajustes',

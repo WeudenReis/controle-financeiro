@@ -173,6 +173,7 @@ export const walletPatchSchema = walletInputSchema.partial().refine(v => v.name 
 export const walletCheckinSchema = z.object({
   balance: walletBalance,
   category: text('a categoria', 80).optional(),
+  split: z.array(z.object({ category: text('a categoria', 80), amount: positiveMoney })).max(12, { error: 'Categorias demais.' }).optional(),
   received: z.array(z.object({ amount: positiveMoney, date: dateSchema })).max(10, { error: 'Entradas demais de uma vez.' }).optional(),
   income: z.object({ description: text('a descrição', 200), category: text('a categoria', 80) }).optional(),
 })

@@ -9,6 +9,7 @@ import { diffDays, pluggyDateToBR, todayBR } from '@/lib/domain/dates'
 import { toCents } from '@/lib/domain/money'
 import { categoryFromDescription, classifyNature } from '@/lib/domain/nature'
 import { mapPluggyCategory } from '@/lib/domain/pluggy-categories'
+import { categoryFromMerchant, VAGUE_CATEGORIES } from '@/lib/domain/merchants'
 import { normalizeDescription } from '@/lib/domain/normalize'
 import { findManualMatch } from '@/lib/domain/reconcile'
 import { applyRules } from '@/lib/domain/rules'
@@ -113,6 +114,8 @@ export function mapPluggyTransaction(tx: PluggyTransaction, ctx: MapContext): Ma
   // em português que a Pluggy dá; por último o texto original
   const translated = tx.categoryId ? ctx.categoryMap.get(String(tx.categoryId)) : undefined
   let category = categoryFromDescription(raw, type) || mapPluggyCategory(tx.category, type) || translated || (tx.category || '').trim() || 'Outros'
+  // categoria vaga ("Pix", "Serviços"): o nome do lugar diz mais
+  if (VAGUE_CATEGORIES.includes(category)) category = categoryFromMerchant(description, type) || category
   let nature = classifyNature({
     description: raw,
     type,
@@ -640,7 +643,9 @@ function diffExisting(ex: TxRow, m: MappedTransaction, accountId: string): Parti
   // ou quando estava no "Outros" de reserva. Fora isso a categoria gravada fica (renomear
   // categoria não pode ser desfeito pela importação).
   const categorize = !ex.category_locked && !own && ex.category !== m.category
-  if (categorize && (ex.category === 'Outros' || (ex.status !== 'pago' && m.status === 'pago'))) set.category = m.category
+  // Também melhora o que estava numa categoria vaga, quando agora há uma melhor (nome reconhecido ou regra).
+  const better = VAGUE_CATEGORIES.includes(ex.category) && !VAGUE_CATEGORIES.includes(m.category)
+  if (categorize && (better || ex.category === 'Outros' || (ex.status !== 'pago' && m.status === 'pago'))) set.category = m.category
   if (Object.keys(set).length === 0) return null
   set.updated_at = new Date()
   return set

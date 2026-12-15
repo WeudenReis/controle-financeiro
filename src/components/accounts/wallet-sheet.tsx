@@ -1,15 +1,17 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { Plus, X } from '@phosphor-icons/react'
 import type { Wallet } from '@/types/finance'
 import { useRegister } from '@/components/layout/register-provider'
-import { Button } from '@/components/ui/button'
+import { Button, IconButton } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field, Input, Select } from '@/components/ui/field'
 import { MoneyInput } from '@/components/ui/money-input'
 import { Sheet } from '@/components/ui/sheet'
 import { toast } from '@/components/ui/toast'
 import { useSnapshot } from '@/lib/client/use-snapshot'
+import { cn } from '@/lib/utils'
 import { shortDate } from '@/lib/client/format'
 import { formatBRL, fromCents, toCents } from '@/lib/domain/money'
 import { incomeTemplate, missingIncomeWeeks, planCheckin } from '@/lib/domain/wallets'
@@ -42,7 +44,17 @@ export function WalletSheet({ wallet, onClose }: { wallet: Wallet; onClose: () =
     return last?.category ?? (expenseCategories.some((c) => c.name === 'Alimentação') ? 'Alimentação' : 'Outros')
   }, [data, wallet.id, wallet.name, expenseCategories])
   const [category, setCategory] = useState<string | null>(null)
+  // mais usadas nesta carteira; antes de haver histórico, comida, combustível e mercado
+  const usual = useMemo(() => {
+    const n = new Map<string, number>()
+    for (const t of data?.transactions ?? []) if (t.wallet_id === wallet.id && t.type === 'despesa') n.set(t.category, (n.get(t.category) ?? 0) + 1)
+    return [...Array.from(n.entries()).sort((a, b) => b[1] - a[1]).map(([c]) => c), 'Alimentação', 'Transporte', 'Mercado', 'Lazer', 'Compras']
+  }, [data, wallet.id])
   const chosen = category ?? lastCategory
+  // gasto dividido: cada linha tira uma parte; o que sobrar fica na categoria principal
+  const [split, setSplit] = useState<{ category: string; cents: number }[]>([])
+  const splitIn = split.reduce((s, x) => s + x.cents, 0)
+  const free = (keep?: string) => expenseCategories.filter((c) => c.name === keep || (c.name !== chosen && !split.some((x) => x.category === c.name)))
 
   const weeks = useMemo(() => missingIncomeWeeks(data?.transactions ?? [], wallet, today), [data, wallet, today])
   const template = useMemo(() => incomeTemplate(data?.transactions ?? [], wallet), [data, wallet])
@@ -68,6 +80,7 @@ export function WalletSheet({ wallet, onClose }: { wallet: Wallet; onClose: () =
     await checkinWallet(wallet.id, {
       balance: fromCents(now),
       category: plan.spent > 0 ? chosen : undefined,
+      ...(plan.spent > 0 && splitIn > 0 ? { split: split.filter((x) => x.cents > 0).map((x) => ({ category: x.category, amount: fromCents(x.cents) })) } : {}),
       ...(entries.length > 0 ? { received: entries, income: { description: template.description, category: template.category } } : {}),
     }).then(
       () => {
@@ -179,19 +192,67 @@ export function WalletSheet({ wallet, onClose }: { wallet: Wallet; onClose: () =
                 </p>
               )}
               {plan.spent > 0 && (
-                <Field label="Categoria do gasto">
-                  {(p) => (
-                    <Select {...p} value={chosen} onChange={(e) => setCategory(e.target.value)}>
-                      {expenseCategories.map((c) => (
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-2 text-base font-semibold">Para onde foi?</legend>
+                  <div className="flex items-center gap-2">
+                    <Select aria-label="Categoria principal" value={chosen} onChange={(e) => setCategory(e.target.value)} className="min-w-0 flex-1">
+                      {free(chosen).map((c) => (
                         <option key={c.id} value={c.name}>
                           {c.name}
                         </option>
                       ))}
                     </Select>
+                    <span className={cn('w-[128px] shrink-0 pr-3 text-right text-base font-semibold tabular-nums', splitIn > plan.spent && 'text-p-out')}>{formatBRL(fromCents(plan.spent - splitIn))}</span>
+                    {split.length > 0 && <span className="w-11 shrink-0" aria-hidden />}
+                  </div>
+                  {split.map((x, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <Select
+                        aria-label={`Categoria ${i + 2}`}
+                        value={x.category}
+                        onChange={(e) => setSplit((l) => l.map((y, k) => (k === i ? { ...y, category: e.target.value } : y)))}
+                        className="min-w-0 flex-1"
+                      >
+                        {free(x.category).map((c) => (
+                          <option key={c.id} value={c.name}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </Select>
+                      <MoneyInput
+                        className="w-[128px] shrink-0"
+                        aria-label={`Valor em ${x.category}`}
+                        autoFocus
+                        cents={x.cents}
+                        onChange={(c) => setSplit((l) => l.map((y, k) => (k === i ? { ...y, cents: c } : y)))}
+                      />
+                      <IconButton aria-label={`Tirar ${x.category}`} onClick={() => setSplit((l) => l.filter((_, k) => k !== i))}>
+                        <X size={18} aria-hidden />
+                      </IconButton>
+                    </div>
+                  ))}
+                  {splitIn > plan.spent && (
+                    <p role="alert" className="text-sm text-p-out">
+                      A divisão passa do que foi gasto.
+                    </p>
                   )}
-                </Field>
+                  {free().length > 0 && split.length < 8 && (
+                    <Button
+                      variant="ghost"
+                      className="self-start"
+                      onClick={() => {
+                        // sugere primeiro as categorias que ele já usou nesta carteira
+                        const next = usual.find((n) => free().some((c) => c.name === n)) ?? free()[0].name
+                        setSplit((l) => [...l, { category: next, cents: 0 }])
+                      }}
+                    >
+                      <Plus size={18} aria-hidden />
+                      Dividir com outra categoria
+                    </Button>
+                  )}
+                </fieldset>
               )}
-              <Button size="lg" block onClick={checkin} loading={busy} disabled={!changed}>
+              <Button size="lg" block onClick={checkin} loading={busy} disabled={!changed || splitIn > plan.spent}>
                 Atualizar saldo
               </Button>
             </div>

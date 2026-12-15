@@ -96,6 +96,7 @@ export type CardPatch = Partial<Omit<BoardCard, 'id' | 'created_at' | 'updated_a
 export interface WalletCheckin {
   balance: number
   category?: string
+  split?: { category: string; amount: number }[]
   received?: { amount: number; date: string }[]
   income?: { description: string; category: string }
 }
