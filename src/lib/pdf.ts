@@ -109,7 +109,7 @@ export function generatePDF(transactions: any[], profile: any) {
     doc.rect(0, 285, 210, 12, 'F')
     doc.setFontSize(7)
     doc.setTextColor(100, 116, 139)
-    doc.text('Finanças App — Relatório gerado automaticamente', 12, 292)
+    doc.text('Poupi, relatório gerado automaticamente', 12, 292)
     doc.text(`Pág. ${p}/${pages}`, 198, 292, { align: 'right' })
   }
 
