@@ -215,6 +215,15 @@ export async function listAccounts(itemId: string): Promise<PluggyAccount[]> {
   return data.results ?? []
 }
 
+// Soma do que está guardado no banco hoje (caixinhas, RDB, CDB...). null = nenhum investimento informado.
+// `balance` já vem com o rendimento; o que foi todo resgatado vem com saldo zero.
+export async function getInvested(itemId: string): Promise<number | null> {
+  const data = await pluggyFetch<{ results?: { balance?: number | null; status?: string | null }[] }>(`/investments?itemId=${encodeURIComponent(itemId)}`)
+  const list = data.results ?? []
+  if (list.length === 0) return null
+  return list.filter(i => i.status !== 'TOTAL_WITHDRAWAL').reduce((s, i) => s + (Number(i.balance) || 0), 0)
+}
+
 // Segue o cursor `next` (query string pronta da próxima página) até acabar.
 export async function listTransactions(accountId: string, opts: { dateFrom?: string } = {}): Promise<PluggyTransaction[]> {
   const q = new URLSearchParams({ accountId })

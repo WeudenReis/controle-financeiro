@@ -18,6 +18,7 @@ import { accounts, bankItems, syncRuns, transactions } from './db/schema'
 import { HttpError } from './http'
 import {
   getCategoryMap,
+  getInvested,
   getItem,
   hasPluggyCredentials,
   isReconnectionError,
@@ -331,6 +332,17 @@ async function importAll(db: Db, opts: RunSyncOptions, now: Date): Promise<Outco
       }
       const accs = await syncAccounts(db, bank, list, out)
       ready.push({ bank, accounts: accs })
+      // o guardado é um extra: se a Pluggy falhar aqui, a importação segue com o valor anterior
+      try {
+        const invested = await getInvested(bank.item_id)
+        const cents = invested === null ? null : toCents(invested)
+        if (cents !== bank.invested_cents) {
+          await db.update(bankItems).set({ invested_cents: cents }).where(eq(bankItems.item_id, bank.item_id))
+          out.accountsChanged = true
+        }
+      } catch (err) {
+        console.error('Leitura do valor guardado falhou:', err instanceof Error ? err.message : 'desconhecido')
+      }
       // se este banco adotou contas de outro já lido nesta rodada, o antigo sai da fila
       const mine = new Set(accs.map(a => a.id))
       for (let i = ready.length - 2; i >= 0; i--) if (ready[i].accounts.some(a => mine.has(a.id))) ready.splice(i, 1)

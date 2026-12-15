@@ -1,0 +1,1 @@
+ALTER TABLE "poupi"."bank_items" ADD COLUMN "invested_cents" integer;

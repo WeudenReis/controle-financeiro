@@ -34,6 +34,7 @@ export const bankItems = poupi
     status: text('status').$type<'ok' | 'reconnect' | 'error'>().notNull().default('ok'),
     last_sync_at: ts('last_sync_at'),
     last_error: text('last_error'),
+    invested_cents: integer('invested_cents'),
     created_at: createdAt(),
   })
   .enableRLS()

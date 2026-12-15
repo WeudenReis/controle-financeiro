@@ -346,6 +346,12 @@ export function criarPluggySimulado(opcoes = {}) {
         return json(res, 200, { total: lista.length, totalPages: 1, page: 1, results: lista })
       }
 
+      if (url.pathname === '/investments') {
+        const nu = origem(url.searchParams.get('itemId')) === 'item-nubank'
+        const inv = (balance, status) => ({ id: idDe('inv', balance), name: 'CDB - BANCO MODELO', type: 'FIXED_INCOME', subtype: 'CDB', balance, status })
+        return json(res, 200, { total: nu ? 3 : 0, results: nu ? [inv(1250.35, 'ACTIVE'), inv(300, 'ACTIVE'), inv(0, 'TOTAL_WITHDRAWAL')] : [] })
+      }
+
       if (url.pathname === '/v2/transactions') {
         const accountId = url.searchParams.get('accountId')
         if (!accountId) return json(res, 400, { code: 400, message: 'accountId is required' })

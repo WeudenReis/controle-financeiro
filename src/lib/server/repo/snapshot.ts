@@ -41,6 +41,7 @@ export async function listBanks(db: Db): Promise<BankItem[]> {
     status: r.status,
     last_sync_at: r.last_sync_at ? r.last_sync_at.toISOString() : null,
     last_error: r.last_error,
+    invested: r.invested_cents === null ? null : fromCents(r.invested_cents),
     created_at: r.created_at.toISOString(),
   }))
 }

@@ -250,6 +250,13 @@ describe('lançamentos que já existem', () => {
     expect(await getRev(db)).toBe(rev + 1)
   })
 
+  it('o dinheiro guardado (caixinhas) entra no banco certo, sem virar lançamento', async () => {
+    await runSync(db, force)
+    const bancos = await db.select().from(bankItems)
+    expect(bancos.find(b => b.item_id === 'item-nubank')!.invested_cents).toBe(155035)
+    expect(bancos.find(b => b.item_id === 'item-itau')!.invested_cents).toBeNull()
+  })
+
   it('lançamento recriado pela Pluggy com outro id não entra em dobro e mantém o que o dono escolheu', async () => {
     await ctx.control({ extras: [raw({ id: 'c1', description: 'LOJA DA ESQUINA', amount: -50 })] })
     await runSync(db, force)

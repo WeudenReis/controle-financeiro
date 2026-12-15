@@ -113,6 +113,8 @@ export interface BankItem {
   status: BankStatus
   last_sync_at: string | null
   last_error: string | null
+  // Dinheiro guardado neste banco (caixinhas, RDB, CDB), com o rendimento. null = o banco não informa.
+  invested: number | null
   created_at: string
 }
 
