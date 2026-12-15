@@ -18,6 +18,7 @@ import type {
   Snapshot,
   Transaction,
   TransactionInput,
+  Wallet,
   TransactionNature,
   TransactionPatch,
   TransactionType,
@@ -175,6 +176,30 @@ const mapTx = (s: Snapshot, id: string, f: (t: Transaction) => Transaction): Sna
   transactions: s.transactions.map((t) => (t.id === id ? f(t) : t)),
 })
 
+// Saldo da carteira é calculado no servidor (saldo inicial + entradas - saídas). Na tela, a mesma conta
+// para a diferença entre dois estados dos lançamentos, assim o saldo acompanha a escrita otimista.
+function walletEffects(txs: Transaction[]): Map<string, number> {
+  const m = new Map<string, number>()
+  for (const t of txs) {
+    if (!t.wallet_id || t.status === 'agendado') continue
+    m.set(t.wallet_id, (m.get(t.wallet_id) ?? 0) + (t.type === 'receita' ? t.amount : -t.amount))
+  }
+  return m
+}
+
+function syncWallets(prev: Snapshot, next: Snapshot): Snapshot {
+  if (!next.wallets.length || prev.transactions === next.transactions) return next
+  const before = walletEffects(prev.transactions)
+  const after = walletEffects(next.transactions)
+  return {
+    ...next,
+    wallets: next.wallets.map((w) => {
+      const d = (after.get(w.id) ?? 0) - (before.get(w.id) ?? 0)
+      return d === 0 ? w : { ...w, balance: Math.round((w.balance + d) * 100) / 100 }
+    }),
+  }
+}
+
 const mapBoards = (s: Snapshot, f: (b: Board) => Board): Snapshot => ({ ...s, boards: s.boards.map(f) })
 
 function sortCards(cards: BoardCard[]): BoardCard[] {
@@ -187,7 +212,7 @@ export const snapshotActions = {
   addTransaction(input: TransactionInput) {
     const id = tmpId()
     return run<Transaction>({
-      optimistic: (s) => ({
+      optimistic: (s) => syncWallets(s, {
         ...s,
         transactions: [
           {
@@ -217,29 +242,33 @@ export const snapshotActions = {
         ],
       }),
       request: () => api.transactions.create(input),
-      commit: (s, tx) => ({ ...s, transactions: [tx, ...s.transactions.filter((t) => t.id !== id)] }),
+      commit: (s, tx) => syncWallets(s, { ...s, transactions: [tx, ...s.transactions.filter((t) => t.id !== id)] }),
     })
   },
 
   updateTransaction(id: string, patch: TransactionPatch) {
     return run<Transaction>({
       optimistic: (s) =>
-        mapTx(s, id, (t) => ({
-          ...t,
-          ...patch,
-          category_locked: patch.category !== undefined ? true : t.category_locked,
-          nature_locked: patch.nature !== undefined ? true : t.nature_locked,
-          updated_at: nowIso(),
-        })),
+        syncWallets(
+          s,
+          mapTx(s, id, (t) => ({
+            ...t,
+            ...patch,
+            category_locked: patch.category !== undefined ? true : t.category_locked,
+            nature_locked: patch.nature !== undefined ? true : t.nature_locked,
+            updated_at: nowIso(),
+          })),
+        ),
       request: () => api.transactions.update(id, patch),
-      commit: (s, tx) => mapTx(s, id, () => tx),
+      commit: (s, tx) => syncWallets(s, mapTx(s, id, () => tx)),
     })
   },
 
   deleteTransaction(id: string) {
     return run({
-      optimistic: (s) => ({ ...s, transactions: s.transactions.filter((t) => t.id !== id) }),
+      optimistic: (s) => syncWallets(s, { ...s, transactions: s.transactions.filter((t) => t.id !== id) }),
       request: () => api.transactions.remove(id),
+      commit: (s) => syncWallets(s, { ...s, transactions: s.transactions.filter((t) => t.id !== id) }),
     })
   },
 
@@ -326,6 +355,47 @@ export const snapshotActions = {
         budgets: [...s.budgets.filter((b) => b.category !== category), ...(limit > 0 ? ([{ category, limit }] as Budget[]) : [])],
       }),
       request: () => api.budgets.set(category, limit),
+    })
+  },
+
+  addWallet(input: { name: string; balance: number }) {
+    const id = tmpId()
+    return run<Wallet>({
+      optimistic: (s) => ({ ...s, wallets: [...s.wallets, { id, name: input.name, balance: input.balance, created_at: nowIso() }] }),
+      request: () => api.wallets.create(input),
+      commit: (s, w) => ({ ...s, wallets: [...s.wallets.filter((x) => x.id !== id), w] }),
+    })
+  },
+
+  // informar `balance` corrige o saldo de agora sem registrar gasto
+  updateWallet(id: string, patch: { name?: string; balance?: number }) {
+    return run<Wallet>({
+      optimistic: (s) => ({ ...s, wallets: s.wallets.map((w) => (w.id === id ? { ...w, ...patch } : w)) }),
+      request: () => api.wallets.update(id, patch),
+      commit: (s, w) => ({ ...s, wallets: s.wallets.map((x) => (x.id === id ? w : x)) }),
+    })
+  },
+
+  // os lançamentos ficam; só perdem o vínculo com a carteira
+  deleteWallet(id: string) {
+    const unlink = (s: Snapshot): Snapshot => ({
+      ...s,
+      wallets: s.wallets.filter((w) => w.id !== id),
+      transactions: s.transactions.map((t) => (t.wallet_id === id ? { ...t, wallet_id: null } : t)),
+    })
+    return run({ optimistic: unlink, request: () => api.wallets.remove(id), commit: (s) => unlink(s) })
+  },
+
+  // "Quanto tem agora?": o servidor registra a diferença como gasto (ou entrada) e o saldo passa a ser o informado
+  checkinWallet(id: string, input: { balance: number; category?: string }) {
+    return run<{ wallet: Wallet; transaction: Transaction | null }>({
+      optimistic: (s) => ({ ...s, wallets: s.wallets.map((w) => (w.id === id ? { ...w, balance: input.balance } : w)) }),
+      request: () => api.wallets.checkin(id, input),
+      commit: (s, r) => ({
+        ...s,
+        wallets: s.wallets.map((w) => (w.id === id ? r.wallet : w)),
+        transactions: r.transaction ? [r.transaction, ...s.transactions] : s.transactions,
+      }),
     })
   },
 
