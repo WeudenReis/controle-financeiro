@@ -7,3 +7,9 @@ build/
 .env.local
 .env*.local
 .next/
+
+# dados locais e saídas de teste
+.dados/
+test-results/
+playwright-report/
+tsconfig.tsbuildinfo
