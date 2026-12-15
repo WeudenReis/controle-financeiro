@@ -3,6 +3,7 @@ import { asc, eq, sql } from 'drizzle-orm'
 import type { Transaction, Wallet, WalletInput } from '@/types/finance'
 import { todayBR } from '@/lib/domain/dates'
 import { fromCents, toCents } from '@/lib/domain/money'
+import { planCheckin } from '@/lib/domain/wallets'
 import type { Db } from '../db/client'
 import { transactions, wallets } from '../db/schema'
 import { HttpError } from '../http'
@@ -50,42 +51,54 @@ export async function updateWallet(db: Db, id: string, patch: Partial<WalletInpu
   return one(db, id)
 }
 
-export interface CheckinResult {
-  wallet: Wallet
-  // o que foi registrado pela diferença (null quando o saldo já batia)
-  transaction: Transaction | null
+export interface CheckinInput {
+  // quanto tem agora
+  balance: number
+  // o que entrou desde a última vez, um por semana
+  received?: { amount: number; date: string }[]
+  income?: { description: string; category: string }
+  // categoria do gasto calculado
+  category?: string
 }
 
-// "Quanto tem na carteira agora?": a diferença para o saldo calculado vira um lançamento só.
-// Menos do que o esperado = gastou sem anotar; mais = entrou algo que não foi registrado.
-export async function checkinWallet(db: Db, id: string, balance: number, category?: string, today: string = todayBR()): Promise<CheckinResult | null> {
+export interface CheckinResult {
+  wallet: Wallet
+  // entradas informadas e o gasto (ou a entrada não informada) da diferença
+  transactions: Transaction[]
+}
+
+// "Quanto entrou e quanto tem agora?": as entradas viram ganho e a diferença vira gasto (conta em planCheckin).
+export async function checkinWallet(db: Db, id: string, input: CheckinInput, today: string = todayBR()): Promise<CheckinResult | null> {
   return db.transaction(async tx => {
     const t = tx as unknown as Db
     // trava a carteira: dois aparelhos informando o saldo juntos não registram a diferença duas vezes
     await t.select({ id: wallets.id }).from(wallets).where(eq(wallets.id, id)).for('update')
     const cur = (await balances(t)).find(w => w.id === id)
     if (!cur) return null
-    const diff = toCents(balance) - (cur.opening_cents + cur.moved)
-    let transaction: Transaction | null = null
-    if (diff !== 0) {
-      const spent = diff < 0
-      const [row] = await t
-        .insert(transactions)
-        .values({
-          description: spent ? `Gastos no ${cur.name}` : `Entrada no ${cur.name}`,
-          amount_cents: Math.abs(diff),
-          type: spent ? 'despesa' : 'receita',
-          category: category || 'Outros',
-          date: today,
-          status: 'pago',
-          nature: 'comum',
-          source: 'manual',
-          wallet_id: id,
-        })
-        .returning()
-      transaction = toTransaction(row)
-    }
-    return { wallet: (await one(t, id))!, transaction }
+    const [used] = await t.select({ id: transactions.id }).from(transactions).where(eq(transactions.wallet_id, id)).limit(1)
+    const received = input.received ?? []
+    const plan = planCheckin({
+      current: cur.opening_cents + cur.moved,
+      received: received.reduce((s, r) => s + toCents(r.amount), 0),
+      now: toCents(input.balance),
+      untouched: !used,
+    })
+    if (plan.opening !== null) await t.update(wallets).set({ opening_cents: plan.opening }).where(eq(wallets.id, id))
+
+    const base = { status: 'pago' as const, nature: 'comum' as const, source: 'manual' as const, wallet_id: id }
+    const rows: (typeof transactions.$inferInsert)[] = received.map(r => ({
+      ...base,
+      description: input.income?.description ?? `Recebido em ${cur.name}`,
+      category: input.income?.category ?? 'Outros',
+      amount_cents: toCents(r.amount),
+      type: 'receita',
+      date: r.date,
+      is_recurring: true,
+    }))
+    if (plan.spent > 0) rows.push({ ...base, description: `Gastos no ${cur.name}`, category: input.category || 'Outros', amount_cents: plan.spent, type: 'despesa', date: today })
+    if (plan.extra > 0) rows.push({ ...base, description: `Entrada no ${cur.name}`, category: 'Outros', amount_cents: plan.extra, type: 'receita', date: today })
+    const saved = rows.length > 0 ? await t.insert(transactions).values(rows).returning() : []
+    return { wallet: (await one(t, id))!, transactions: saved.map(toTransaction) }
   })
 }
 

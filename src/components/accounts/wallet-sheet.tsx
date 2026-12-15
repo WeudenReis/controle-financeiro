@@ -10,18 +10,24 @@ import { MoneyInput } from '@/components/ui/money-input'
 import { Sheet } from '@/components/ui/sheet'
 import { toast } from '@/components/ui/toast'
 import { useSnapshot } from '@/lib/client/use-snapshot'
+import { shortDate } from '@/lib/client/format'
 import { formatBRL, fromCents, toCents } from '@/lib/domain/money'
+import { incomeTemplate, missingIncomeWeeks, planCheckin } from '@/lib/domain/wallets'
 
 type Step = 'main' | 'correct' | 'rename'
 
-// Folha de uma carteira. Ação principal: informar quanto tem agora (o app registra a diferença como gasto).
+// Folha de uma carteira. Ação principal: informar o que entrou em cada semana e quanto tem agora. O que
+// entrou conta como ganho do mês; a diferença vira gasto.
 // Só monta aberta, então o formulário nasce limpo.
 export function WalletSheet({ wallet, onClose }: { wallet: Wallet; onClose: () => void }) {
-  const { data, checkinWallet, updateWallet, deleteWallet } = useSnapshot()
+  const { data, today, checkinWallet, updateWallet, deleteWallet } = useSnapshot()
   const register = useRegister()
   const [step, setStep] = useState<Step>('main')
-  const [cents, setCents] = useState(0)
-  const [touched, setTouched] = useState(false)
+  // carteira sem lançamento nenhum: o saldo informado ao criar já é o de agora
+  const untouched = !(data?.transactions ?? []).some((t) => t.wallet_id === wallet.id)
+  const [cents, setCents] = useState(untouched ? toCents(wallet.balance) : 0)
+  const [touched, setTouched] = useState(untouched)
+  const [received, setReceived] = useState<Record<string, number>>({})
   const [name, setName] = useState(wallet.name)
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -38,17 +44,32 @@ export function WalletSheet({ wallet, onClose }: { wallet: Wallet; onClose: () =
   const [category, setCategory] = useState<string | null>(null)
   const chosen = category ?? lastCategory
 
-  const diff = cents - toCents(wallet.balance)
-  const sentence =
-    diff < 0
-      ? `Você gastou ${formatBRL(fromCents(-diff))} desde a última vez.`
-      : diff > 0
-        ? `Entraram ${formatBRL(fromCents(diff))} que não estavam registrados.`
-        : 'O saldo já bate, nada a registrar.'
+  const weeks = useMemo(() => missingIncomeWeeks(data?.transactions ?? [], wallet, today), [data, wallet, today])
+  const template = useMemo(() => incomeTemplate(data?.transactions ?? [], wallet), [data, wallet])
+  const entries = weeks.filter((w) => (received[w.start] ?? 0) > 0).map((w) => ({ amount: fromCents(received[w.start]), date: w.date }))
+  const totalIn = entries.reduce((s, e) => s + toCents(e.amount), 0)
+  // saldo de agora não informado: registra só as entradas
+  const now = touched ? cents : toCents(wallet.balance) + totalIn
+  const plan = planCheckin({ current: toCents(wallet.balance), received: totalIn, now, untouched })
+  const changed = totalIn > 0 || plan.spent > 0 || plan.extra > 0
+  const parts = [
+    totalIn > 0 ? `Recebeu ${formatBRL(fromCents(totalIn))}` : '',
+    plan.spent > 0 ? `${totalIn > 0 ? 'gastou' : 'Você gastou'} ${formatBRL(fromCents(plan.spent))}` : '',
+  ].filter(Boolean)
+  const sentence = [
+    parts.length > 0 ? `${parts.join(' e ')}${totalIn > 0 ? '' : ' desde a última vez'}.` : '',
+    plan.extra > 0 ? `Tem ${formatBRL(fromCents(plan.extra))} a mais do que o esperado: entra como ganho.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   async function checkin() {
     setBusy(true)
-    await checkinWallet(wallet.id, { balance: fromCents(cents), category: diff < 0 ? chosen : undefined }).then(
+    await checkinWallet(wallet.id, {
+      balance: fromCents(now),
+      category: plan.spent > 0 ? chosen : undefined,
+      ...(entries.length > 0 ? { received: entries, income: { description: template.description, category: template.category } } : {}),
+    }).then(
       () => {
         toast.success('Saldo atualizado')
         onClose()
@@ -116,13 +137,34 @@ export function WalletSheet({ wallet, onClose }: { wallet: Wallet; onClose: () =
               Saldo registrado <span className="font-semibold text-p-ink tabular-nums">{formatBRL(wallet.balance)}</span>
             </p>
 
+            {weeks.length > 0 && (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-2 text-base font-semibold">Quanto entrou em cada semana?</legend>
+                {weeks.map((w, i) => (
+                  <label key={w.start} className="flex items-center gap-3">
+                    <span className="min-w-0 flex-1 text-base text-p-ink-2">
+                      {shortDate(w.start)} a {shortDate(w.end)}
+                    </span>
+                    <MoneyInput
+                      className="w-[140px] shrink-0"
+                      autoFocus={i === 0}
+                      aria-label={`Entrou de ${shortDate(w.start)} a ${shortDate(w.end)}`}
+                      cents={received[w.start] ?? 0}
+                      onChange={(c) => setReceived((r) => ({ ...r, [w.start]: c }))}
+                    />
+                  </label>
+                ))}
+                <p className="text-sm text-p-ink-2">{template.amount ? `Última entrada: ${formatBRL(template.amount)}. ` : ''}Deixe zerada a semana sem entrada.</p>
+              </fieldset>
+            )}
+
             <div className="flex flex-col gap-3">
               <Field label={`Quanto tem no ${wallet.name} agora?`}>
                 {(p) => (
                   <MoneyInput
                     {...p}
                     large
-                    autoFocus
+                    autoFocus={weeks.length === 0}
                     cents={cents}
                     onChange={(c) => {
                       setCents(c)
@@ -131,12 +173,12 @@ export function WalletSheet({ wallet, onClose }: { wallet: Wallet; onClose: () =
                   />
                 )}
               </Field>
-              {touched && (
+              {changed && (
                 <p aria-live="polite" className="text-base font-medium">
                   {sentence}
                 </p>
               )}
-              {touched && diff < 0 && (
+              {plan.spent > 0 && (
                 <Field label="Categoria do gasto">
                   {(p) => (
                     <Select {...p} value={chosen} onChange={(e) => setCategory(e.target.value)}>
@@ -149,7 +191,7 @@ export function WalletSheet({ wallet, onClose }: { wallet: Wallet; onClose: () =
                   )}
                 </Field>
               )}
-              <Button size="lg" block onClick={checkin} loading={busy} disabled={!touched || diff === 0}>
+              <Button size="lg" block onClick={checkin} loading={busy} disabled={!changed}>
                 Atualizar saldo
               </Button>
             </div>

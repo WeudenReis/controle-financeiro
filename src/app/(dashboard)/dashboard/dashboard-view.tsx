@@ -5,6 +5,7 @@ import { useMemo } from 'react'
 import { CheckCircle, Info, Plus, Warning } from '@phosphor-icons/react'
 import type { Goal, Transaction } from '@/types/finance'
 import { WalletReminders } from '@/components/accounts/wallet-reminders'
+import { MoneyPlaces } from '@/components/dashboard/money-places'
 import { MonthBar } from '@/components/dashboard/month-bar'
 import { PageShell } from '@/components/layout/page-shell'
 import { useRegister } from '@/components/layout/register-provider'
@@ -17,12 +18,13 @@ import { Badge } from '@/components/ui/badge'
 import { Money } from '@/components/ui/money'
 import { Card } from '@/components/ui/section'
 import { Skeleton } from '@/components/ui/skeleton'
-import { shortDate, monthName, plural } from '@/lib/client/format'
-import { bankBalance, useSnapshot } from '@/lib/client/use-snapshot'
+import { shortDate, monthName } from '@/lib/client/format'
+import { useSnapshot } from '@/lib/client/use-snapshot'
 import { addDays, monthKey } from '@/lib/domain/dates'
 import { formatBRL } from '@/lib/domain/money'
 import { normalizeDescription } from '@/lib/domain/normalize'
 import type { Insight } from '@/lib/domain/types'
+import { moneyPlaces } from '@/lib/domain/wallets'
 
 const LATEST = 6
 const NEXT_DAYS = 14
@@ -116,9 +118,8 @@ export function DashboardView() {
 
   const topCategories = sum.byCategory.slice(0, 5)
   const topAmount = topCategories[0]?.amount ?? 0
-  const banks = new Set(data.accounts.map((a) => a.item_id)).size
+  const money = moneyPlaces(data)
   const progress = featured ? goalProgress(featured) : null
-  const invested = data.banks.some((b) => b.invested !== null) ? data.banks.reduce((sum, b) => sum + (b.invested ?? 0), 0) : null
 
   return (
     <PageShell title="Início" action={registerButton}>
@@ -131,7 +132,9 @@ export function DashboardView() {
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
         <div className="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-6">
           <div className="order-1 lg:order-none">
-            <MonthBar month={month} summary={sum} today={today} />
+            <MonthBar month={month} summary={sum} today={today}>
+              <MoneyPlaces places={money.places} total={money.total} month={month} />
+            </MonthBar>
           </div>
 
           <Card title="Para onde foi" href="/analysis" linkLabel="Ver análise" className="order-2 lg:order-none">
@@ -237,23 +240,6 @@ export function DashboardView() {
               </EmptyState>
             )}
           </Card>
-
-          {data.accounts.length > 0 && (
-            <div className="order-6 flex flex-col gap-2 rounded-card border border-p-line bg-p-surface px-4 py-3 text-base lg:order-none">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-p-ink-2">
-                  Saldo em {banks} {plural(banks, 'banco', 'bancos')}
-                </span>
-                <Money value={bankBalance(data.accounts)} className="font-semibold" />
-              </div>
-              {invested !== null && (
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-p-ink-2">Guardado</span>
-                  <Money value={invested} className="font-semibold" />
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </div>
     </PageShell>
