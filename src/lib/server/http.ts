@@ -50,6 +50,19 @@ export async function readBody<S extends z.ZodType>(req: Request, schema: S): Pr
   return parse(schema, raw)
 }
 
+// Corpo opcional: vazio vale como {}; presente precisa ser JSON válido.
+export async function readOptionalBody<S extends z.ZodType>(req: Request, schema: S): Promise<z.infer<S>> {
+  const text = await req.text()
+  if (!text.trim()) return parse(schema, {})
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    throw new HttpError(400, 'Corpo da requisição inválido: envie um JSON.')
+  }
+  return parse(schema, raw)
+}
+
 export function parse<S extends z.ZodType>(schema: S, raw: unknown): z.infer<S> {
   const r = schema.safeParse(raw)
   if (r.success) return r.data
@@ -77,6 +90,11 @@ export function api<P = Record<string, never>>(
       return await handler(req, { params, db })
     } catch (err) {
       if (err instanceof HttpError) return jsonError(err.status, err.message)
+      // erro da Pluggy (mensagem já vem em português): 502, ou 409 quando o banco pede reconexão
+      if (err instanceof Error && err.name === 'PluggyError') {
+        const reconnect = (err as Error & { needsReconnection?: boolean }).needsReconnection === true
+        return NextResponse.json({ error: err.message, ...(reconnect ? { needsReconnection: true } : {}) }, { status: reconnect ? 409 : 502 })
+      }
       // só o texto do erro vai para o log (nunca o corpo da requisição: pode ter dado financeiro)
       console.error('Erro na API:', err instanceof Error ? err.message : 'desconhecido')
       return jsonError(500, 'Erro interno. Tente de novo em instantes.')

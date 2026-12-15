@@ -1,21 +1,17 @@
 import { NextResponse } from 'next/server'
-import { createConnectToken, hasPluggyCredentials } from '@/lib/pluggy'
+import { api, HttpError, readOptionalBody } from '@/lib/server/http'
+import { createConnectToken, hasPluggyCredentials } from '@/lib/server/pluggy'
+import { connectTokenSchema } from '@/lib/server/schemas'
 
-export async function POST(req: Request) {
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
+// Token do widget de conexão. Com itemId, o widget abre em modo "reconectar" daquele banco.
+export const POST = api(async req => {
   if (!hasPluggyCredentials()) {
-    return NextResponse.json(
-      { error: 'Credenciais da Pluggy ausentes. Preencha PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET no .env.local e reinicie o servidor.' },
-      { status: 501 }
-    )
+    throw new HttpError(501, 'Credenciais da Pluggy ausentes. Preencha PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET e reinicie o servidor.')
   }
-
-  try {
-    // itemId opcional: quando presente, o widget abre em modo reconexão daquele banco
-    const body = await req.json().catch(() => ({}))
-    const itemId = body?.itemId ? String(body.itemId) : undefined
-    const accessToken = await createConnectToken(itemId)
-    return NextResponse.json({ accessToken })
-  } catch (e: any) {
-    return NextResponse.json({ error: e.message || 'Erro ao gerar token de conexão.' }, { status: 502 })
-  }
-}
+  const { itemId } = await readOptionalBody(req, connectTokenSchema)
+  const accessToken = await createConnectToken(itemId)
+  return NextResponse.json({ accessToken }, { headers: { 'Cache-Control': 'no-store' } })
+})

@@ -143,3 +143,21 @@ export const cardPatchSchema = z
   })
   .partial()
   .refine(v => Object.values(v).some(x => x !== undefined), { error: 'Nada para alterar.' })
+
+// ── Open Finance ──
+export const syncBodySchema = z.object({
+  force: z.boolean({ error: 'force precisa ser verdadeiro ou falso.' }).optional(),
+  refresh: z.boolean({ error: 'refresh precisa ser verdadeiro ou falso.' }).optional(),
+})
+
+export const connectTokenSchema = z.object({
+  itemId: z.string().trim().min(1).max(100).optional(),
+})
+
+export const bankItemSchema = z.object({
+  itemId: z
+    .string({ error: 'Informe o itemId do banco.' })
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{3,100}$/, { error: 'itemId inválido.' }),
+  name: text('o nome do banco', 60),
+})
