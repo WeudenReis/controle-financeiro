@@ -13,9 +13,18 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
 import { useSnapshot } from '@/lib/client/use-snapshot'
 import { todayBR } from '@/lib/domain/dates'
+import { WalletPicker } from '@/components/accounts/wallet-picker'
 import { CategoryGrid } from './category-grid'
 
 export type RegisterStart = 'choose' | TransactionType
+
+export interface RegisterPrefill {
+  walletId?: string
+  // em reais
+  amount?: number
+  category?: string
+  description?: string
+}
 
 const TYPE_OPTIONS = [
   { value: 'despesa' as const, label: 'Gasto' },
@@ -26,16 +35,16 @@ const EXTRA_INCOME = 'Renda extra'
 
 // Folha "Registrar": usada pelo "+" do celular, pelo botão do Início e pelo de Lançamentos.
 // Abre já no tipo certo (ou com a escolha Gasto / Ganho extra, vinda do "+").
-export function RegisterSheet({ open, start, onClose }: { open: boolean; start: RegisterStart; onClose: () => void }) {
+export function RegisterSheet({ open, start, prefill, onClose }: { open: boolean; start: RegisterStart; prefill?: RegisterPrefill; onClose: () => void }) {
   return (
     <Sheet open={open} onClose={onClose} title="Registrar" stickyFooter>
       {/* o corpo só monta aberto: o formulário começa limpo a cada vez */}
-      <RegisterBody start={start} onClose={onClose} />
+      <RegisterBody start={start} prefill={prefill} onClose={onClose} />
     </Sheet>
   )
 }
 
-function RegisterBody({ start, onClose }: { start: RegisterStart; onClose: () => void }) {
+function RegisterBody({ start, prefill, onClose }: { start: RegisterStart; prefill?: RegisterPrefill; onClose: () => void }) {
   const [step, setStep] = useState<RegisterStart>(start)
   if (step === 'choose') {
     return (
@@ -65,15 +74,16 @@ function RegisterBody({ start, onClose }: { start: RegisterStart; onClose: () =>
       </div>
     )
   }
-  return <RegisterForm initialType={step} onClose={onClose} />
+  return <RegisterForm initialType={step} prefill={prefill} onClose={onClose} />
 }
 
-function RegisterForm({ initialType, onClose }: { initialType: TransactionType; onClose: () => void }) {
+function RegisterForm({ initialType, prefill, onClose }: { initialType: TransactionType; prefill?: RegisterPrefill; onClose: () => void }) {
   const { data, addTransaction } = useSnapshot()
   const [type, setType] = useState<TransactionType>(initialType)
-  const [cents, setCents] = useState(0)
-  const [description, setDescription] = useState('')
-  const [category, setCategory] = useState(initialType === 'receita' ? EXTRA_INCOME : '')
+  const [cents, setCents] = useState(prefill?.amount ? Math.round(prefill.amount * 100) : 0)
+  const [description, setDescription] = useState(prefill?.description ?? '')
+  const [category, setCategory] = useState(prefill?.category ?? (initialType === 'receita' ? EXTRA_INCOME : ''))
+  const [walletId, setWalletId] = useState<string | null>(prefill?.walletId ?? null)
   const [date, setDate] = useState(todayBR())
   const [repeat, setRepeat] = useState(false)
   const [notes, setNotes] = useState('')
@@ -108,6 +118,7 @@ function RegisterForm({ initialType, onClose }: { initialType: TransactionType; 
       status: date > todayBR() ? 'agendado' : 'pago',
       notes: notes.trim() || null,
       is_recurring: repeat,
+      wallet_id: walletId,
     }).then(
       () => toast.success(label),
       () => undefined, // a ação já mostrou o erro
@@ -123,6 +134,8 @@ function RegisterForm({ initialType, onClose }: { initialType: TransactionType; 
       <Field label="Valor" error={errors.amount}>
         {(p) => <MoneyInput {...p} large autoFocus cents={cents} onChange={setCents} />}
       </Field>
+
+      <WalletPicker wallets={data?.wallets ?? []} value={walletId} onChange={setWalletId} />
 
       <Field label="Descrição" hint="Opcional. Sem texto, usamos o nome da categoria.">
         {(p) => <Input {...p} value={description} maxLength={200} onChange={(e) => setDescription(e.target.value)} placeholder={type === 'despesa' ? 'Ex.: Mercado do mês' : 'Ex.: Venda de um item'} autoComplete="off" />}

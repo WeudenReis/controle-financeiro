@@ -15,6 +15,7 @@ import { fullDate } from '@/lib/client/format'
 import { useSnapshot } from '@/lib/client/use-snapshot'
 import { normalizeDescription } from '@/lib/domain/normalize'
 import { CategoryGrid } from './category-grid'
+import { WalletPicker } from '@/components/accounts/wallet-picker'
 import { BadgeList, accountLabel, categoryIcon, CategoryTile, txBadges, txTone } from './tx-parts'
 
 const NATURES: TransactionNature[] = ['comum', 'transferencia', 'fatura', 'investimento', 'estorno', 'ignorada']
@@ -81,7 +82,7 @@ function Header({ tx }: { tx: Transaction }) {
         <p className="break-words text-lg font-semibold leading-snug">{tx.description}</p>
         <p className="text-sm text-p-ink-2">
           {tx.category}, {fullDate(tx.date)}
-          {data ? `, ${accountLabel(data.accounts, tx)}` : ''}
+          {data ? `, ${accountLabel(data.accounts, tx, data.wallets)}` : ''}
         </p>
         <BadgeList badges={txBadges(tx, recurringIds)} className="mt-1.5" />
       </div>
@@ -184,6 +185,7 @@ function ManualBody({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
   const [nature, setNature] = useState<TransactionNature>(tx.nature)
   const [repeat, setRepeat] = useState(tx.is_recurring)
   const [notes, setNotes] = useState(tx.notes ?? '')
+  const [walletId, setWalletId] = useState<string | null>(tx.wallet_id)
   const [errors, setErrors] = useState<{ amount?: string; description?: string; category?: string }>({})
   const [confirming, setConfirming] = useState(false)
 
@@ -213,6 +215,7 @@ function ManualBody({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
     if (nature !== tx.nature) patch.nature = nature
     if (repeat !== tx.is_recurring) patch.is_recurring = repeat
     if ((notes.trim() || null) !== tx.notes) patch.notes = notes.trim() || null
+    if (walletId !== tx.wallet_id) patch.wallet_id = walletId
     if (Object.keys(patch).length === 0) {
       onClose()
       return
@@ -276,6 +279,8 @@ function ManualBody({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
           )}
         </Field>
       </div>
+
+      <WalletPicker wallets={data?.wallets ?? []} value={walletId} onChange={setWalletId} />
 
       <NatureSelect value={nature} type={type} onChange={setNature} />
 

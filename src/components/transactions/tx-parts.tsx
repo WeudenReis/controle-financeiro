@@ -1,6 +1,6 @@
 'use client'
 
-import type { Account, Category, Transaction, TransactionNature } from '@/types/finance'
+import type { Account, Category, Transaction, TransactionNature, Wallet } from '@/types/finance'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Icon } from '@/components/ui/icon'
 import { Money } from '@/components/ui/money'
@@ -43,7 +43,8 @@ export function categoryIcon(categories: Category[], tx: Pick<Transaction, 'cate
   return categories.find((c) => c.name === tx.category && c.type === tx.type)?.icon
 }
 
-export function accountLabel(accounts: Account[], tx: Transaction): string {
+export function accountLabel(accounts: Account[], tx: Transaction, wallets: Wallet[] = []): string {
+  if (tx.wallet_id) return wallets.find((w) => w.id === tx.wallet_id)?.name ?? 'Manual'
   if (!tx.account_id) return 'Manual'
   const a = accounts.find((x) => x.id === tx.account_id)
   return a ? a.bank_name : 'Banco'

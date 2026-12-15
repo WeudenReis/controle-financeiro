@@ -13,6 +13,8 @@ import type {
   GoalInput,
   RecurrenceOverride,
   Settings,
+  Wallet,
+  WalletInput,
   Snapshot,
   SyncSummary,
   Transaction,
@@ -154,6 +156,12 @@ export const api = {
     createCard: (input: CardInput) => post<BoardCard>('/api/board-cards', input),
     updateCard: (id: string, p: CardPatch) => patch<BoardCard>(`/api/board-cards/${id}`, p),
     removeCard: (id: string) => del(`/api/board-cards/${id}`),
+  },
+  wallets: {
+    create: (input: WalletInput) => post<Wallet>('/api/wallets', input),
+    update: (id: string, p: { name?: string; balance?: number }) => patch<Wallet>(`/api/wallets/${id}`, p),
+    remove: (id: string) => del(`/api/wallets/${id}`),
+    checkin: (id: string, input: { balance: number; category?: string }) => post<{ wallet: Wallet; transaction: Transaction | null }>(`/api/wallets/${id}/checkin`, input),
   },
   openFinance: {
     connectToken: (itemId?: string) => post<{ accessToken: string }>('/api/open-finance/connect-token', itemId ? { itemId } : {}),
