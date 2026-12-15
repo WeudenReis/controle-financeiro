@@ -1,12 +1,11 @@
-import { PageShell } from '@/components/layout/page-shell'
-import { EmptyState } from '@/components/ui/empty-state'
+import { Suspense } from 'react'
+import { BoardView } from './board-view'
 
-export default function Page() {
+export default function BoardPage() {
+  // useSearchParams (?b=<id>) pede um limite de Suspense
   return (
-    <PageShell title="Quadro">
-      <div className="p-card">
-        <EmptyState icon="Kanban" title="Em construção" text="Esta tela está sendo feita e chega em breve." />
-      </div>
-    </PageShell>
+    <Suspense fallback={null}>
+      <BoardView />
+    </Suspense>
   )
 }
