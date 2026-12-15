@@ -76,7 +76,7 @@ describe('configuração de acesso', () => {
     expect(getAuthConfig({ NODE_ENV: 'development', APP_PASSWORD: 'x', SESSION_SECRET: SECRET }).mode).toBe('protected')
   })
   it('caminhos públicos', () => {
-    for (const p of ['/entrar', '/api/gate', '/api/gate/logout', '/api/cron/sync', '/manifest.json', '/sw.js', '/apple-touch-icon.png', '/_next/static/x.js']) {
+    for (const p of ['/entrar', '/api/gate', '/api/gate/logout', '/api/cron/sync', '/manifest.json', '/sw.js', '/offline.html', '/icons/icon-192.png', '/apple-touch-icon.png', '/_next/static/x.js']) {
       expect(isPublicPath(p)).toBe(true)
     }
     for (const p of ['/dashboard', '/api/snapshot', '/api/cron/sync/x', '/api/transactions', '/']) expect(isPublicPath(p)).toBe(false)

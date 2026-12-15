@@ -121,8 +121,8 @@ export function isPublicPath(pathname: string): boolean {
   if (pathname === '/entrar' || pathname.startsWith('/entrar/')) return true
   if (pathname === '/api/gate' || pathname.startsWith('/api/gate/')) return true
   if (pathname === '/api/cron/sync') return true
-  if (pathname === '/manifest.json' || pathname === '/sw.js' || pathname === '/favicon.ico') return true
+  if (pathname === '/manifest.json' || pathname === '/sw.js' || pathname === '/offline.html' || pathname === '/favicon.ico') return true
   if (pathname.startsWith('/_next/')) return true
-  if (pathname.startsWith('/icons/') || pathname.startsWith('/icon') || pathname.startsWith('/apple-touch-icon')) return true
+  if (pathname.startsWith('/icons/') || pathname === '/apple-touch-icon.png') return true
   return false
 }

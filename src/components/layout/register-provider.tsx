@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { TransactionType } from '@/types/finance'
 import { RegisterSheet, type RegisterStart } from '@/components/transactions/register-sheet'
 
@@ -22,6 +22,17 @@ export function RegisterProvider({ children }: { children: React.ReactNode }) {
   const open = useCallback((type?: TransactionType) => setState({ open: true, start: type ?? 'choose' }), [])
   const close = useCallback(() => setState((s) => ({ ...s, open: false })), [])
   const api = useMemo(() => ({ open }), [open])
+
+  // Atalhos do app instalado (segurar o ícone): /dashboard?registrar=gasto | ganho
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    const ask = url.searchParams.get('registrar')
+    if (ask !== 'gasto' && ask !== 'ganho') return
+    url.searchParams.delete('registrar')
+    window.history.replaceState(window.history.state, '', url)
+    open(ask === 'gasto' ? 'despesa' : 'receita')
+  }, [open])
+
   return (
     <Ctx.Provider value={api}>
       {children}

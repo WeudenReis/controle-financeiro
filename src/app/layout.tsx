@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Instrument_Sans, Instrument_Serif } from 'next/font/google'
 import './globals.css'
 import { ThemeProvider } from '@/components/theme-provider'
+import { RegisterServiceWorker } from '@/components/register-sw'
 import { ThemeColor } from '@/components/theme-color'
 import { Toaster } from '@/components/ui/toast'
 
@@ -24,6 +25,13 @@ export const metadata: Metadata = {
   title: 'Poupi',
   description: 'Controle financeiro pessoal',
   manifest: '/manifest.json',
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: '/apple-touch-icon.png',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
@@ -49,6 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={`${instrumentSans.variable} ${instrumentSerif.variable}`}>
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
           <ThemeColor />
+          <RegisterServiceWorker />
           {children}
           <Toaster />
         </ThemeProvider>
