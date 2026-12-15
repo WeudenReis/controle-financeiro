@@ -133,6 +133,7 @@ export function TransactionsView() {
 
   const categories = data?.categories ?? []
   const accounts = data?.accounts ?? []
+  const wallets = data?.wallets ?? []
 
   return (
     <PageShell title="Lançamentos" action={registerAction}>
@@ -264,7 +265,7 @@ export function TransactionsView() {
                         </button>
                       </td>
                       <td className="truncate border-b border-p-line px-2 py-3 align-middle text-p-ink-2">{t.category}</td>
-                      <td className="truncate border-b border-p-line px-2 py-3 align-middle text-p-ink-2">{accountLabel(accounts, t)}</td>
+                      <td className="truncate border-b border-p-line px-2 py-3 align-middle text-p-ink-2">{accountLabel(accounts, t, wallets)}</td>
                       <td className="border-b border-p-line px-4 py-3 text-right align-middle font-medium">
                         <Money value={t.amount} tone={txTone(t)} signed className={t.nature !== 'comum' && t.nature !== 'estorno' ? 'text-p-ink-2' : undefined} />
                       </td>

@@ -109,6 +109,19 @@ export function BankBlock({ bank, accounts, now, busy, onReconnect, onOptions }:
         </Button>
       )}
 
+      {bank.invested !== null && (
+        <div className="mt-4 flex items-center gap-3 rounded-ctl bg-p-surface-2 px-3 py-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl bg-p-surface text-p-ink">
+            <Icon name="PiggyBank" size={20} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-base font-medium">Guardado</p>
+            <p className="text-sm text-p-ink-2">Caixinhas e RDB, com o rendimento.</p>
+          </div>
+          <Money value={bank.invested} className="text-lg font-semibold" />
+        </div>
+      )}
+
       <div className="mt-4 border-t border-p-line pt-4">
         {accounts.length === 0 ? (
           <p className="text-base text-p-ink-2">Nenhuma conta importada ainda. Use Atualizar agora.</p>

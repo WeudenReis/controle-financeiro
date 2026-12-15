@@ -5,6 +5,7 @@ import { mutate } from 'swr'
 import { ArrowsClockwise, Plus } from '@phosphor-icons/react'
 import type { BankItem, SyncSummary } from '@/types/finance'
 import { BankBlock } from '@/components/accounts/bank-block'
+import { WalletsBlock } from '@/components/accounts/wallets-block'
 import { BankOptionsSheet } from '@/components/accounts/bank-options-sheet'
 import { openPluggyWidget } from '@/components/accounts/pluggy-widget'
 import { PageShell } from '@/components/layout/page-shell'
@@ -57,8 +58,9 @@ export function AccountsView() {
         hasCards = true
       }
     }
-    return { bank, cards, hasCards }
-  }, [accounts])
+    const invested = banks.some((b) => b.invested !== null) ? banks.reduce((sum, b) => sum + (b.invested ?? 0), 0) : null
+    return { bank, cards, hasCards, invested }
+  }, [accounts, banks])
 
   async function syncNow() {
     setBusy('sync')
@@ -181,6 +183,9 @@ export function AccountsView() {
             <Button onClick={() => register.open('despesa')}>Registrar gasto</Button>
           </EmptyState>
         </div>
+        <div className="mt-4 lg:mt-6">
+          <WalletsBlock wallets={data.wallets} />
+        </div>
       </PageShell>
     )
   }
@@ -188,6 +193,7 @@ export function AccountsView() {
   return (
     <PageShell title="Contas" action={actions} actionOnMobile>
       {banks.length === 0 ? (
+        <div className="flex flex-col gap-4 lg:gap-6">
         <div className="p-card">
           <EmptyState icon="Bank" title="Nenhum banco conectado" text="Conecte um banco e os lançamentos, o saldo e a fatura do cartão entram sozinhos.">
             <Button onClick={() => connect()} loading={busy === 'connect'}>
@@ -196,14 +202,25 @@ export function AccountsView() {
             </Button>
           </EmptyState>
         </div>
+        <WalletsBlock wallets={data.wallets} />
+        </div>
       ) : (
         <div className="flex flex-col gap-4 max-lg:mt-4 lg:gap-6">
           <section aria-label="Resumo" className="p-card p-4 lg:p-6">
             <p className="text-base text-p-ink-2">Saldo em conta</p>
             <Money value={totals.bank} className="p-money-l block" />
-            {totals.hasCards && (
-              <p className="mt-2 text-base text-p-ink-2">
-                Fatura aberta dos cartões <Money value={totals.cards} className="font-semibold text-p-ink" />
+            {(totals.invested !== null || totals.hasCards) && (
+              <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-base text-p-ink-2">
+                {totals.invested !== null && (
+                  <span>
+                    Guardado <Money value={totals.invested} className="font-semibold text-p-ink" />
+                  </span>
+                )}
+                {totals.hasCards && (
+                  <span>
+                    Fatura aberta dos cartões <Money value={totals.cards} className="font-semibold text-p-ink" />
+                  </span>
+                )}
               </p>
             )}
             <p className="mt-4 border-t border-p-line pt-3 text-sm text-p-ink-2">
@@ -225,15 +242,7 @@ export function AccountsView() {
             ))}
           </div>
 
-          <section aria-label="Recebe fora do banco" className="p-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between lg:p-5">
-            <div className="min-w-0">
-              <h2 className="text-xl font-semibold">Recebe fora do banco?</h2>
-              <p className="mt-0.5 text-base text-p-ink-2">Comissão do Caju e dinheiro em mão entram por aqui.</p>
-            </div>
-            <Button variant="secondary" onClick={() => register.open('receita')}>
-              Registrar ganho extra
-            </Button>
-          </section>
+          <WalletsBlock wallets={data.wallets} />
 
           <p className="text-sm text-p-ink-2">Cada banco é autorizado separadamente e a autorização vale 1 ano. O uso pessoal permite até 5 conexões.</p>
         </div>

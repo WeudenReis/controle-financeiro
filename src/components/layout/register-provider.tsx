@@ -2,11 +2,12 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { TransactionType } from '@/types/finance'
-import { RegisterSheet, type RegisterStart } from '@/components/transactions/register-sheet'
+import { RegisterSheet, type RegisterPrefill, type RegisterStart } from '@/components/transactions/register-sheet'
 
 interface RegisterApi {
   // abre a folha "Registrar" já no tipo (sem argumento: pergunta Gasto ou Ganho extra)
-  open: (type?: TransactionType) => void
+  // `prefill` abre já preenchido (carteira, valor, categoria, descrição); sem ele, a folha começa limpa
+  open: (type?: TransactionType, prefill?: RegisterPrefill) => void
 }
 
 const Ctx = createContext<RegisterApi | null>(null)
@@ -18,8 +19,8 @@ export function useRegister(): RegisterApi {
 }
 
 export function RegisterProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<{ open: boolean; start: RegisterStart }>({ open: false, start: 'choose' })
-  const open = useCallback((type?: TransactionType) => setState({ open: true, start: type ?? 'choose' }), [])
+  const [state, setState] = useState<{ open: boolean; start: RegisterStart; prefill?: RegisterPrefill }>({ open: false, start: 'choose' })
+  const open = useCallback((type?: TransactionType, prefill?: RegisterPrefill) => setState({ open: true, start: type ?? 'choose', prefill }), [])
   const close = useCallback(() => setState((s) => ({ ...s, open: false })), [])
   const api = useMemo(() => ({ open }), [open])
 
@@ -36,7 +37,7 @@ export function RegisterProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={api}>
       {children}
-      <RegisterSheet open={state.open} start={state.start} onClose={close} />
+      <RegisterSheet open={state.open} start={state.start} prefill={state.prefill} onClose={close} />
     </Ctx.Provider>
   )
 }
