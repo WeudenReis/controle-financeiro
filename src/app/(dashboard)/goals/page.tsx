@@ -1,12 +1,11 @@
-import { PageShell } from '@/components/layout/page-shell'
-import { EmptyState } from '@/components/ui/empty-state'
+import { Suspense } from 'react'
+import { GoalsView } from './goals-view'
 
-export default function Page() {
+export default function GoalsPage() {
+  // useSearchParams (?m=<id> vindo do Início) pede um limite de Suspense
   return (
-    <PageShell title="Metas">
-      <div className="p-card">
-        <EmptyState icon="Target" title="Em construção" text="Esta tela está sendo feita e chega em breve." />
-      </div>
-    </PageShell>
+    <Suspense fallback={null}>
+      <GoalsView />
+    </Suspense>
   )
 }

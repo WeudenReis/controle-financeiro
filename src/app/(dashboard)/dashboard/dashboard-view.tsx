@@ -204,7 +204,7 @@ export function DashboardView() {
 
           <Card title="Meta em destaque" href="/goals" linkLabel="Ver metas" className="order-4 lg:order-none">
             {featured && progress ? (
-              <div className="flex flex-col gap-3 pt-1">
+              <Link href={`/goals?m=${featured.id}`} aria-label={`Abrir a meta ${featured.name}`} className="flex flex-col gap-3 rounded-ctl pt-1">
                 <div className="flex items-center gap-3">
                   <CategoryTile icon={featured.icon} size={44} />
                   <div className="min-w-0 flex-1">
@@ -221,7 +221,7 @@ export function DashboardView() {
                 {progress.requiredPerMonth !== null && featured.deadline && (
                   <p className="text-base text-p-ink-2">Guardar {formatBRL(progress.requiredPerMonth)} por mês para chegar no prazo.</p>
                 )}
-              </div>
+              </Link>
             ) : (
               <EmptyState icon="Target" title="Crie sua primeira meta" text="Um carro, uma viagem, a reserva de emergência." className="py-4">
                 <Link href="/goals" className={buttonClasses({ variant: 'secondary' })}>
