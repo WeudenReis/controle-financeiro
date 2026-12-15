@@ -1,9 +1,10 @@
 // Conexão com o banco. Sem DATABASE_URL (ou vazia): PGlite (Postgres embutido) gravando em
 // POUPI_DATA_DIR (padrão .dados/pglite), que migra sozinho na primeira chamada.
-// Com DATABASE_URL: Postgres de verdade via postgres-js, com prepare:false (pooler de transação);
+// Com DATABASE_URL: Postgres de verdade pelo driver pg, via pooler de transação;
 // nesse modo as migrações rodam por `npm run db:migrate`.
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
+import { Pool } from 'pg'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import * as schema from './schema'
 import { seedDefaults } from './seed'
@@ -35,10 +36,30 @@ async function openPglite(dataDir: string): Promise<Db> {
   return db
 }
 
+// Driver `pg`, de propósito. O postgres-js empilha consultas na mesma conexão sem esperar a resposta, e o
+// pooler de transação do Supabase trava com isso (medido em 15/12/2026): a tela nunca carregava.
+// O certificado do pooler é da própria Supabase (fora da lista pública): a conexão é cifrada, sem conferir a emissora.
+export function postgresPool(url: string, max = 3): Pool {
+  const u = new URL(url)
+  const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1'
+  u.search = ''
+  const pool = new Pool({
+    connectionString: u.toString(),
+    ssl: local ? undefined : { rejectUnauthorized: false },
+    max,
+    idleTimeoutMillis: 20_000,
+    connectionTimeoutMillis: 10_000,
+    // uma consulta presa vira erro (e a tela oferece tentar de novo) em vez de espera sem fim
+    query_timeout: 25_000,
+  })
+  // conexão ociosa derrubada pelo pooler: o pool abre outra; sem este ouvinte o processo cairia
+  pool.on('error', err => console.error('Conexão ociosa com o banco caiu:', err.message))
+  return pool
+}
+
 async function openPostgres(url: string): Promise<Db> {
-  const [{ default: postgres }, { drizzle }] = await Promise.all([import('postgres'), import('drizzle-orm/postgres-js')])
-  const client = postgres(url, { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 10 })
-  return drizzle(client, { schema })
+  const { drizzle } = await import('drizzle-orm/node-postgres')
+  return drizzle(postgresPool(url), { schema })
 }
 
 export function getDb(): Promise<Db> {
@@ -60,22 +81,18 @@ export function getDb(): Promise<Db> {
 // Com TEST_DATABASE_URL (Postgres de verdade, usuário administrador), cada teste ganha um banco novo
 // e entra nele com um usuário comum, dono só do que criar: é como o app roda em produção.
 async function createPostgresTestDb(adminUrl: string): Promise<Db> {
-  const [{ default: postgres }, { drizzle }, { migrate }] = await Promise.all([
-    import('postgres'),
-    import('drizzle-orm/postgres-js'),
-    import('drizzle-orm/postgres-js/migrator'),
-  ])
+  const [{ drizzle }, { migrate }] = await Promise.all([import('drizzle-orm/node-postgres'), import('drizzle-orm/node-postgres/migrator')])
   const name = `poupi_t_${Date.now()}_${Math.floor(Math.random() * 1e6)}`
-  const admin = postgres(adminUrl, { max: 1, onnotice: () => undefined })
-  await admin.unsafe(`do $$ begin create role poupi_app login password 'teste-local'; exception when duplicate_object or unique_violation then null; end $$`)
-  await admin.unsafe(`create database ${name}`)
-  await admin.unsafe(`grant create on database ${name} to poupi_app`)
+  const admin = postgresPool(adminUrl, 1)
+  await admin.query(`do $$ begin create role poupi_app login password 'teste-local'; exception when duplicate_object or unique_violation then null; end $$`)
+  await admin.query(`create database ${name}`)
+  await admin.query(`grant create on database ${name} to poupi_app`)
   await admin.end()
   const url = new URL(adminUrl)
   url.pathname = `/${name}`
   url.username = 'poupi_app'
   url.password = 'teste-local'
-  const db = drizzle(postgres(url.toString(), { prepare: false, max: 5, idle_timeout: 1, onnotice: () => undefined }), { schema })
+  const db = drizzle(postgresPool(url.toString()), { schema })
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER })
   await seedDefaults(db)
   return db
