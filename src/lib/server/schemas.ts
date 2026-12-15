@@ -170,4 +170,9 @@ export const bankItemSchema = z.object({
 const walletBalance = z.number({ error: 'Informe o saldo.' }).finite().min(-MAX_REAIS, { error: 'Valor alto demais.' }).max(MAX_REAIS, { error: 'Valor alto demais.' })
 export const walletInputSchema = z.object({ name: text('o nome', 40), balance: walletBalance })
 export const walletPatchSchema = walletInputSchema.partial().refine(v => v.name !== undefined || v.balance !== undefined, { error: 'Nada para alterar.' })
-export const walletCheckinSchema = z.object({ balance: walletBalance, category: text('a categoria', 80).optional() })
+export const walletCheckinSchema = z.object({
+  balance: walletBalance,
+  category: text('a categoria', 80).optional(),
+  received: z.array(z.object({ amount: positiveMoney, date: dateSchema })).max(10, { error: 'Entradas demais de uma vez.' }).optional(),
+  income: z.object({ description: text('a descrição', 200), category: text('a categoria', 80) }).optional(),
+})

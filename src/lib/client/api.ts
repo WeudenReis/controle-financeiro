@@ -93,6 +93,13 @@ export interface CardInput {
 
 export type CardPatch = Partial<Omit<BoardCard, 'id' | 'created_at' | 'updated_at'>>
 
+export interface WalletCheckin {
+  balance: number
+  category?: string
+  received?: { amount: number; date: string }[]
+  income?: { description: string; category: string }
+}
+
 export const api = {
   snapshot: {
     // o texto de máquina do banco ("DEBITO AUTOMATICO VIVO FIBRA") vira texto de gente uma vez só, aqui
@@ -166,7 +173,7 @@ export const api = {
     create: (input: WalletInput) => post<Wallet>('/api/wallets', input),
     update: (id: string, p: { name?: string; balance?: number }) => patch<Wallet>(`/api/wallets/${id}`, p),
     remove: (id: string) => del(`/api/wallets/${id}`),
-    checkin: (id: string, input: { balance: number; category?: string }) => post<{ wallet: Wallet; transaction: Transaction | null }>(`/api/wallets/${id}/checkin`, input),
+    checkin: (id: string, input: WalletCheckin) => post<{ wallet: Wallet; transactions: Transaction[] }>(`/api/wallets/${id}/checkin`, input),
   },
   openFinance: {
     connectToken: (itemId?: string) => post<{ accessToken: string }>('/api/open-finance/connect-token', itemId ? { itemId } : {}),

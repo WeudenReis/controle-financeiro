@@ -30,7 +30,7 @@ import { detectRecurrences, recurringTransactionIds, upcoming as upcomingOf } fr
 import { monthHistory, monthSummary, savingsCapacity } from '@/lib/domain/summary'
 import type { GoalProgress, Insight, MonthPoint, MonthSummary, Recurrence, UpcomingCharge } from '@/lib/domain/types'
 import { toast } from '@/components/ui/toast'
-import { api, ApiError, type CardInput, type CardPatch, type GoalPatch } from './api'
+import { api, ApiError, type CardInput, type CardPatch, type GoalPatch, type WalletCheckin } from './api'
 
 export const SNAPSHOT_KEY = '/api/snapshot'
 
@@ -386,15 +386,15 @@ export const snapshotActions = {
     return run({ optimistic: unlink, request: () => api.wallets.remove(id), commit: (s) => unlink(s) })
   },
 
-  // "Quanto tem agora?": o servidor registra a diferença como gasto (ou entrada) e o saldo passa a ser o informado
-  checkinWallet(id: string, input: { balance: number; category?: string }) {
-    return run<{ wallet: Wallet; transaction: Transaction | null }>({
+  // "Quanto entrou e quanto tem agora?": o servidor registra as entradas e a diferença como gasto
+  checkinWallet(id: string, input: WalletCheckin) {
+    return run<{ wallet: Wallet; transactions: Transaction[] }>({
       optimistic: (s) => ({ ...s, wallets: s.wallets.map((w) => (w.id === id ? { ...w, balance: input.balance } : w)) }),
       request: () => api.wallets.checkin(id, input),
       commit: (s, r) => ({
         ...s,
         wallets: s.wallets.map((w) => (w.id === id ? r.wallet : w)),
-        transactions: r.transaction ? [r.transaction, ...s.transactions] : s.transactions,
+        transactions: [...r.transactions, ...s.transactions],
       }),
     })
   },
@@ -597,9 +597,4 @@ export function useSnapshot() {
     upcoming: (days: number): UpcomingCharge[] => (derived ? derived.upcoming(days) : (EMPTY_ARRAY as UpcomingCharge[])),
     goalProgress: (goal: Goal): GoalProgress => (derived ? derived.goalProgress(goal) : goalProgress(goal, 0)),
   }
-}
-
-// Soma dos saldos das contas correntes (não conta cartão: lá o saldo é dívida da fatura)
-export function bankBalance(accounts: Account[]): number {
-  return accounts.filter((a) => a.type === 'BANK').reduce((s, a) => s + a.balance, 0)
 }
