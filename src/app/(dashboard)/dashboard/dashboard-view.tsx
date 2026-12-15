@@ -218,7 +218,7 @@ export function DashboardView() {
                 <div className="h-3 overflow-hidden rounded-pill bg-p-surface-2" role="img" aria-label={`${Math.round(progress.pct)}% da meta ${featured.name}`}>
                   <div className="h-full rounded-pill bg-p-accent" style={{ width: `${Math.max(progress.pct > 0 ? 2 : 0, progress.pct)}%` }} />
                 </div>
-                {progress.requiredPerMonth !== null && featured.deadline && (
+                {progress.requiredPerMonth !== null && featured.deadline && !progress.overdue && (
                   <p className="text-base text-p-ink-2">Guardar {formatBRL(progress.requiredPerMonth)} por mês para chegar no prazo.</p>
                 )}
               </Link>
