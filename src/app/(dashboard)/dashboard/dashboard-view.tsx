@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useMemo } from 'react'
 import { CheckCircle, Info, Plus, Warning } from '@phosphor-icons/react'
 import type { Goal, Transaction } from '@/types/finance'
+import { WalletReminders } from '@/components/accounts/wallet-reminders'
 import { MonthBar } from '@/components/dashboard/month-bar'
 import { PageShell } from '@/components/layout/page-shell'
 import { useRegister } from '@/components/layout/register-provider'
@@ -117,9 +118,15 @@ export function DashboardView() {
   const topAmount = topCategories[0]?.amount ?? 0
   const banks = new Set(data.accounts.map((a) => a.item_id)).size
   const progress = featured ? goalProgress(featured) : null
+  const invested = data.banks.some((b) => b.invested !== null) ? data.banks.reduce((sum, b) => sum + (b.invested ?? 0), 0) : null
 
   return (
     <PageShell title="Início" action={registerButton}>
+      {data.wallets.length > 0 && (
+        <div className="mb-4 flex flex-col gap-4 lg:mb-6 lg:gap-6">
+          <WalletReminders data={data} today={today} />
+        </div>
+      )}
       {/* Celular: uma coluna na ordem do DOM. Computador: 8 + 4 (os wrappers somem no celular com `contents`). */}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
         <div className="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-6">
@@ -232,11 +239,19 @@ export function DashboardView() {
           </Card>
 
           {data.accounts.length > 0 && (
-            <div className="order-6 flex items-center justify-between gap-3 rounded-card border border-p-line bg-p-surface px-4 py-3 text-base lg:order-none">
-              <span className="text-p-ink-2">
-                Saldo em {banks} {plural(banks, 'banco', 'bancos')}
-              </span>
-              <Money value={bankBalance(data.accounts)} className="font-semibold" />
+            <div className="order-6 flex flex-col gap-2 rounded-card border border-p-line bg-p-surface px-4 py-3 text-base lg:order-none">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-p-ink-2">
+                  Saldo em {banks} {plural(banks, 'banco', 'bancos')}
+                </span>
+                <Money value={bankBalance(data.accounts)} className="font-semibold" />
+              </div>
+              {invested !== null && (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-p-ink-2">Guardado</span>
+                  <Money value={invested} className="font-semibold" />
+                </div>
+              )}
             </div>
           )}
         </div>
