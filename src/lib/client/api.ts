@@ -15,6 +15,7 @@ import type {
   Settings,
   Wallet,
   WalletInput,
+  ShortcutInfo,
   Snapshot,
   SyncSummary,
   Transaction,
@@ -109,6 +110,11 @@ export const api = {
       for (const t of snap.transactions) if (t.source === 'pluggy') t.description = prettyBankText(t.description)
       return snap
     },
+  },
+  shortcut: {
+    get: () => get<{ shortcut: ShortcutInfo | null }>('/api/shortcut'),
+    create: (wallet_id: string) => post<{ code: string; shortcut: ShortcutInfo }>('/api/shortcut', { wallet_id }),
+    remove: () => del('/api/shortcut'),
   },
   rev: { get: () => get<{ rev: number }>('/api/rev') },
   activity: {

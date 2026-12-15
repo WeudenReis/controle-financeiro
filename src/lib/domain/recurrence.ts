@@ -73,7 +73,8 @@ function makeLabel(txs: Transaction[], override: RecurrenceOverride | undefined,
   if (override?.label) return override.label
   const merchant = mostCommon(txs.map((t) => (t.merchant ?? '').trim()).filter(Boolean))
   if (merchant) return titleCase(merchant)
-  const desc = mostCommon(txs.map((t) => stripNoise(t.description)).filter(Boolean))
+  // "Transferência para 99 Food": no nome do recorrente interessa quem recebe
+  const desc = mostCommon(txs.map((t) => stripNoise(t.description).replace(/^(?:Pix|Transferência) (?:para|de) /, '')).filter(Boolean))
   return desc ? titleCase(desc) : titleCase(key)
 }
 

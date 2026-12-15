@@ -131,6 +131,8 @@ export function isPublicPath(pathname: string): boolean {
   if (pathname === '/entrar' || pathname.startsWith('/entrar/')) return true
   if (pathname === '/api/gate' || pathname.startsWith('/api/gate/')) return true
   if (pathname === '/api/cron/sync') return true
+  // o Atalho do iPhone não tem sessão: confere o próprio código e só registra compra
+  if (pathname === '/api/shortcut/purchase') return true
   if (pathname === '/manifest.json' || pathname === '/sw.js' || pathname === '/offline.html' || pathname === '/favicon.ico') return true
   if (pathname.startsWith('/_next/')) return true
   if (pathname.startsWith('/icons/') || pathname === '/apple-touch-icon.png') return true

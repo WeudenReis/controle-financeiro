@@ -6,6 +6,7 @@ import { ExportCard } from '@/components/settings/export-card'
 import { InstallCard } from '@/components/settings/install-card'
 import { ProfileCard } from '@/components/settings/profile-card'
 import { SecurityCard } from '@/components/settings/security-card'
+import { ShortcutCard } from '@/components/settings/shortcut-card'
 import { PageShell } from '@/components/layout/page-shell'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -42,6 +43,7 @@ export function SettingsView() {
         <div className="flex flex-col gap-4 lg:gap-6">
           <ProfileCard settings={data.settings} />
           <AppearanceCard />
+          <ShortcutCard wallets={data.wallets} rev={data.rev} />
           <InstallCard />
         </div>
         <div className="flex flex-col gap-4 lg:gap-6">

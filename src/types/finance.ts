@@ -104,6 +104,15 @@ export interface WalletInput {
   balance: number
 }
 
+// Atalho do iPhone que registra as compras por aproximação numa carteira
+export interface ShortcutInfo {
+  wallet_id: string
+  created_at: string
+  // último contato do Atalho (teste ou compra); null = ainda não falou com o app
+  seen_at: string | null
+  last: { at: string; place: string; amount: number } | null
+}
+
 export type BankStatus = 'ok' | 'reconnect' | 'error'
 
 export interface BankItem {

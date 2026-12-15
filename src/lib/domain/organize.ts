@@ -22,6 +22,11 @@ export interface PendingParty {
   lastDate: string
 }
 
+// Veio do banco ou do Atalho do iPhone (compra de carteira com o nome do lugar). O que ele digitou já tem destino.
+function fromMachine(t: Transaction): boolean {
+  return t.source === 'pluggy' || (t.wallet_id !== null && t.merchant !== null)
+}
+
 function nameOf(t: Transaction): string {
   return t.description.replace(/^(?:Pix|Transferência) (?:para|de) /, '')
 }
@@ -30,7 +35,7 @@ export function pendingParties(txs: Transaction[], rules: CategoryRule[], type: 
   const own = rules.filter((r) => r.type === type)
   const groups: { key: string; person: boolean; items: Transaction[] }[] = []
   const open = txs
-    .filter((t) => t.type === type && t.nature === 'comum' && t.status !== 'agendado' && t.source === 'pluggy' && !t.category_locked && PENDING[type].includes(t.category))
+    .filter((t) => t.type === type && t.nature === 'comum' && t.status !== 'agendado' && fromMachine(t) && !t.category_locked && PENDING[type].includes(t.category))
     .map((t) => ({ t, key: normalizeDescription(t.description, t.merchant), person: isPersonTransfer(t.description) }))
     // chave curta primeiro: as mais longas entram no grupo dela
     .sort((a, b) => a.key.length - b.key.length)
