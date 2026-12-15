@@ -18,11 +18,12 @@ import { Badge } from '@/components/ui/badge'
 import { Money } from '@/components/ui/money'
 import { Card } from '@/components/ui/section'
 import { Skeleton } from '@/components/ui/skeleton'
-import { shortDate, monthName } from '@/lib/client/format'
+import { shortDate, monthName, plural } from '@/lib/client/format'
 import { useSnapshot } from '@/lib/client/use-snapshot'
 import { addDays, monthKey } from '@/lib/domain/dates'
 import { formatBRL } from '@/lib/domain/money'
 import { normalizeDescription } from '@/lib/domain/normalize'
+import { pendingParties } from '@/lib/domain/organize'
 import type { Insight } from '@/lib/domain/types'
 import { moneyPlaces } from '@/lib/domain/wallets'
 
@@ -66,6 +67,12 @@ export function DashboardView() {
     if (open.length === 0) return null
     return [...open].sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'))[0]
   }, [data, goalProgress])
+
+  // Pix sem categoria: distorce "para onde foi"
+  const unsorted = useMemo(() => {
+    const list = data ? pendingParties(data.transactions, data.rules, 'despesa') : []
+    return { count: list.length, total: list.reduce((s, p) => s + p.total, 0) }
+  }, [data])
 
   const alerts = useMemo<Insight[]>(() => insights.filter((i) => i.tone !== 'neutro').slice(0, 2), [insights])
 
@@ -162,6 +169,20 @@ export function DashboardView() {
               </ul>
             )}
           </Card>
+
+          {unsorted.total > 0 && (
+            <section aria-label="Gastos sem destino" className="p-card order-2 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between lg:order-none lg:p-5">
+              <div className="min-w-0">
+                <h2 className="text-xl font-semibold">{formatBRL(unsorted.total)} sem destino</h2>
+                <p className="mt-0.5 text-base text-p-ink-2">
+                  Pix para {unsorted.count} {plural(unsorted.count, 'pessoa ou loja', 'pessoas e lojas')} que ainda não {plural(unsorted.count, 'tem', 'têm')} categoria.
+                </p>
+              </div>
+              <Link href="/organize" className={buttonClasses({})}>
+                Organizar
+              </Link>
+            </section>
+          )}
 
           <Card title="Últimos lançamentos" href="/transactions" linkLabel="Ver todos" className="order-5 lg:order-none" bodyClassName="pb-2 pt-1">
             <ul className="p-divide">

@@ -78,4 +78,15 @@ describe('carteira fora do banco', () => {
     expect(s2.transactions.map(t => t.amount)).toEqual([260, 179.78])
     expect(s2.wallet.balance).toBe(100)
   })
+
+  it('o gasto pode ser dividido em categorias; o resto fica na principal e a divisão não passa do total', async () => {
+    const w = (await (await criar(req('POST', '/api/wallets', { name: 'Caju 3', balance: 300 }), none)).json()) as Wallet
+    const url = `/api/wallets/${w.id}/checkin`
+    const demais = await conferir(req('POST', url, { balance: 100, category: 'Alimentação', split: [{ category: 'Transporte', amount: 250 }] }), com(w.id))
+    expect(demais.status).toBe(400)
+    expect(await saldo(w.id)).toBe(300)
+    const r = (await (await conferir(req('POST', url, { balance: 100, category: 'Alimentação', split: [{ category: 'Transporte', amount: 80.5 }, { category: 'Mercado', amount: 30 }] }), com(w.id))).json()) as { wallet: Wallet; transactions: Transaction[] }
+    expect(r.transactions.map(t => [t.category, t.amount])).toEqual([['Transporte', 80.5], ['Mercado', 30], ['Alimentação', 89.5]])
+    expect(r.wallet.balance).toBe(100)
+  })
 })

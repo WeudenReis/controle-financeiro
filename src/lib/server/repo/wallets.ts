@@ -57,8 +57,10 @@ export interface CheckinInput {
   // o que entrou desde a última vez, um por semana
   received?: { amount: number; date: string }[]
   income?: { description: string; category: string }
-  // categoria do gasto calculado
+  // categoria do gasto calculado (ou do que sobrar da divisão)
   category?: string
+  // parte do gasto que foi para outras categorias
+  split?: { category: string; amount: number }[]
 }
 
 export interface CheckinResult {
@@ -95,7 +97,12 @@ export async function checkinWallet(db: Db, id: string, input: CheckinInput, tod
       date: r.date,
       is_recurring: true,
     }))
-    if (plan.spent > 0) rows.push({ ...base, description: `Gastos no ${cur.name}`, category: input.category || 'Outros', amount_cents: plan.spent, type: 'despesa', date: today })
+    const split = input.split ?? []
+    const rest = plan.spent - split.reduce((s, x) => s + toCents(x.amount), 0)
+    if (rest < 0) throw new HttpError(400, 'A divisão passa do que foi gasto.')
+    for (const [category, cents] of [...split.map(x => [x.category, toCents(x.amount)] as const), [input.category || 'Outros', rest] as const]) {
+      if (cents > 0) rows.push({ ...base, description: `Gastos no ${cur.name}`, category, amount_cents: cents, type: 'despesa', date: today })
+    }
     if (plan.extra > 0) rows.push({ ...base, description: `Entrada no ${cur.name}`, category: 'Outros', amount_cents: plan.extra, type: 'receita', date: today })
     const saved = rows.length > 0 ? await t.insert(transactions).values(rows).returning() : []
     return { wallet: (await one(t, id))!, transactions: saved.map(toTransaction) }

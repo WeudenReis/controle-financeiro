@@ -1,5 +1,6 @@
 import { asc } from 'drizzle-orm'
 import type { CategoryRule, TransactionNature, TransactionPatch, TransactionType } from '@/types/finance'
+import { isPersonTransfer, sameParty } from '@/lib/domain/merchants'
 import { normalizeDescription } from '@/lib/domain/normalize'
 import type { Db } from '../db/client'
 import { categoryRules } from '../db/schema'
@@ -38,6 +39,14 @@ export async function upsertRule(
   return found
 }
 
+type Party = { description: string; merchant: string | null }
+
+// Mesmo lugar, ou a mesma pessoa com o nome cortado pelo banco
+export function isSimilar(a: Party, b: Party): boolean {
+  const [ka, kb] = [normalizeDescription(a.description, a.merchant), normalizeDescription(b.description, b.merchant)]
+  return ka === kb || (isPersonTransfer(a.description) && isPersonTransfer(b.description) && sameParty(ka, kb))
+}
+
 export interface CategorizeInput {
   category?: string
   nature?: TransactionNature
@@ -64,7 +73,7 @@ export async function categorizeTransaction(
     const key = normalizeDescription(tx.description, tx.merchant)
     await upsertRule(db, { key, type: tx.type, category: input.category, nature: input.nature })
     const candidates = (await listByType(db, tx.type)).filter(
-      c => c.id !== id && normalizeDescription(c.description, c.merchant) === key,
+      c => c.id !== id && isSimilar(tx, c),
     )
     const catIds = input.category !== undefined ? candidates.filter(c => !c.category_locked).map(c => c.id) : []
     const natIds = input.nature !== undefined ? candidates.filter(c => !c.nature_locked).map(c => c.id) : []
