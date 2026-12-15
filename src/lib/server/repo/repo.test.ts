@@ -218,7 +218,7 @@ describe('semente e snapshot', () => {
     const old = await buildSnapshot(s)
     const today = new Date()
     expect(Object.keys(old).sort()).toEqual(
-      ['accounts', 'banks', 'boards', 'budgets', 'categories', 'goals', 'last_sync_at', 'pluggy_configured', 'realtime', 'recurrence_overrides', 'rev', 'rules', 'server_time', 'settings', 'transactions'].sort(),
+      ['accounts', 'banks', 'boards', 'budgets', 'categories', 'goals', 'last_sync_at', 'pluggy_configured', 'realtime', 'recurrence_overrides', 'rev', 'rules', 'server_time', 'settings', 'transactions', 'wallets'].sort(),
     )
     const dates = old.transactions.map(t => t.date)
     expect(dates).toEqual([...dates].sort().reverse())

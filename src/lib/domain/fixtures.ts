@@ -21,6 +21,7 @@ export function makeTx(p: Partial<Transaction> & Pick<Transaction, 'description'
     notes: null,
     merchant: null,
     account_id: 'acc-bank',
+    wallet_id: null,
     external_id: `ext-${seq}`,
     installment_number: null,
     installment_total: null,

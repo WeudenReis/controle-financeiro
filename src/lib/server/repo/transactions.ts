@@ -28,6 +28,7 @@ export function toTransaction(r: Row): Transaction {
     category_locked: r.category_locked,
     nature_locked: r.nature_locked,
     is_recurring: r.is_recurring,
+    wallet_id: r.wallet_id,
     created_at: r.created_at.toISOString(),
     updated_at: r.updated_at.toISOString(),
   }
@@ -65,6 +66,7 @@ export async function createTransaction(db: Db, input: TransactionInput): Promis
       source: 'manual',
       notes: input.notes ?? null,
       is_recurring: input.is_recurring ?? false,
+      wallet_id: input.wallet_id ?? null,
     })
     .returning()
   return toTransaction(row)
@@ -89,6 +91,7 @@ export async function updateTransaction(db: Db, id: string, patch: TransactionPa
     set.nature_locked = true
   }
   if (patch.is_recurring !== undefined) set.is_recurring = patch.is_recurring
+  if (patch.wallet_id !== undefined) set.wallet_id = patch.wallet_id
   const [row] = await db.update(transactions).set(set).where(eq(transactions.id, id)).returning()
   return row ? toTransaction(row) : null
 }

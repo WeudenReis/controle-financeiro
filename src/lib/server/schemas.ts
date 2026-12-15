@@ -29,6 +29,7 @@ export const transactionInputSchema = z.object({
   status: status.optional(),
   notes: notes.optional(),
   is_recurring: z.boolean().optional(),
+  wallet_id: z.uuid({ error: 'Carteira inválida.' }).nullable().optional(),
 })
 
 export const transactionPatchSchema = z
@@ -42,6 +43,7 @@ export const transactionPatchSchema = z
     notes,
     nature,
     is_recurring: z.boolean(),
+    wallet_id: z.uuid({ error: 'Carteira inválida.' }).nullable(),
   })
   .partial()
   .refine(v => Object.values(v).some(x => x !== undefined), { error: 'Nada para alterar.' })
@@ -163,3 +165,8 @@ export const bankItemSchema = z.object({
     .regex(/^[A-Za-z0-9_-]{3,100}$/, { error: 'itemId inválido.' }),
   name: text('o nome do banco', 60),
 })
+
+// Saldo de carteira pode ficar negativo (faltou registrar uma entrada)
+const walletBalance = z.number({ error: 'Informe o saldo.' }).finite().min(-MAX_REAIS, { error: 'Valor alto demais.' }).max(MAX_REAIS, { error: 'Valor alto demais.' })
+export const walletInputSchema = z.object({ name: text('o nome', 40), balance: walletBalance })
+export const walletPatchSchema = walletInputSchema.partial().refine(v => v.name !== undefined || v.balance !== undefined, { error: 'Nada para alterar.' })

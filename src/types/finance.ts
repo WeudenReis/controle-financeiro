@@ -44,6 +44,8 @@ export interface Transaction {
   // true = o dono escolheu a categoria/natureza na mão; a sincronização não mexe mais
   category_locked: boolean
   nature_locked: boolean
+  // Carteira fora do banco (ex.: Caju) de onde saiu ou onde entrou; null = nenhuma
+  wallet_id: string | null
   // Marcado pelo dono ao lançar na mão ("repete todo mês")
   is_recurring: boolean
   created_at: string
@@ -60,13 +62,14 @@ export interface TransactionInput {
   status?: TransactionStatus
   notes?: string | null
   is_recurring?: boolean
+  wallet_id?: string | null
 }
 
 // Campos que podem ser alterados depois
 export type TransactionPatch = Partial<
   Pick<
     Transaction,
-    'description' | 'amount' | 'type' | 'category' | 'date' | 'status' | 'notes' | 'nature' | 'is_recurring'
+    'description' | 'amount' | 'type' | 'category' | 'date' | 'status' | 'notes' | 'nature' | 'is_recurring' | 'wallet_id'
   >
 >
 
@@ -84,6 +87,21 @@ export interface Account {
   balance: number
   credit_limit: number | null
   updated_at: string
+}
+
+// Carteira que nenhum banco conecta (cartão Caju, dinheiro em mão). O saldo é calculado:
+// saldo inicial + entradas - saídas registradas nela.
+export interface Wallet {
+  id: string
+  name: string
+  balance: number
+  created_at: string
+}
+
+export interface WalletInput {
+  name: string
+  // saldo de agora; o app ajusta o saldo inicial para bater
+  balance: number
 }
 
 export type BankStatus = 'ok' | 'reconnect' | 'error'
@@ -207,6 +225,7 @@ export type ActivityEntity =
   | 'budget'
   | 'settings'
   | 'bank'
+  | 'wallet'
   | 'sync'
   | 'session'
   | 'board'
@@ -237,6 +256,7 @@ export interface RealtimeConfig {
 export interface Snapshot {
   transactions: Transaction[]
   accounts: Account[]
+  wallets: Wallet[]
   banks: BankItem[]
   categories: Category[]
   rules: CategoryRule[]

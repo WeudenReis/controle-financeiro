@@ -531,7 +531,7 @@ async function importAccount(db: Db, acc: AccountRow, o: AccountImport): Promise
   const merges: { id: string; set: Partial<TxInsert> }[] = []
   const needsPool = ordered.some(m => !existing.has(m.external_id))
   if (needsPool && o.pool.manuals === null) {
-    const rows = await db.select().from(transactions).where(and(eq(transactions.source, 'manual'), isNull(transactions.external_id)))
+    const rows = await db.select().from(transactions).where(and(eq(transactions.source, 'manual'), isNull(transactions.external_id), isNull(transactions.wallet_id)))
     o.pool.manuals = rows.map(toTransaction)
   }
 

@@ -8,7 +8,7 @@ function tx(description: string, date: string, amount: number, over: Partial<Tra
   n++
   return {
     id: `t${n}`, description, amount, type: 'despesa', category: 'Outros', date, status: 'pago', nature: 'comum', source: 'manual',
-    notes: null, merchant: null, account_id: null, external_id: null, installment_number: null, installment_total: null,
+    notes: null, merchant: null, account_id: null, wallet_id: null, external_id: null, installment_number: null, installment_total: null,
     category_locked: false, nature_locked: false, is_recurring: false, created_at: date, updated_at: date, ...over,
   }
 }

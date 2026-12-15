@@ -13,6 +13,7 @@ import { listRecurrenceOverrides } from './recurrences'
 import { listRules } from './rules'
 import { getSettings } from './settings'
 import { listRecentTransactions } from './transactions'
+import { listWallets } from './wallets'
 
 export async function listAccounts(db: Db): Promise<Account[]> {
   const rows = await db.select().from(accounts).orderBy(accounts.bank_name, accounts.name)
@@ -60,9 +61,10 @@ export function isPluggyConfigured(env: NodeJS.ProcessEnv = process.env): boolea
 }
 
 export async function buildSnapshot(db: Db): Promise<Snapshot> {
-  const [transactions, accs, banks, categories, rules, overrides, goals, budgets, settings, boards, last, rev] = await Promise.all([
+  const [transactions, accs, wallets, banks, categories, rules, overrides, goals, budgets, settings, boards, last, rev] = await Promise.all([
     listRecentTransactions(db),
     listAccounts(db),
+    listWallets(db),
     listBanks(db),
     listCategories(db),
     listRules(db),
@@ -77,6 +79,7 @@ export async function buildSnapshot(db: Db): Promise<Snapshot> {
   return {
     transactions,
     accounts: accs,
+    wallets,
     banks,
     categories,
     rules,

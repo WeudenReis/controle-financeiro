@@ -58,6 +58,16 @@ export const accounts = poupi
   )
   .enableRLS()
 
+// Carteiras fora do banco (Caju, dinheiro em mão)
+export const wallets = poupi
+  .table('wallets', {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    opening_cents: integer('opening_cents').notNull().default(0),
+    created_at: ts('created_at').notNull().defaultNow(),
+  })
+  .enableRLS()
+
 export const transactions = poupi
   .table(
     'transactions',
@@ -80,6 +90,7 @@ export const transactions = poupi
       category_locked: boolean('category_locked').notNull().default(false),
       nature_locked: boolean('nature_locked').notNull().default(false),
       is_recurring: boolean('is_recurring').notNull().default(false),
+      wallet_id: uuid('wallet_id').references(() => wallets.id, { onDelete: 'set null' }),
       created_at: createdAt(),
       updated_at: ts('updated_at').notNull().defaultNow(),
     },

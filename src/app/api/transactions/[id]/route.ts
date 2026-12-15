@@ -5,6 +5,7 @@ import { formatBRL } from '@/lib/domain/money'
 import { api, idParam, jsonError, readBody } from '@/lib/server/http'
 import { transactionPatchSchema } from '@/lib/server/schemas'
 import { deleteTransaction, getTransaction, updateTransaction } from '@/lib/server/repo/transactions'
+import { assertWallet } from '@/lib/server/repo/wallets'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -21,12 +22,14 @@ const CAMPOS: Array<[keyof TransactionPatch, string]> = [
   ['notes', 'observação'],
   ['nature', 'natureza'],
   ['is_recurring', 'recorrência'],
+  ['wallet_id', 'carteira'],
 ]
 
 // Altera um lançamento. Mudar a categoria trava a categoria; mudar a natureza trava a natureza.
 export const PATCH = api<P>(async (req, { db, params }) => {
   const id = idParam(params)
   const patch = await readBody(req, transactionPatchSchema)
+  await assertWallet(db, patch.wallet_id)
   const tx = await updateTransaction(db, id, patch)
   if (!tx) return jsonError(404, 'Lançamento não encontrado.')
   const campos = CAMPOS.filter(([k]) => patch[k] !== undefined).map(([, nome]) => nome)
