@@ -97,31 +97,27 @@ export function RecurringView() {
     <PageShell title="Recorrentes">
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
         <div className="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-6">
-          <section className="p-card order-1 p-4 lg:order-none lg:p-6" aria-label="Resumo dos fixos">
-            {none ? (
-              <p className="text-base text-p-ink-2">Ainda não há nada recorrente. Marque na mão o que se repete e o Poupi passa a acompanhar.</p>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="text-lg text-p-ink-2">Seus fixos somam</span>
-                  <Money value={totals.fixed} className="p-money-m" />
-                  <span className="text-lg text-p-ink-2">por mês</span>
-                </div>
-                <p className="mt-2 text-base text-p-ink-2">
-                  {totals.installments > 0 && (
-                    <>
-                      Mais <Money value={totals.installments} className="font-semibold text-p-ink" /> em parcelas.{' '}
-                    </>
-                  )}
-                  {totals.pctOfIncome !== null && (
-                    <>
-                      Fixos e parcelas juntos são <strong className="font-semibold text-p-ink">{totals.pctOfIncome}%</strong> do que você recebe todo mês.
-                    </>
-                  )}
-                </p>
-              </>
-            )}
-          </section>
+          {!none && (
+            <section className="p-card order-1 p-4 lg:order-none lg:p-6" aria-label="Resumo dos fixos">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="text-lg text-p-ink-2">Seus fixos somam</span>
+                <Money value={totals.fixed} className="p-money-m" />
+                <span className="text-lg text-p-ink-2">por mês</span>
+              </div>
+              <p className="mt-2 text-base text-p-ink-2">
+                {totals.installments > 0 && (
+                  <>
+                    Mais <Money value={totals.installments} className="font-semibold text-p-ink" /> em parcelas.{' '}
+                  </>
+                )}
+                {totals.pctOfIncome !== null && (
+                  <>
+                    Fixos e parcelas juntos são <strong className="font-semibold text-p-ink">{totals.pctOfIncome}%</strong> do que você recebe todo mês.
+                  </>
+                )}
+              </p>
+            </section>
+          )}
 
           <section className="order-3 flex flex-col gap-3 lg:order-none" aria-label="Lista de recorrentes">
             <RecTabs tabs={TABS} value={tab} onChange={setTab} idPrefix="rec" />
