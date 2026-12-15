@@ -2,7 +2,8 @@
 
 import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Lock, Loader2, ArrowRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Field, Input } from '@/components/ui/field'
 
 function GateForm() {
   const [password, setPassword] = useState('')
@@ -35,43 +36,33 @@ function GateForm() {
   }
 
   return (
-    <form onSubmit={submit} className="glass-card grain relative overflow-hidden w-full max-w-sm p-8">
-      <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-6" style={{ background: 'var(--p-accent-soft)', color: 'var(--p-accent)' }}>
-        <Lock size={24} />
-      </div>
-      <h1 className="font-display text-[28px] leading-tight mb-1" style={{ color: 'var(--p-ink)' }}>Poupi</h1>
-      <p className="text-[14px] mb-6" style={{ color: 'var(--p-ink2)' }}>Digite a senha para acessar suas finanças.</p>
+    <form onSubmit={submit} className="w-full max-w-[380px]">
+      <h1 className="font-serif text-[48px] font-normal leading-none">Poupi</h1>
+      <p className="mb-8 mt-3 text-lg text-p-ink-2">Digite a senha para ver suas finanças.</p>
 
       {faltaConfig && (
-        <p className="text-[13px] mb-4 rounded-lg px-3 py-2" style={{ color: 'var(--p-neg)', background: 'var(--p-accent-soft)' }} role="alert">
+        <p className="mb-5 rounded-ctl border border-p-warn bg-p-surface px-3 py-2.5 text-base text-p-warn" role="alert">
           O acesso está bloqueado porque o servidor ainda não tem a senha e o segredo de sessão configurados (APP_PASSWORD e SESSION_SECRET).
         </p>
       )}
 
-      <input
-        type="password"
-        value={password}
-        onChange={e => setPassword(e.target.value)}
-        placeholder="Senha"
-        autoFocus
-        className="input-base mb-3"
-      />
+      <Field label="Senha" error={error}>
+        {(p) => <Input {...p} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus autoComplete="current-password" />}
+      </Field>
 
-      {error && <p className="text-[13px] mb-3" style={{ color: 'var(--p-neg)' }}>{error}</p>}
-
-      <button type="submit" disabled={loading || !password || faltaConfig} className="btn-primary w-full py-3.5 text-[15px] justify-center">
-        {loading ? <><Loader2 size={17} className="animate-spin" /> Entrando…</> : <>Entrar <ArrowRight size={17} /></>}
-      </button>
+      <Button type="submit" size="lg" block loading={loading} disabled={!password || faltaConfig} className="mt-5">
+        Entrar
+      </Button>
     </form>
   )
 }
 
 export default function GatePage() {
   return (
-    <div className="page-bg min-h-screen flex items-center justify-center p-4">
+    <main className="flex min-h-dvh items-center justify-center bg-p-bg px-6 py-10">
       <Suspense>
         <GateForm />
       </Suspense>
-    </div>
+    </main>
   )
 }

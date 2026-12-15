@@ -1,10 +1,5 @@
-import { Suspense } from 'react'
-import PoupiHome from './poupi-home'
+import { DashboardView } from './dashboard-view'
 
 export default function DashboardPage() {
-  return (
-    <Suspense>
-      <PoupiHome />
-    </Suspense>
-  )
+  return <DashboardView />
 }
