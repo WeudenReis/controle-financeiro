@@ -37,7 +37,7 @@ async function openPglite(dataDir: string): Promise<Db> {
 
 async function openPostgres(url: string): Promise<Db> {
   const [{ default: postgres }, { drizzle }] = await Promise.all([import('postgres'), import('drizzle-orm/postgres-js')])
-  const client = postgres(url, { prepare: false, max: 5 })
+  const client = postgres(url, { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 10 })
   return drizzle(client, { schema })
 }
 
@@ -45,6 +45,8 @@ export function getDb(): Promise<Db> {
   if (g.poupiTestDb) return Promise.resolve(g.poupiTestDb)
   if (!g.poupiDb) {
     const url = (process.env.DATABASE_URL || '').trim()
+    // publicado sem banco, gravaria num disco que some: melhor falhar na cara
+    if (!url && process.env.VERCEL) return Promise.reject(new Error('DATABASE_URL não definida no servidor.'))
     const promise = url ? openPostgres(url) : openPglite(process.env.POUPI_DATA_DIR || '.dados/pglite')
     // se falhar na abertura, não guarda a promessa quebrada: a próxima chamada tenta de novo
     promise.catch(() => {

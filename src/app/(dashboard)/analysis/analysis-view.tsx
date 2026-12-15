@@ -1,12 +1,12 @@
 'use client'
 
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { Plus } from '@phosphor-icons/react'
 import { CategorySheet } from '@/components/analysis/category-sheet'
 import { CategorySpend } from '@/components/analysis/category-spend'
-import { EvolutionChart } from '@/components/analysis/evolution-chart'
 import { MonthSwitch } from '@/components/analysis/month-switch'
 import { Composition, ExcludedBlock, IncomeBlock, InsightList, TopExpenses, hasExcluded } from '@/components/analysis/parts'
 import { MonthBar } from '@/components/dashboard/month-bar'
@@ -21,6 +21,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { monthName } from '@/lib/client/format'
 import { useSnapshot } from '@/lib/client/use-snapshot'
 import { monthKey } from '@/lib/domain/dates'
+
+// O gráfico (recharts) pesa mais que o resto da tela junta: chega depois, sem segurar os números
+const EvolutionChart = dynamic(() => import('@/components/analysis/evolution-chart').then((m) => m.EvolutionChart), {
+  ssr: false,
+  loading: () => <div className="h-[280px]" aria-hidden />,
+})
 
 const SHOWN_ELSEWHERE = new Set(['comprometido', 'maior-gasto', 'ganho-extra'])
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/

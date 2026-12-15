@@ -61,7 +61,14 @@ export function useRealtime(): SyncState {
   refreshIfNewer.current = (remote: number) => {
     if (typeof remote !== 'number' || !Number.isFinite(remote) || remote <= revRef.current) return
     setState('syncing')
-    void mutate(SNAPSHOT_KEY).then(
+    // a resposta pode ter saído do servidor antes da mudança avisada: confere e busca de novo
+    const load = async (tries: number): Promise<void> => {
+      const snap = await mutate<Snapshot>(SNAPSHOT_KEY)
+      if ((snap?.rev ?? revRef.current) >= remote || tries <= 1) return
+      await new Promise((r) => setTimeout(r, 400))
+      if (revRef.current < remote) await load(tries - 1)
+    }
+    load(4).then(
       () => setState(navigator.onLine ? 'online' : 'offline'),
       () => setState('offline'),
     )
@@ -130,7 +137,15 @@ export function useRealtime(): SyncState {
             const rev = msg.payload?.rev
             if (typeof rev === 'number') refreshIfNewer.current(rev)
           })
-          .subscribe()
+          .subscribe((status) => {
+            // O que mudou antes de o canal ficar pronto (abertura da tela, celular que voltou do bloqueio,
+            // reconexão) não tem aviso: confere o rev na hora em que conecta.
+            if (status !== 'SUBSCRIBED' || cancelled) return
+            api.rev.get().then(
+              ({ rev }) => refreshIfNewer.current(rev),
+              () => undefined, // sem resposta: a conferência de 30 s cobre
+            )
+          })
         cleanup = () => {
           void client.removeChannel(channel)
         }

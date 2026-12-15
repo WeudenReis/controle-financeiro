@@ -62,7 +62,10 @@ export function isPluggyConfigured(env: NodeJS.ProcessEnv = process.env): boolea
 }
 
 export async function buildSnapshot(db: Db): Promise<Snapshot> {
-  const [transactions, accs, wallets, banks, categories, rules, overrides, goals, budgets, settings, boards, last, rev] = await Promise.all([
+  // Antes de tudo o mais: quem grava muda o dado e só depois sobe o rev. Lendo o rev primeiro, o pior caso é
+  // a tela recarregar à toa; lendo junto, ela podia receber dado velho com rev novo e achar que estava em dia.
+  const rev = await getRev(db)
+  const [transactions, accs, wallets, banks, categories, rules, overrides, goals, budgets, settings, boards, last] = await Promise.all([
     listRecentTransactions(db),
     listAccounts(db),
     listWallets(db),
@@ -75,7 +78,6 @@ export async function buildSnapshot(db: Db): Promise<Snapshot> {
     getSettings(db),
     listBoards(db),
     lastSyncAt(db),
-    getRev(db),
   ])
   return {
     transactions,
