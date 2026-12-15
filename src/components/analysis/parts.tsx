@@ -93,7 +93,7 @@ export function Composition({ sum }: { sum: MonthSummary }) {
       </dl>
       {pctOfIncome !== null && committed > 0 && (
         <p className="mt-4 border-t border-p-line pt-3 text-base text-p-ink-2">
-          <strong className="font-semibold text-p-ink">{pctOfIncome}%</strong> do que você recebeu já está comprometido com fixos e parcelas.
+          <strong className="font-semibold text-p-ink">{pctOfIncome}%</strong> do recebido vai para fixos e parcelas
         </p>
       )}
     </div>
@@ -103,10 +103,10 @@ export function Composition({ sum }: { sum: MonthSummary }) {
 // ───────────── O que não entrou na conta ─────────────
 
 const NATURE_TEXT: Record<string, { icon: typeof ArrowsLeftRight; text: string }> = {
-  transferencia: { icon: ArrowsLeftRight, text: 'em transferências entre suas contas' },
-  fatura: { icon: CreditCard, text: 'em pagamento de fatura: as compras do cartão já estão contadas' },
-  investimento: { icon: PiggyBank, text: 'em investimentos, entre aplicações e resgates' },
-  ignorada: { icon: EyeSlash, text: 'em lançamentos que você mandou ignorar' },
+  transferencia: { icon: ArrowsLeftRight, text: 'entre suas contas' },
+  fatura: { icon: CreditCard, text: 'de fatura, já contada nas compras' },
+  investimento: { icon: PiggyBank, text: 'guardados ou resgatados' },
+  ignorada: { icon: EyeSlash, text: 'que você mandou ignorar' },
 }
 
 export function ExcludedBlock({ month, sum, isCurrent }: { month: string; sum: MonthSummary; isCurrent: boolean }) {
@@ -115,21 +115,21 @@ export function ExcludedBlock({ month, sum, isCurrent }: { month: string; sum: M
     const t = NATURE_TEXT[b.nature]
     if (t && b.total > 0) rows.push({ key: b.nature, icon: t.icon, amount: b.total, text: t.text })
   }
-  if (sum.refunds > 0) rows.push({ key: 'estorno', icon: ArrowUDownLeft, amount: sum.refunds, text: 'em estornos, já abatidos dos gastos' })
+  if (sum.refunds > 0) rows.push({ key: 'estorno', icon: ArrowUDownLeft, amount: sum.refunds, text: 'em estornos, já abatidos' })
   if (sum.scheduled.amount > 0)
     rows.push({
       key: 'agendado',
       icon: CalendarBlank,
       amount: sum.scheduled.amount,
-      text: `agendados para ${isCurrent ? 'este mês' : monthName(month)}: só contam como gasto quando forem pagos`,
+      text: `agendados`,
     })
   if (rows.length === 0) return null
   return (
     <ul className="flex flex-col gap-3 pt-1">
       {rows.map((r) => (
         <li key={r.key} className="flex items-start gap-3">
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl bg-p-surface-2 text-p-ink">
-            <r.icon size={18} aria-hidden />
+          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center text-p-ink">
+            <r.icon size={24} weight="fill" aria-hidden />
           </span>
           <p className="min-w-0 flex-1 pt-1 text-base text-p-ink-2">
             <Money value={r.amount} className="font-semibold text-p-ink" /> {r.text}

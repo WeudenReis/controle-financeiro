@@ -82,14 +82,13 @@ export function OrganizeView() {
           </div>
         ) : pending.length === 0 ? (
           <div className="p-card">
-            <EmptyState icon="CheckCircle" title="Tudo organizado" text={type === 'despesa' ? 'Todo gasto tem uma categoria. Nome novo aparece aqui.' : 'Toda entrada tem uma origem. Nome novo aparece aqui.'} />
+            <EmptyState icon="CheckCircle" title="Tudo organizado" text="Nome novo aparece aqui." />
           </div>
         ) : (
           <>
             <p className="text-base text-p-ink-2">
-              {type === 'despesa' ? 'O banco só diz que foi Pix. Toque no que é, e vale para todos os pagamentos dessa pessoa.' : 'Diga o que é cada entrada. Vale para todas as dessa pessoa.'}{' '}
               <span className="font-semibold text-p-ink">
-                {plural(pending.length, 'Falta', 'Faltam')} {pending.length}, somando {formatBRL(total)}.
+                {plural(pending.length, 'Falta', 'Faltam')} {pending.length}, {formatBRL(total)}
               </span>
             </p>
             <ul className="grid gap-3 lg:grid-cols-2 lg:gap-4">
@@ -134,7 +133,7 @@ export function OrganizeView() {
                         ))}
                     </Select>
                     <Button variant="ghost" onClick={() => choose(p, { label: 'continua como Pix', category: PIX })}>
-                      <Check size={18} aria-hidden />
+                      <Check size={18} weight="bold" aria-hidden />
                       Deixar como Pix
                     </Button>
                   </div>

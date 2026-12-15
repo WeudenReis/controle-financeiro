@@ -50,7 +50,7 @@ export function buildInsights(input: InsightInput): Insight[] {
       tone: 'atencao',
       rank: 10,
       title: `${c.name} subiu`,
-      text: `${isCurrent ? 'Até agora, ' : ''}${c.name} soma ${formatBRL(c.amount)}, ${pct(c.deltaPct ?? 0)} acima da média dos 3 meses anteriores (${formatBRL(c.average3m ?? 0)}).`,
+      text: `${formatBRL(c.amount)}, ${pct(c.deltaPct ?? 0)} acima da média.`,
       amount: Math.round(diff * 100) / 100,
     })
   }
@@ -64,7 +64,7 @@ export function buildInsights(input: InsightInput): Insight[] {
       tone: p >= 60 ? 'atencao' : 'neutro',
       rank: p >= 60 ? 11 : 40,
       title: 'Dinheiro já comprometido',
-      text: `${pct(p)} do que você recebeu em ${monthLabel(month)} já está comprometido com gastos fixos e parcelas (${formatBRL(comprometido)} de ${formatBRL(summary.income)}).`,
+      text: `${pct(p)} do recebido vai para fixos e parcelas.`,
       amount: comprometido,
     })
   }
@@ -80,7 +80,7 @@ export function buildInsights(input: InsightInput): Insight[] {
       tone: 'atencao',
       rank: 12,
       title: `${r.label} ficou mais caro`,
-      text: `O valor de ${r.label} subiu ${String(r.priceChangePct).replace('.', ',')}% e agora é ${formatBRL(r.amount)} por cobrança.`,
+      text: `Subiu ${String(r.priceChangePct).replace('.', ',')}%, agora ${formatBRL(r.amount)}.`,
       amount: r.amount,
     })
   }
@@ -94,7 +94,7 @@ export function buildInsights(input: InsightInput): Insight[] {
         tone: 'atencao',
         rank: 9,
         title: isCurrent ? 'Gastos acima do que entrou' : 'Mês no vermelho',
-        text: `${isCurrent ? 'Até agora' : `Em ${monthLabel(month)}`} você gastou ${formatBRL(-summary.leftover)} a mais do que recebeu.`,
+        text: `${formatBRL(-summary.leftover)} a mais do que recebeu.`,
         amount: -summary.leftover,
       })
     } else if (!isCurrent && prevPoints.length > 0) {
@@ -105,7 +105,7 @@ export function buildInsights(input: InsightInput): Insight[] {
           tone: 'bom',
           rank: 20,
           title: 'Sobrou mais que o normal',
-          text: `Sobraram ${formatBRL(summary.leftover)} em ${monthLabel(month)}, acima da média de ${formatBRL(avg)} dos meses anteriores.`,
+          text: `${formatBRL(summary.leftover)}. A média é ${formatBRL(avg)}.`,
           amount: summary.leftover,
         })
       } else if (avg > 0 && summary.leftover <= avg * 0.9) {
@@ -114,7 +114,7 @@ export function buildInsights(input: InsightInput): Insight[] {
           tone: 'atencao',
           rank: 13,
           title: 'Sobrou menos que o normal',
-          text: `Sobraram ${formatBRL(summary.leftover)} em ${monthLabel(month)}, abaixo da média de ${formatBRL(avg)} dos meses anteriores.`,
+          text: `${formatBRL(summary.leftover)}. A média é ${formatBRL(avg)}.`,
           amount: summary.leftover,
         })
       }
@@ -128,7 +128,7 @@ export function buildInsights(input: InsightInput): Insight[] {
       tone: 'bom',
       rank: 21,
       title: 'Ganho extra no mês',
-      text: `Entraram ${formatBRL(summary.incomeExtra)} além da renda fixa em ${monthLabel(month)}.`,
+      text: `${formatBRL(summary.incomeExtra)} além da renda fixa.`,
       amount: summary.incomeExtra,
     })
   }
@@ -149,7 +149,7 @@ export function buildInsights(input: InsightInput): Insight[] {
       tone: 'bom',
       rank: 22,
       title: 'Parcelas perto do fim',
-      text: `${terminando.length === 1 ? 'Uma parcela termina' : `${terminando.length} parcelas terminam`} nos próximos 2 meses: ${nomes}. Isso libera ${formatBRL(total)} por mês.`,
+      text: `${terminando.length === 1 ? 'Uma parcela termina' : `${terminando.length} parcelas terminam`} em até 2 meses (${nomes}): libera ${formatBRL(total)} por mês.`,
       amount: Math.round(total * 100) / 100,
     })
   }
@@ -169,7 +169,7 @@ export function buildInsights(input: InsightInput): Insight[] {
         tone: 'atencao',
         rank: 8,
         title: `Meta "${g.name}" passou do prazo`,
-        text: `O prazo da meta "${g.name}" já passou e ainda faltam ${formatBRL(p.remaining)} (${pct(p.pct)} guardado).`,
+        text: `Faltam ${formatBRL(p.remaining)}.`,
         amount: p.remaining,
       })
     } else if (p.onTrack === false) {
@@ -181,7 +181,7 @@ export function buildInsights(input: InsightInput): Insight[] {
         tone: 'atencao',
         rank: 14,
         title: `Meta "${g.name}" fora do ritmo`,
-        text: `${ritmo} Para cumprir o prazo seria preciso guardar ${formatBRL(p.requiredPerMonth ?? 0)} por mês.`,
+        text: `Precisa de ${formatBRL(p.requiredPerMonth ?? 0)} por mês.`,
         amount: p.requiredPerMonth ?? 0,
       })
     } else if (p.onTrack === true) {
@@ -190,7 +190,7 @@ export function buildInsights(input: InsightInput): Insight[] {
         tone: 'bom',
         rank: 23,
         title: `Meta "${g.name}" no ritmo`,
-        text: `Guardando ${formatBRL(p.requiredPerMonth ?? 0)} por mês, a meta "${g.name}" fica pronta no prazo. Já tem ${pct(p.pct)} (${formatBRL(p.saved)}).`,
+        text: `${pct(p.pct)} guardado. Faltam ${formatBRL(p.requiredPerMonth ?? 0)} por mês.`,
         amount: p.requiredPerMonth ?? 0,
       })
     }
@@ -205,7 +205,7 @@ export function buildInsights(input: InsightInput): Insight[] {
       tone: 'neutro',
       rank: 50,
       title: 'Maior gasto do mês',
-      text: `O maior gasto de ${monthLabel(month)} foi ${nome}, de ${formatBRL(maior.amount)}.`,
+      text: `${nome}, ${formatBRL(maior.amount)}.`,
       amount: maior.amount,
     })
   }
@@ -229,7 +229,7 @@ export function buildInsights(input: InsightInput): Insight[] {
           tone: 'atencao',
           rank: 15,
           title: 'Mês caminha para gastar mais',
-          text: `No ritmo atual você fecha o mês com cerca de ${formatBRL(projetado)} em gastos, ${pct(diff)} acima de ${monthLabel(addMonths(month, -1))} (${formatBRL(prev.expenses)}).`,
+          text: `Deve fechar em ${formatBRL(projetado)}, ${pct(diff)} acima do mês passado.`,
           amount: projetado,
         })
       } else if (diff < -10) {
@@ -238,7 +238,7 @@ export function buildInsights(input: InsightInput): Insight[] {
           tone: 'bom',
           rank: 24,
           title: 'Mês caminha para gastar menos',
-          text: `No ritmo atual você fecha o mês com cerca de ${formatBRL(projetado)} em gastos, ${pct(diff)} abaixo de ${monthLabel(addMonths(month, -1))} (${formatBRL(prev.expenses)}).`,
+          text: `Deve fechar em ${formatBRL(projetado)}, ${pct(diff)} abaixo do mês passado.`,
           amount: projetado,
         })
       }

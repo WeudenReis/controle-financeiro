@@ -192,3 +192,21 @@ describe('nome do recorrente', () => {
     expect(detectRecurrences(txs, [], '2026-12-15')[0].label).toBe('Escola Modelo Ltda')
   })
 })
+
+describe('hábito não é conta a vencer', () => {
+  const mensal = (category: string, valores: number[], extra = {}) =>
+    valores.map((amount, i) => makeTx({ id: `h${i}`, description: '99 Food', type: 'despesa', category, amount, date: `2026-${10 + i}-27`, ...extra }))
+
+  it('comida pedida todo mês, mesmo com valor igual, não vira conta', () => {
+    expect(detectRecurrences(mensal('Alimentação', [40, 40, 40]), [], '2026-12-28')).toHaveLength(0)
+  })
+  it('compra de valor instável em categoria de hábito não vira conta', () => {
+    expect(detectRecurrences(mensal('Lazer', [40, 95, 60]), [], '2026-12-28')).toHaveLength(0)
+  })
+  it('valor estável em categoria de hábito continua valendo, como academia em Saúde', () => {
+    expect(detectRecurrences(mensal('Saúde', [99.9, 99.9, 99.9]), [], '2026-12-28')).toHaveLength(1)
+  })
+  it('se ele confirmar que é recorrente, vale a palavra dele', () => {
+    expect(detectRecurrences(mensal('Alimentação', [40, 95, 60], { is_recurring: true }), [], '2026-12-28')).toHaveLength(1)
+  })
+})

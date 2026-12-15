@@ -60,7 +60,7 @@ export function MonthBar({ month, summary, today, note, children }: { month: str
               style={{ left: `${markerPct}%` }}
             >
               <CaretUp size={12} weight="fill" />
-              hoje, dia {day}
+              hoje
             </span>
           </div>
         )}

@@ -354,7 +354,7 @@ export function Kanban({ board }: { board: Board }) {
               title="Adicionar coluna"
               className="w-[86vw] max-w-[360px] shrink-0 snap-start lg:w-12 lg:px-0"
             >
-              <Plus size={20} aria-hidden />
+              <Plus size={20} weight="bold" aria-hidden />
               <span className="lg:sr-only">Adicionar coluna</span>
             </Button>
           )}

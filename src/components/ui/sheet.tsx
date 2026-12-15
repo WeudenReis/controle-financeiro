@@ -124,7 +124,7 @@ export function Sheet({ open, onClose, title, hideTitle = false, children, foote
             {title}
           </h2>
           <IconButton aria-label="Fechar" onClick={() => onCloseRef.current()} className="-mr-2 -mt-1.5 ml-auto">
-            <X size={20} aria-hidden />
+            <X size={20} weight="bold" aria-hidden />
           </IconButton>
         </div>
         <div data-sheet-body className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 lg:px-6', stickyFooter ? 'pb-0' : 'pb-4')}>

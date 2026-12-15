@@ -57,10 +57,10 @@ export function MobileBottomBar() {
       <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-30 border-t border-p-line bg-p-surface pb-safe lg:hidden">
         <div className="grid h-16 grid-cols-5 items-center px-2">
           <Tab href="/dashboard" label="Início" active={on('/dashboard')}>
-            <House size={22} weight={on('/dashboard') ? 'fill' : 'regular'} aria-hidden />
+            <House size={22} weight="fill" aria-hidden />
           </Tab>
           <Tab href="/analysis" label="Análise" active={on('/analysis')}>
-            <ChartLineUp size={22} weight={on('/analysis') ? 'fill' : 'regular'} aria-hidden />
+            <ChartLineUp size={22} weight="fill" aria-hidden />
           </Tab>
           <div className="flex justify-center">
             <button
@@ -73,7 +73,7 @@ export function MobileBottomBar() {
             </button>
           </div>
           <Tab href="/goals" label="Metas" active={on('/goals')}>
-            <Target size={22} weight={on('/goals') ? 'fill' : 'regular'} aria-hidden />
+            <Target size={22} weight="fill" aria-hidden />
           </Tab>
           <button
             type="button"
@@ -84,7 +84,7 @@ export function MobileBottomBar() {
               moreActive ? 'bg-p-brand text-p-brand-ink' : 'text-p-ink-2',
             )}
           >
-            <DotsThreeOutline size={22} weight={moreActive ? 'fill' : 'regular'} aria-hidden />
+            <DotsThreeOutline size={22} weight="fill" aria-hidden />
             Mais
           </button>
         </div>
@@ -105,7 +105,7 @@ export function MobileBottomBar() {
                   active ? 'bg-p-brand text-p-brand-ink' : 'text-p-ink hover:bg-p-surface-2',
                 )}
               >
-                <NavGlyph name={item.icon} weight={active ? 'fill' : 'regular'} />
+                <NavGlyph name={item.icon} weight="fill" />
                 {item.label}
               </Link>
             )

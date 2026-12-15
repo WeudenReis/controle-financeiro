@@ -34,13 +34,13 @@ export function MonthSwitch({ month, current, earliest, onChange, className }: M
       )}
       <div className="flex w-full items-center gap-1 lg:w-auto">
         <IconButton variant="secondary" aria-label="Mês anterior" disabled={atStart} onClick={() => onChange(shift(month, -1))}>
-          <CaretLeft size={20} aria-hidden />
+          <CaretLeft size={20} weight="bold" aria-hidden />
         </IconButton>
         <p aria-live="polite" className="min-w-[10.5rem] flex-1 px-2 text-center text-lg font-semibold lg:flex-none">
           {monthTitle(month)}
         </p>
         <IconButton variant="secondary" aria-label="Mês seguinte" disabled={atEnd} onClick={() => onChange(shift(month, 1))}>
-          <CaretRight size={20} aria-hidden />
+          <CaretRight size={20} weight="bold" aria-hidden />
         </IconButton>
       </div>
     </nav>

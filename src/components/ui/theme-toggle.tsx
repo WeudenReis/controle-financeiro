@@ -27,7 +27,7 @@ export function ThemeToggle({ className, onSide = false, label = false }: { clas
         className,
       )}
     >
-      <Ico size={20} aria-hidden />
+      <Ico size={20} weight="fill" aria-hidden />
       {label && <span>{text}</span>}
     </button>
   )

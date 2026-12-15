@@ -112,7 +112,7 @@ export function RecurringView() {
                 )}
                 {totals.pctOfIncome !== null && (
                   <>
-                    Fixos e parcelas juntos são <strong className="font-semibold text-p-ink">{totals.pctOfIncome}%</strong> do que você recebe todo mês.
+                    São <strong className="font-semibold text-p-ink">{totals.pctOfIncome}%</strong> do que você recebe.
                   </>
                 )}
               </p>
@@ -126,7 +126,7 @@ export function RecurringView() {
                 <EmptyState
                   icon="ArrowsClockwise"
                   title="Nada recorrente detectado"
-                  text="A detecção precisa de pelo menos 3 meses de lançamentos. Enquanto isso, você pode marcar na mão o que se repete, no bloco abaixo."
+                  text="Aparecem depois de 3 meses. Dá para marcar à mão abaixo."
                 />
               ) : (
                 <>

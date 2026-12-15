@@ -137,7 +137,7 @@ function ImportedBody({ tx, onClose }: { tx: Transaction; onClose: () => void })
 
       {changed && (
         <div className="flex flex-col gap-3 rounded-card bg-p-surface-2 p-3">
-          <Checkbox label="Aplicar aos parecidos" hint="Também troca os lançamentos com a mesma descrição, agora e nos próximos." checked={similar} onChange={(e) => setSimilar(e.target.checked)} />
+          <Checkbox label="Aplicar aos parecidos" checked={similar} onChange={(e) => setSimilar(e.target.checked)} />
           <Button onClick={save} block>
             Salvar alteração
           </Button>

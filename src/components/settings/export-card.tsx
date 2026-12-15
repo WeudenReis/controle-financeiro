@@ -68,7 +68,7 @@ export function ExportCard({ snap }: { snap: Snapshot }) {
           ]}
         />
         {format === 'json' ? (
-          <p className="text-base text-p-ink-2">O backup guarda tudo o que há no app em um arquivo JSON, sem filtro de período.</p>
+          <p className="text-base text-p-ink-2">Tudo o que há no app, em JSON.</p>
         ) : (
           <>
             <Segmented
@@ -101,7 +101,7 @@ export function ExportCard({ snap }: { snap: Snapshot }) {
               </div>
             )}
             <p className="text-sm text-p-ink-2" aria-live="polite">
-              {count} {plural(count, 'lançamento', 'lançamentos')} neste período.
+              {count} {plural(count, 'lançamento', 'lançamentos')}
             </p>
           </>
         )}

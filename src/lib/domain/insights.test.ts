@@ -26,10 +26,10 @@ describe('buildInsights', () => {
     expect(ids).not.toContain('reajuste-NETFLIX.COM') // o reajuste só aconteceu em dezembro
     const cat = lista.find((i) => i.id === 'categoria-subiu-Restaurantes')!
     expect(cat.tone).toBe('atencao')
-    expect(cat.text).toMatch(/Restaurantes soma R\$ \d/)
+    expect(cat.text).toMatch(/^R\$ [\d.]+,\d{2}, \d+% acima da média/)
     expect(cat.amount).toBeGreaterThanOrEqual(50)
     const comp = lista.find((i) => i.id === 'comprometido')!
-    expect(comp.text).toMatch(/\d+% do que você recebeu em novembro de 2026 já está comprometido com gastos fixos e parcelas/)
+    expect(comp.text).toMatch(/\d+% do recebido vai para fixos e parcelas/)
   })
   it('dezembro: ganho extra, parcelas, aumento do Netflix e projeção do mês corrente', () => {
     const lista = run('2026-12')

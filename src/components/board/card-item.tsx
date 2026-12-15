@@ -63,7 +63,7 @@ export const CardView = forwardRef<HTMLDivElement, ViewProps>(function CardView(
           )}
           {card.notes && (
             <span className="inline-flex items-center" title="Tem anotação">
-              <TextAlignLeft size={16} aria-hidden />
+              <TextAlignLeft size={16} weight="fill" aria-hidden />
               <span className="sr-only">Tem anotação</span>
             </span>
           )}

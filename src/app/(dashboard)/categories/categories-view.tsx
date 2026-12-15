@@ -136,7 +136,6 @@ export function CategoriesView() {
             ]}
             className="lg:max-w-[320px]"
           />
-          {tab === 'despesa' && <p className="text-sm text-p-ink-2">Toque numa categoria para mudar o nome, o ícone e o limite do mês.</p>}
         </div>
 
         {isLoading || !data ? (
@@ -173,7 +172,6 @@ export function CategoriesView() {
               <h2 id="vieram-do-banco" className="text-xl font-semibold">
                 Vieram do banco
               </h2>
-              <p className="mt-1 text-sm text-p-ink-2">Nomes que chegaram nos lançamentos importados e ainda não são categorias suas.</p>
             </div>
             <ul className="p-divide mt-2">
               {fromBank.map((b) => (

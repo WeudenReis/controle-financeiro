@@ -128,7 +128,7 @@ export function ActivityView() {
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
-            <MagnifyingGlass size={20} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-p-ink-2" />
+            <MagnifyingGlass size={20} weight="fill" aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-p-ink-2" />
             <Input type="search" aria-label="Buscar na atividade" placeholder="Buscar na atividade" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-10" />
           </div>
           <DateRange
@@ -194,8 +194,8 @@ export function ActivityView() {
                 <ul className="p-divide">
                   {g.items.map((e) => (
                     <li key={e.id} className={cn('flex items-center gap-3 px-4 py-3 lg:px-5', flash.has(e.id) && 'p-anim-flash')}>
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-ctl bg-p-surface-2 text-p-ink">
-                        <Icon name={ICON[e.entity] ?? 'DotsThreeCircle'} size={20} />
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center text-p-ink">
+                        <Icon name={ICON[e.entity] ?? 'DotsThreeCircle'} size={24} />
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="text-base">{e.summary}</p>

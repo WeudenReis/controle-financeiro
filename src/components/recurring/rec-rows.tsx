@@ -67,7 +67,7 @@ export function RecRow({ r, categories, mode, onOpen }: Props) {
         ) : (
           <span className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-p-ink-2">
             <span>{scheduleLabel(r)}</span>
-            {r.nextDate && <span>próxima em {shortDate(r.nextDate)}</span>}
+            {r.nextDate && (r.frequency !== 'mensal' || !r.dayOfMonth) && <span>próxima em {shortDate(r.nextDate)}</span>}
           </span>
         )}
       </span>

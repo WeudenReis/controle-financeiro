@@ -159,7 +159,7 @@ function AddCard({ columnId, onAdd }: { columnId: string; onAdd: (columnId: stri
     return (
       <div className="shrink-0 px-2 pb-2">
         <Button variant="ghost" block className="justify-start" onClick={() => setOpen(true)}>
-          <Plus size={18} aria-hidden />
+          <Plus size={18} weight="bold" aria-hidden />
           Adicionar cartão
         </Button>
       </div>
@@ -206,7 +206,7 @@ function AddCard({ columnId, onAdd }: { columnId: string; onAdd: (columnId: stri
           Adicionar
         </Button>
         <IconButton aria-label="Fechar" onClick={() => { setTitle(''); setOpen(false) }}>
-          <X size={20} aria-hidden />
+          <X size={20} weight="bold" aria-hidden />
         </IconButton>
       </div>
     </div>

@@ -118,7 +118,7 @@ export function CategorySheet({ category, type, limit, usage, existing, onClose 
           )}
 
           {expense && (
-            <Field label="Limite mensal" hint="Deixe em zero para não ter limite.">
+            <Field label="Limite mensal" hint="Zero é sem limite.">
               {(p) => <MoneyInput {...p} cents={limitCents} onChange={setLimitCents} />}
             </Field>
           )}

@@ -25,7 +25,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={buttonClasses({ variant, size, block, className })}
       {...rest}
     >
-      {loading && <CircleNotch size={18} className="animate-spin" aria-hidden />}
+      {loading && <CircleNotch size={18} weight="bold" className="animate-spin" aria-hidden />}
       {children}
     </button>
   )

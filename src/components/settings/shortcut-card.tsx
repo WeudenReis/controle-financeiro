@@ -57,7 +57,7 @@ export function ShortcutCard({ wallets, rev }: { wallets: Wallet[]; rev: number 
     <Card title="Compras por aproximação">
       <div className="flex flex-col gap-4">
         {!wallet ? (
-          <p className="text-base text-p-ink-2">Crie a carteira do cartão em Contas para ligar o registro automático.</p>
+          <p className="text-base text-p-ink-2">Crie a carteira do cartão em Contas.</p>
         ) : info ? (
           <>
             <p className="flex items-start gap-2 text-base">
@@ -81,7 +81,7 @@ export function ShortcutCard({ wallets, rev }: { wallets: Wallet[]; rev: number 
           </>
         ) : (
           <>
-            <p className="text-base text-p-ink-2">Pagou com o {wallet.name} no iPhone, o Poupi registra o valor e o lugar sozinho.</p>
+            <p className="text-base text-p-ink-2">Cada compra com o {wallet.name} no Apple Pay entra sozinha.</p>
             {wallets.length > 1 && (
               <Field label="Carteira">
                 {(p) => (
@@ -140,7 +140,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
     <div className="mt-2 flex items-center gap-2 rounded-ctl bg-p-surface-2 p-2 pl-3">
       <span className="min-w-0 flex-1 select-all break-all text-sm">{value}</span>
       <Button variant="secondary" onClick={copy} aria-label={`Copiar ${label}`} className="shrink-0">
-        {done ? <CheckCircle size={18} weight="fill" aria-hidden /> : <Copy size={18} aria-hidden />}
+        {done ? <CheckCircle size={18} weight="fill" aria-hidden /> : <Copy size={18} weight="fill" aria-hidden />}
         {done ? 'Copiado' : 'Copiar'}
       </Button>
     </div>
@@ -181,7 +181,7 @@ function Guide({ code, wallet, connected, onClose }: { code: string; wallet: str
   return (
     <Sheet open onClose={onClose} title="Configurar no iPhone">
       <div className="flex flex-col gap-5">
-        <p className="text-base text-p-ink-2">Abra esta tela no próprio iPhone para copiar e colar. O código aparece só agora.</p>
+        <p className="text-base text-p-ink-2">Faça no próprio iPhone. O código aparece só agora.</p>
         <ol className="flex flex-col gap-4">
           {steps.map((s, i) => (
             <li key={i} className="flex gap-3">

@@ -130,12 +130,8 @@ export function AnalysisView() {
   // avisos que repetem um bloco desta mesma tela (comprometido, maior gasto, ganho extra) ficam de fora
   const insights = insightsFor(month).filter((i) => !SHOWN_ELSEWHERE.has(i.id))
   const rate = sum.savingsRate
-  const note =
-    rate === null
-      ? undefined
-      : rate >= 0
-        ? `Taxa de economia de ${Math.round(rate)}%: sobraram R$ ${Math.round(rate)} a cada R$ 100 recebidos.`
-        : `Taxa de economia negativa: você gastou ${Math.round(-rate)}% a mais do que recebeu.`
+  // sobra positiva já está no número e na barra; só o estouro precisa de aviso
+  const note = rate !== null && rate < 0 ? `Saiu ${Math.round(-rate)}% a mais do que entrou.` : undefined
   const showExcluded = hasExcluded(sum)
   const hasSpend = sum.byCategory.length > 0
 
@@ -153,7 +149,6 @@ export function AnalysisView() {
           <Card title="Gasto por categoria" className="order-2 lg:order-none">
             {hasSpend ? (
               <>
-                <p className="mb-2 text-base text-p-ink-2">Comparação com a média dos 3 meses anteriores. Toque para ver os lançamentos.</p>
                 <CategorySpend items={sum.byCategory} categories={data.categories} budgets={data.budgets} onOpen={setOpenCategory} />
               </>
             ) : (
@@ -162,7 +157,6 @@ export function AnalysisView() {
           </Card>
 
           <Card title="Evolução de 12 meses" className="order-5 lg:order-none">
-            <p className="mb-3 text-base text-p-ink-2">Escolha um mês no gráfico para ver o resumo dele.</p>
             <EvolutionChart points={history} selected={month} onSelect={goMonth} />
           </Card>
 

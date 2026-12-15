@@ -73,7 +73,7 @@ export function WalletSheet({ wallet, onClose }: { wallet: Wallet; onClose: () =
     parts.length > 0 ? `${parts.join(' e ')}${totalIn > 0 ? '' : ' desde a última vez'}.` : '',
     plan.extra > 0 ? `Tem ${formatBRL(fromCents(plan.extra))} a mais do que o esperado: entra como ganho.` : '',
     // por que o número do Início muda: a sobra do mês é o que entrou menos o que saiu
-    totalIn > 0 && monthDelta !== 0 ? `A sobra do mês ${monthDelta > 0 ? 'sobe' : 'desce'} ${formatBRL(fromCents(Math.abs(monthDelta)))}, que é a diferença.` : '',
+    totalIn > 0 && monthDelta !== 0 ? `A sobra do mês ${monthDelta > 0 ? 'sobe' : 'desce'} ${formatBRL(fromCents(Math.abs(monthDelta)))}.` : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -170,7 +170,6 @@ export function WalletSheet({ wallet, onClose }: { wallet: Wallet; onClose: () =
                     />
                   </label>
                 ))}
-                <p className="text-sm text-p-ink-2">{template.amount ? `Última entrada: ${formatBRL(template.amount)}. ` : ''}Deixe zerada a semana sem entrada.</p>
               </fieldset>
             )}
 
@@ -230,7 +229,7 @@ export function WalletSheet({ wallet, onClose }: { wallet: Wallet; onClose: () =
                         onChange={(c) => setSplit((l) => l.map((y, k) => (k === i ? { ...y, cents: c } : y)))}
                       />
                       <IconButton aria-label={`Tirar ${x.category}`} onClick={() => setSplit((l) => l.filter((_, k) => k !== i))}>
-                        <X size={18} aria-hidden />
+                        <X size={18} weight="bold" aria-hidden />
                       </IconButton>
                     </div>
                   ))}
@@ -249,7 +248,7 @@ export function WalletSheet({ wallet, onClose }: { wallet: Wallet; onClose: () =
                         setSplit((l) => [...l, { category: next, cents: 0 }])
                       }}
                     >
-                      <Plus size={18} aria-hidden />
+                      <Plus size={18} weight="bold" aria-hidden />
                       Dividir com outra categoria
                     </Button>
                   )}
@@ -288,7 +287,7 @@ export function WalletSheet({ wallet, onClose }: { wallet: Wallet; onClose: () =
 
         {step === 'correct' && (
           <div className="flex flex-col gap-4">
-            <Field label="Saldo certo" hint="Corrigir muda só o saldo. Nenhum gasto nem ganho é registrado.">
+            <Field label="Saldo certo" hint="Não registra gasto nem ganho.">
               {(p) => <MoneyInput {...p} large autoFocus cents={cents} onChange={setCents} />}
             </Field>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

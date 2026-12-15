@@ -59,11 +59,11 @@ export function BankOptionsSheet({ bank, onClose, onReconnect, onDisconnect }: B
               close()
             }}
           >
-            <ArrowsClockwise size={20} aria-hidden />
+            <ArrowsClockwise size={20} weight="fill" aria-hidden />
             Reconectar
           </Button>
           <Button variant="secondary" size="lg" className="justify-start text-p-out" onClick={() => setStep('disconnect')}>
-            <LinkBreak size={20} aria-hidden />
+            <LinkBreak size={20} weight="fill" aria-hidden />
             Desconectar
           </Button>
         </div>

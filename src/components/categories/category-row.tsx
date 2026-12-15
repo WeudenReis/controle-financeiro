@@ -34,9 +34,6 @@ export function CategoryRow({ category, amount, limit, editable, onOpen }: Categ
           <span className="truncate text-base font-medium">{category.name}</span>
           {over && <Badge tone="out">Passou do limite</Badge>}
         </span>
-        <span className="block text-sm text-p-ink-2">
-          {amount > 0 ? (expense ? 'Gasto neste mês' : 'Recebido neste mês') : expense ? 'Sem gasto neste mês' : 'Nada recebido neste mês'}
-        </span>
       </span>
       <Money value={amount} className={cn('row-start-1 text-right text-base font-semibold lg:col-start-4', over && 'text-p-out')} />
       {hasLimit && (
