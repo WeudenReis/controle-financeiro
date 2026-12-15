@@ -43,6 +43,8 @@ interface Derived {
   history: MonthPoint[]
   capacity: number
   insights: Insight[]
+  historyFor: (months: number, endMonth?: string) => MonthPoint[]
+  insightsFor: (month: string) => Insight[]
   summary: (month: string) => MonthSummary
   upcoming: (days: number) => UpcomingCharge[]
   goalProgress: (goal: Goal) => GoalProgress
@@ -63,6 +65,8 @@ function derive(snap: Snapshot): Derived {
   const summaries = new Map<string, MonthSummary>()
   const upcomings = new Map<number, UpcomingCharge[]>()
   const progress = new Map<string, GoalProgress>()
+  const histories = new Map<string, MonthPoint[]>()
+  const monthInsights = new Map<string, Insight[]>()
 
   const d: Derived = {
     today,
@@ -72,6 +76,23 @@ function derive(snap: Snapshot): Derived {
     history: monthHistory(txs, month, 6),
     capacity,
     insights: buildInsights({ txs, recurrences, goals: snap.goals, month, today }),
+    historyFor(months, endMonth = month) {
+      const k = `${endMonth}|${months}`
+      let h = histories.get(k)
+      if (!h) {
+        h = monthHistory(txs, endMonth, months)
+        histories.set(k, h)
+      }
+      return h
+    },
+    insightsFor(m) {
+      let i = monthInsights.get(m)
+      if (!i) {
+        i = buildInsights({ txs, recurrences, goals: snap.goals, month: m, today })
+        monthInsights.set(m, i)
+      }
+      return i
+    },
     summary(m) {
       let s = summaries.get(m)
       if (!s) {
@@ -495,6 +516,8 @@ export function useSnapshot() {
     capacity: derived?.capacity ?? 0,
     insights: derived?.insights ?? (EMPTY_ARRAY as Insight[]),
     today: derived?.today ?? todayBR(),
+    historyFor: (months: number, endMonth?: string): MonthPoint[] => (derived ? derived.historyFor(months, endMonth) : (EMPTY_ARRAY as MonthPoint[])),
+    insightsFor: (month: string): Insight[] => (derived ? derived.insightsFor(month) : (EMPTY_ARRAY as Insight[])),
     summary: (month: string): MonthSummary => (derived ? derived.summary(month) : monthSummary([], month)),
     upcoming: (days: number): UpcomingCharge[] => (derived ? derived.upcoming(days) : (EMPTY_ARRAY as UpcomingCharge[])),
     goalProgress: (goal: Goal): GoalProgress => (derived ? derived.goalProgress(goal) : goalProgress(goal, 0)),

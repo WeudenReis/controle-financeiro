@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 // A barra do mês (design.md): a sobra em serifa grande, a faixa gastou/recebeu com o marcador de hoje
 // e uma frase. Gastou mais que recebeu: a faixa passa da borda em --p-out.
 // `today` só marca o dia quando o mês mostrado é o mês de hoje.
-export function MonthBar({ month, summary, today }: { month: string; summary: MonthSummary; today: string }) {
+export function MonthBar({ month, summary, today, note }: { month: string; summary: MonthSummary; today: string; note?: string }) {
   const { income, expenses, leftover } = summary
   const over = expenses > income
   const scale = Math.max(income, expenses, 0.01)
@@ -67,6 +67,7 @@ export function MonthBar({ month, summary, today }: { month: string; summary: Mo
       </div>
 
       <p className={cn('text-base text-p-ink-2', markerPct === null ? 'mt-3' : 'mt-1')}>{phrase.charAt(0).toUpperCase() + phrase.slice(1)}</p>
+      {note && <p className="mt-1 text-base text-p-ink-2">{note}</p>}
     </section>
   )
 }
