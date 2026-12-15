@@ -16,12 +16,12 @@ export function WalletsBlock({ wallets }: { wallets: Wallet[] }) {
 
   return (
     <section aria-label="Carteiras" className="p-card">
-      <div className="flex items-start justify-between gap-3 px-4 pb-2 pt-4 lg:px-5 lg:pt-5">
+      <div className="flex flex-col gap-3 px-4 pb-3 pt-4 sm:flex-row sm:items-start sm:justify-between lg:px-5 lg:pt-5">
         <div className="min-w-0">
           <h2 className="text-xl font-semibold">Carteiras</h2>
           <p className="mt-0.5 text-base text-p-ink-2">Caju e dinheiro em mão, que nenhum banco conecta. O saldo não entra no dos bancos.</p>
         </div>
-        <Button variant="secondary" onClick={() => setCreating(true)} className="shrink-0">
+        <Button variant="secondary" onClick={() => setCreating(true)} className="self-start sm:shrink-0">
           <Plus size={18} aria-hidden />
           Nova carteira
         </Button>
