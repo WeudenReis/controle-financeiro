@@ -155,7 +155,7 @@ function Body({ goal, onClose, onSave, onEdit }: { goal: Goal; onClose: () => vo
   )
 }
 
-// Acumulado ao longo do tempo: uma linha só, de 0 até a meta no eixo vertical, com a meta pontilhada.
+// Acumulado ao longo do tempo: uma linha só, do zero ao maior valor guardado.
 function Evolution({ goal, today }: { goal: Goal; today: string }) {
   const points = useMemo(() => {
     const sorted = [...goal.contributions].sort((a, b) => a.date.localeCompare(b.date))
@@ -177,7 +177,7 @@ function Evolution({ goal, today }: { goal: Goal; today: string }) {
   const padY = 8
   const first = points[0].date
   const span = Math.max(1, diffDays(first, points[points.length - 1].date))
-  const top = Math.max(goal.target, ...points.map((p) => p.value))
+  const top = Math.max(1, ...points.map((p) => p.value)) * 1.12
   const x = (d: string) => padX + (diffDays(first, d) / span) * (W - padX * 2)
   const y = (v: number) => H - padY - (v / top) * (H - padY * 2)
   const line = points.map((p) => `${x(p.date).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')
@@ -187,15 +187,13 @@ function Evolution({ goal, today }: { goal: Goal; today: string }) {
       <h3 id="evolucao" className="text-lg font-semibold">
         Evolução
       </h3>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Valor guardado de ${shortDate(first)} até hoje, chegando a ${formatBRL(last.value)} de ${formatBRL(goal.target)}`}>
-        <line x1={padX} x2={W - padX} y1={y(goal.target)} y2={y(goal.target)} stroke="var(--p-field-line)" strokeWidth="1.5" strokeDasharray="4 4" />
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Valor guardado de ${shortDate(first)} até hoje, chegando a ${formatBRL(last.value)}`}>
         <line x1={padX} x2={W - padX} y1={H - padY} y2={H - padY} stroke="var(--p-line)" strokeWidth="1" />
         <polyline points={line} fill="none" stroke="var(--p-brand)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
         <circle cx={x(last.date)} cy={y(last.value)} r="4.5" fill="var(--p-accent)" stroke="var(--p-brand)" strokeWidth="2" />
       </svg>
       <div className="flex justify-between text-sm text-p-ink-2">
         <span>{shortDate(first)}</span>
-        <span>Linha pontilhada: a meta</span>
         <span>Hoje</span>
       </div>
     </section>

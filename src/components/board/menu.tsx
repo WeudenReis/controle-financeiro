@@ -43,9 +43,14 @@ export function Menu({ label, items, className, size = 'md' }: { label: string; 
     }
   }, [open, pos])
 
+  // foco no primeiro item assim que o painel está posicionado (invisível não recebe foco)
+  const placed = pos !== null
+  useEffect(() => {
+    if (open && placed) panel.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true })
+  }, [open, placed])
+
   useEffect(() => {
     if (!open) return
-    panel.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true })
     const down = (e: PointerEvent) => {
       const t = e.target as Node
       if (!panel.current?.contains(t) && !trigger.current?.contains(t)) close(false)
@@ -57,10 +62,15 @@ export function Menu({ label, items, className, size = 'md' }: { label: string; 
       if (!panel.current?.contains(e.target as Node)) close(false)
     }
     const resize = () => close(false)
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close()
+    }
+    document.addEventListener('keydown', esc)
     document.addEventListener('pointerdown', down, true)
     window.addEventListener('scroll', scroll, true)
     window.addEventListener('resize', resize)
     return () => {
+      document.removeEventListener('keydown', esc)
       document.removeEventListener('pointerdown', down, true)
       window.removeEventListener('scroll', scroll, true)
       window.removeEventListener('resize', resize)
