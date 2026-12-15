@@ -1,10 +1,12 @@
 // Carteiras fora do banco. O saldo nunca é gravado: saldo inicial + entradas - saídas da carteira.
 import { asc, eq, sql } from 'drizzle-orm'
-import type { Wallet, WalletInput } from '@/types/finance'
+import type { Transaction, Wallet, WalletInput } from '@/types/finance'
+import { todayBR } from '@/lib/domain/dates'
 import { fromCents, toCents } from '@/lib/domain/money'
 import type { Db } from '../db/client'
 import { transactions, wallets } from '../db/schema'
 import { HttpError } from '../http'
+import { toTransaction } from './transactions'
 
 // agendado ainda não aconteceu; natureza não importa (transferir da carteira também tira dela)
 const movement = sql<string>`coalesce(sum(case when ${transactions.status} = 'agendado' then 0 when ${transactions.type} = 'receita' then ${transactions.amount_cents} else -${transactions.amount_cents} end), 0)`
@@ -46,6 +48,45 @@ export async function updateWallet(db: Db, id: string, patch: Partial<WalletInpu
   if (patch.balance !== undefined) set.opening_cents = toCents(patch.balance) - cur.moved
   if (Object.keys(set).length > 0) await db.update(wallets).set(set).where(eq(wallets.id, id))
   return one(db, id)
+}
+
+export interface CheckinResult {
+  wallet: Wallet
+  // o que foi registrado pela diferença (null quando o saldo já batia)
+  transaction: Transaction | null
+}
+
+// "Quanto tem na carteira agora?": a diferença para o saldo calculado vira um lançamento só.
+// Menos do que o esperado = gastou sem anotar; mais = entrou algo que não foi registrado.
+export async function checkinWallet(db: Db, id: string, balance: number, category?: string, today: string = todayBR()): Promise<CheckinResult | null> {
+  return db.transaction(async tx => {
+    const t = tx as unknown as Db
+    // trava a carteira: dois aparelhos informando o saldo juntos não registram a diferença duas vezes
+    await t.select({ id: wallets.id }).from(wallets).where(eq(wallets.id, id)).for('update')
+    const cur = (await balances(t)).find(w => w.id === id)
+    if (!cur) return null
+    const diff = toCents(balance) - (cur.opening_cents + cur.moved)
+    let transaction: Transaction | null = null
+    if (diff !== 0) {
+      const spent = diff < 0
+      const [row] = await t
+        .insert(transactions)
+        .values({
+          description: spent ? `Gastos no ${cur.name}` : `Entrada no ${cur.name}`,
+          amount_cents: Math.abs(diff),
+          type: spent ? 'despesa' : 'receita',
+          category: category || 'Outros',
+          date: today,
+          status: 'pago',
+          nature: 'comum',
+          source: 'manual',
+          wallet_id: id,
+        })
+        .returning()
+      transaction = toTransaction(row)
+    }
+    return { wallet: (await one(t, id))!, transaction }
+  })
 }
 
 // Os lançamentos ficam (só perdem o vínculo com a carteira).
