@@ -185,3 +185,10 @@ describe('comissão semanal', () => {
     expect(detectRecurrences(comissao([320, 90, 410, 150, 300], { type: 'despesa' }), [], '2026-12-06')).toHaveLength(0)
   })
 })
+
+describe('nome do recorrente', () => {
+  it('mostra quem recebe, sem "Transferência para"', () => {
+    const txs = ['2026-10-05', '2026-11-05', '2026-12-05'].map((date, i) => makeTx({ id: `n${i}`, description: 'Transferência para Escola Modelo LTDA', amount: 300, date, type: 'despesa' }))
+    expect(detectRecurrences(txs, [], '2026-12-15')[0].label).toBe('Escola Modelo Ltda')
+  })
+})

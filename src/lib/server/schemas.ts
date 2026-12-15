@@ -177,3 +177,8 @@ export const walletCheckinSchema = z.object({
   received: z.array(z.object({ amount: positiveMoney, date: dateSchema })).max(10, { error: 'Entradas demais de uma vez.' }).optional(),
   income: z.object({ description: text('a descrição', 200), category: text('a categoria', 80) }).optional(),
 })
+
+export const shortcutCreateSchema = z.object({ wallet_id: z.uuid({ error: 'Carteira inválida.' }) })
+// vem do Atalho do iPhone: valor e lugar podem faltar ou chegar vazios
+const loose = z.union([z.string().max(300), z.number(), z.null()]).optional()
+export const shortcutPurchaseSchema = z.object({ codigo: z.string({ error: 'Falta o código.' }).trim().min(1, { error: 'Falta o código.' }).max(200), valor: loose, lugar: loose })

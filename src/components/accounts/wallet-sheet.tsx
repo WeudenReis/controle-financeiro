@@ -68,9 +68,12 @@ export function WalletSheet({ wallet, onClose }: { wallet: Wallet; onClose: () =
     totalIn > 0 ? `Recebeu ${formatBRL(fromCents(totalIn))}` : '',
     plan.spent > 0 ? `${totalIn > 0 ? 'gastou' : 'Você gastou'} ${formatBRL(fromCents(plan.spent))}` : '',
   ].filter(Boolean)
+  const monthDelta = totalIn + plan.extra - plan.spent
   const sentence = [
     parts.length > 0 ? `${parts.join(' e ')}${totalIn > 0 ? '' : ' desde a última vez'}.` : '',
     plan.extra > 0 ? `Tem ${formatBRL(fromCents(plan.extra))} a mais do que o esperado: entra como ganho.` : '',
+    // por que o número do Início muda: a sobra do mês é o que entrou menos o que saiu
+    totalIn > 0 && monthDelta !== 0 ? `A sobra do mês ${monthDelta > 0 ? 'sobe' : 'desce'} ${formatBRL(fromCents(Math.abs(monthDelta)))}, que é a diferença.` : '',
   ]
     .filter(Boolean)
     .join(' ')
