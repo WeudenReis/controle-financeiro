@@ -55,8 +55,33 @@ export function getDb(): Promise<Db> {
   return g.poupiDb
 }
 
+// Com TEST_DATABASE_URL (Postgres de verdade, usuário administrador), cada teste ganha um banco novo
+// e entra nele com um usuário comum, dono só do que criar: é como o app roda em produção.
+async function createPostgresTestDb(adminUrl: string): Promise<Db> {
+  const [{ default: postgres }, { drizzle }, { migrate }] = await Promise.all([
+    import('postgres'),
+    import('drizzle-orm/postgres-js'),
+    import('drizzle-orm/postgres-js/migrator'),
+  ])
+  const name = `poupi_t_${Date.now()}_${Math.floor(Math.random() * 1e6)}`
+  const admin = postgres(adminUrl, { max: 1, onnotice: () => undefined })
+  await admin.unsafe(`do $$ begin create role poupi_app login password 'teste-local'; exception when duplicate_object or unique_violation then null; end $$`)
+  await admin.unsafe(`create database ${name}`)
+  await admin.unsafe(`grant create on database ${name} to poupi_app`)
+  await admin.end()
+  const url = new URL(adminUrl)
+  url.pathname = `/${name}`
+  url.username = 'poupi_app'
+  url.password = 'teste-local'
+  const db = drizzle(postgres(url.toString(), { prepare: false, max: 5, idle_timeout: 1, onnotice: () => undefined }), { schema })
+  await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER })
+  await seedDefaults(db)
+  return db
+}
+
 // Banco PGlite em memória, já migrado e com as categorias padrão. Só para testes.
 export async function createTestDb(): Promise<Db> {
+  if (process.env.TEST_DATABASE_URL) return createPostgresTestDb(process.env.TEST_DATABASE_URL)
   const [{ PGlite }, { drizzle }, { migrate }] = await Promise.all([
     import('@electric-sql/pglite'),
     import('drizzle-orm/pglite'),
