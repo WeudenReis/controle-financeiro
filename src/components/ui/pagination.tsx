@@ -27,7 +27,7 @@ export function Pagination({ page, pageSize, total, onChange, label }: Paginatio
       </p>
       <div className="flex items-center gap-1 max-sm:w-full max-sm:justify-between">
         <IconButton variant="secondary" aria-label="Página anterior" disabled={page <= 1} onClick={() => onChange(page - 1)}>
-          <CaretLeft size={20} aria-hidden />
+          <CaretLeft size={20} weight="bold" aria-hidden />
         </IconButton>
         <p className="text-base font-medium sm:hidden">
           Página {page} de {pages}
@@ -57,7 +57,7 @@ export function Pagination({ page, pageSize, total, onChange, label }: Paginatio
           )}
         </ul>
         <IconButton variant="secondary" aria-label="Próxima página" disabled={page >= pages} onClick={() => onChange(page + 1)}>
-          <CaretRight size={20} aria-hidden />
+          <CaretRight size={20} weight="bold" aria-hidden />
         </IconButton>
       </div>
     </nav>

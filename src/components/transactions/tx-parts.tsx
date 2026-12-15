@@ -51,9 +51,11 @@ export function accountLabel(accounts: Account[], tx: Transaction, wallets: Wall
 }
 
 export function CategoryTile({ icon, size = 40, className }: { icon?: string; size?: number; className?: string }) {
+  // só o ícone, preenchido, sem caixa (pedido do dono em 15/12)
+  const px = Math.round(size * 0.62)
   return (
-    <span className={cn('flex shrink-0 items-center justify-center rounded-ctl bg-p-surface-2 text-p-ink', className)} style={{ width: size, height: size }}>
-      <Icon name={icon} size={Math.round(size / 2)} />
+    <span className={cn('flex shrink-0 items-center justify-center text-p-ink', className)} style={{ width: px, height: px }}>
+      <Icon name={icon} size={px} />
     </span>
   )
 }

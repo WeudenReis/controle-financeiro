@@ -76,7 +76,7 @@ export function Toaster() {
           {t.tone === 'error' ? <WarningCircle size={20} weight="fill" className="mt-0.5 shrink-0" aria-hidden /> : <CheckCircle size={20} weight="fill" className="mt-0.5 shrink-0" aria-hidden />}
           <span className="min-w-0 flex-1">{t.message}</span>
           <button type="button" onClick={() => dismiss(t.id)} aria-label="Fechar aviso" className="-mr-1 -mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-ctl hover:opacity-70">
-            <X size={16} aria-hidden />
+            <X size={16} weight="bold" aria-hidden />
           </button>
         </div>
       ))}

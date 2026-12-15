@@ -150,7 +150,7 @@ export function GoalsView() {
                   <span>
                     Concluídas e arquivadas <span className="text-p-ink-2">({closed.length})</span>
                   </span>
-                  <CaretDown size={20} aria-hidden className={cn('shrink-0 transition-transform', closedOpen && 'rotate-180')} />
+                  <CaretDown size={20} weight="bold" aria-hidden className={cn('shrink-0 transition-transform', closedOpen && 'rotate-180')} />
                 </button>
               </h2>
               {closedOpen && (

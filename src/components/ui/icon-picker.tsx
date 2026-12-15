@@ -138,7 +138,7 @@ export function IconPicker({ value, onChange, className }: IconPickerProps) {
   return (
     <div className={cn('flex flex-col gap-2', className)}>
       <div className="relative">
-        <MagnifyingGlass size={18} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-p-ink-2" />
+        <MagnifyingGlass size={18} weight="fill" aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-p-ink-2" />
         <input
           type="search"
           value={query}

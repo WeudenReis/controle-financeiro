@@ -59,8 +59,7 @@ export function UpcomingCard({ items, today }: { items: UpcomingCharge[]; today:
             {' '}
             e entram <Money value={inc} className="font-semibold text-p-ink" />
           </>
-        )}{' '}
-        nos próximos 30 dias.
+        )}
       </p>
     </div>
   )

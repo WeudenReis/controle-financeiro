@@ -80,7 +80,7 @@ function CardForm({ card, columns, goals, onClose }: { card: BoardCard; columns:
         {(p) => <Textarea {...p} rows={6} value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} placeholder="Detalhes, links, o que falta decidir" />}
       </Field>
 
-      <Field label="Valor" hint="Opcional. Deixe em zero para não mostrar.">
+      <Field label="Valor (opcional)">
         {(p) => <MoneyInput {...p} cents={cents} onChange={setCents} />}
       </Field>
 

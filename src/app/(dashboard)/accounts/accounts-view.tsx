@@ -138,7 +138,7 @@ export function AccountsView() {
   const actions = configured ? (
     <>
       <Button variant="secondary" onClick={syncNow} loading={busy === 'sync'} disabled={busy !== null && busy !== 'sync'}>
-        {busy !== 'sync' && <ArrowsClockwise size={18} aria-hidden />}
+        {busy !== 'sync' && <ArrowsClockwise size={18} weight="fill" aria-hidden />}
         Atualizar agora
       </Button>
       <Button onClick={() => connect()} loading={busy === 'connect'} disabled={busy !== null && busy !== 'connect'}>
@@ -223,9 +223,6 @@ export function AccountsView() {
                 )}
               </p>
             )}
-            <p className="mt-4 border-t border-p-line pt-3 text-sm text-p-ink-2">
-              O Meu Pluggy atualiza cada banco sozinho a cada 24 horas. Atualizar agora busca o que a Pluggy já recebeu, sem forçar o banco.
-            </p>
           </section>
 
           <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
@@ -243,8 +240,6 @@ export function AccountsView() {
           </div>
 
           <WalletsBlock wallets={data.wallets} />
-
-          <p className="text-sm text-p-ink-2">Cada banco é autorizado separadamente e a autorização vale 1 ano. O uso pessoal permite até 5 conexões.</p>
         </div>
       )}
 

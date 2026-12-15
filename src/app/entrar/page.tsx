@@ -38,7 +38,7 @@ function GateForm() {
   return (
     <form onSubmit={submit} className="w-full max-w-[380px]">
       <h1 className="font-serif text-[48px] font-normal leading-none">Poupi</h1>
-      <p className="mb-8 mt-3 text-lg text-p-ink-2">Digite a senha para ver suas finanças.</p>
+      <div className="mb-8" />
 
       {faltaConfig && (
         <p className="mb-5 rounded-ctl border border-p-warn bg-p-surface px-3 py-2.5 text-base text-p-warn" role="alert">

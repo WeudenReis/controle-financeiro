@@ -140,7 +140,7 @@ export function DashboardView() {
         <div className="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-6">
           <div className="order-1 lg:order-none">
             <MonthBar month={month} summary={sum} today={today}>
-              <MoneyPlaces places={money.places} total={money.total} month={month} />
+              <MoneyPlaces places={money.places} total={money.total} />
             </MonthBar>
           </div>
 
@@ -175,7 +175,7 @@ export function DashboardView() {
               <div className="min-w-0">
                 <h2 className="text-xl font-semibold">{formatBRL(unsorted.total)} sem destino</h2>
                 <p className="mt-0.5 text-base text-p-ink-2">
-                  Pix para {unsorted.count} {plural(unsorted.count, 'pessoa ou loja', 'pessoas e lojas')} que ainda não {plural(unsorted.count, 'tem', 'têm')} categoria.
+                  {unsorted.count} {plural(unsorted.count, 'nome', 'nomes')} sem categoria
                 </p>
               </div>
               <Link href="/organize" className={buttonClasses({})}>
@@ -196,10 +196,9 @@ export function DashboardView() {
         </div>
 
         <div className="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-6">
-          <Card title="Próximas contas" className="order-3 lg:order-none">
-            {next.length === 0 ? (
-              <p className="py-3 text-base text-p-ink-2">Nada previsto para os próximos {NEXT_DAYS} dias.</p>
-            ) : (
+          {next.length > 0 && (
+          <Card title="Contas a vencer" className="order-3 lg:order-none">
+            
               <ul className="p-divide">
                 {next.map((n) => (
                   <li key={n.id} className="flex items-center gap-3 py-3">
@@ -212,8 +211,9 @@ export function DashboardView() {
                   </li>
                 ))}
               </ul>
-            )}
+            
           </Card>
+          )}
 
           {alerts.length > 0 && (
             <Card title="Vale olhar" className="order-4 lg:order-none">
@@ -250,7 +250,7 @@ export function DashboardView() {
                   <div className="h-full rounded-pill bg-p-accent" style={{ width: `${Math.max(progress.pct > 0 ? 2 : 0, progress.pct)}%` }} />
                 </div>
                 {progress.requiredPerMonth !== null && featured.deadline && !progress.overdue && (
-                  <p className="text-base text-p-ink-2">Guardar {formatBRL(progress.requiredPerMonth)} por mês para chegar no prazo.</p>
+                  <p className="text-base text-p-ink-2">{formatBRL(progress.requiredPerMonth)} por mês até o prazo</p>
                 )}
               </Link>
             ) : (

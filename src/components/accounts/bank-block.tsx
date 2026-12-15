@@ -39,17 +39,17 @@ function AccountRow({ account }: { account: Account }) {
   return (
     <li className="py-3 first:pt-0 last:pb-0">
       <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl bg-p-surface-2 text-p-ink">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center text-p-ink">
           <Icon name={credit ? 'CreditCard' : 'Bank'} size={20} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-medium">{account.name}</p>
-          <p className="text-sm text-p-ink-2">{credit ? 'Fatura aberta' : 'Saldo disponível'}</p>
+          {credit && <p className="text-sm text-p-ink-2">Fatura aberta</p>}
         </div>
         <Money value={account.balance} className="text-lg font-semibold" />
       </div>
       {limit !== null && limit > 0 && (
-        <div className="mt-2.5 pl-12">
+        <div className="mt-2.5 pl-9">
           <div
             role="progressbar"
             aria-label={`Limite usado em ${account.name}`}
@@ -80,18 +80,22 @@ interface BankBlockProps {
 export function BankBlock({ bank, accounts, now, busy, onReconnect, onOptions }: BankBlockProps) {
   const st = STATUS[bank.status]
   const needsAction = bank.status === 'reconnect'
+  // em dia não precisa de aviso: a data só aparece quando passou de um dia sem atualizar
+  const stale = !bank.last_sync_at || now - Date.parse(bank.last_sync_at) > 26 * 3600_000
   return (
     <section aria-label={bank.name} className="p-card p-4 lg:p-5">
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-3">
         <BankMark name={bank.name} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h2 className="truncate text-xl font-semibold">{bank.name}</h2>
-            <Badge tone={st.tone}>{st.label}</Badge>
+            {bank.status !== 'ok' && <Badge tone={st.tone}>{st.label}</Badge>}
           </div>
-          <p className="mt-0.5 text-sm text-p-ink-2" title={bank.last_sync_at ? fullDateTime(bank.last_sync_at) : undefined}>
-            {bank.last_sync_at ? `Atualizado ${timeAgo(bank.last_sync_at, now)}` : 'Ainda não atualizado'}
-          </p>
+          {stale && (
+            <p className="mt-0.5 text-sm text-p-ink-2" title={bank.last_sync_at ? fullDateTime(bank.last_sync_at) : undefined}>
+              {bank.last_sync_at ? `Atualizado ${timeAgo(bank.last_sync_at, now)}` : 'Ainda não atualizado'}
+            </p>
+          )}
           {bank.status === 'error' && bank.last_error && (
             <p className="mt-1 truncate text-sm text-p-out" title={bank.last_error}>
               {bank.last_error}
@@ -111,12 +115,11 @@ export function BankBlock({ bank, accounts, now, busy, onReconnect, onOptions }:
 
       {bank.invested !== null && (
         <div className="mt-4 flex items-center gap-3 rounded-ctl bg-p-surface-2 px-3 py-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctl bg-p-surface text-p-ink">
-            <Icon name="PiggyBank" size={20} />
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center text-p-ink">
+            <Icon name="PiggyBank" size={24} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-base font-medium">Guardado</p>
-            <p className="text-sm text-p-ink-2">Caixinhas e RDB, com o rendimento.</p>
+            <p className="text-base font-medium">Caixinhas</p>
           </div>
           <Money value={bank.invested} className="text-lg font-semibold" />
         </div>

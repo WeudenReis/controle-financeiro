@@ -129,7 +129,7 @@ function GoalForm({ goal, preset, onClose }: { goal: Goal | null; preset: { name
             ))}
           </Select>
         </div>
-        <p className="text-sm text-p-ink-2">Opcional. Vale o último dia do mês.</p>
+        <p className="text-sm text-p-ink-2">Opcional</p>
       </div>
 
       <div className="flex flex-col gap-1.5">

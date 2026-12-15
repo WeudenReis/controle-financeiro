@@ -11,7 +11,7 @@ export function SyncStatus({ onSide = false, className }: { onSide?: boolean; cl
     <span role="status" className={cn('inline-flex items-center gap-2 text-sm', onSide ? 'text-p-side-ink-2' : 'text-p-ink-2', className)}>
       {offline && (
         <>
-          <WifiSlash size={16} aria-hidden />
+          <WifiSlash size={16} weight="fill" aria-hidden />
           Sem internet
         </>
       )}

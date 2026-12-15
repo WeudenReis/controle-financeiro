@@ -237,7 +237,7 @@ interface IconProps {
 }
 
 // Ícone pelo nome; nome desconhecido cai no padrão. Decorativo (aria-hidden): o texto ao lado diz o que é.
-export function Icon({ name, size = 20, weight = 'regular', className }: IconProps) {
+export function Icon({ name, size = 20, weight = 'fill', className }: IconProps) {
   const Cmp = isIconName(name) ? MAP[name] : MAP[DEFAULT_ICON]
   return <Cmp size={size} weight={weight} className={className} aria-hidden />
 }

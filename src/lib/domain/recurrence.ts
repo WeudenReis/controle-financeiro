@@ -63,6 +63,9 @@ function isStable(amounts: number[]): boolean {
   return false
 }
 
+const NEVER_BILL = ['Alimentação', 'Mercado']
+const HABIT = ['Transporte', 'Lazer', 'Compras', 'Vestuário', 'Saúde', 'Pix e transferências', 'Serviços', 'Outros']
+
 const CICLO: Record<RecurrenceFrequency, number> = { semanal: 7, mensal: 30, anual: 365 }
 
 function byDateThenId(a: Transaction, b: Transaction): number {
@@ -149,6 +152,11 @@ function analyzeNormal(
   if (weekly) frequency = 'semanal'
   else if (months.size >= 3 && med >= 26 && med <= 35 && ratio <= 1.5 && spread <= 0.6) frequency = 'mensal'
   else if (n >= 2 && med >= 350 && med <= 380 && spread <= 0.2) frequency = 'anual'
+
+  // Comida e mercado repetem por hábito, não por cobrança; nas outras, só o que tem valor estável é conta.
+  // Com a confirmação do dono vale sempre.
+  const category = mostCommon(sorted.map((t) => t.category)) ?? ''
+  if (frequency && !confirmed && sorted[0].type === 'despesa' && (NEVER_BILL.includes(category) || (HABIT.includes(category) && !isStable(cents)))) return null
 
   if (!frequency) {
     if (!confirmed) return null

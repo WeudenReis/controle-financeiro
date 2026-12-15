@@ -36,16 +36,13 @@ export function MarkBlock({ candidates, defaultOpen }: { candidates: Candidate[]
         onClick={() => setOpen((v) => !v)}
         className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-card px-4 py-3 text-left lg:px-5"
       >
-        <span>
-          <span className="block text-xl font-semibold">Marcar outro gasto como recorrente</span>
-          <span className="block text-base text-p-ink-2">Gastos dos últimos 3 meses que não foram detectados como recorrentes.</span>
-        </span>
-        <CaretDown size={20} aria-hidden className={cn('shrink-0 transition-transform', open && 'rotate-180')} />
+        <span className="text-xl font-semibold">Marcar outro gasto</span>
+        <CaretDown size={20} weight="bold" aria-hidden className={cn('shrink-0 transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
         <div id="marcar-recorrente" className="border-t border-p-line px-4 pb-4 pt-3 lg:px-5">
           <div className="relative">
-            <MagnifyingGlass size={18} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-p-ink-2" />
+            <MagnifyingGlass size={18} weight="fill" aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-p-ink-2" />
             <Input aria-label="Buscar gasto" placeholder="Buscar pelo nome" value={q} onChange={(e) => setQ(e.target.value)} className="pl-10" />
           </div>
           {list.length === 0 ? (

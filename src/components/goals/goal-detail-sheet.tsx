@@ -112,7 +112,7 @@ function Body({ goal, onClose, onSave, onEdit }: { goal: Goal; onClose: () => vo
                 <span className="min-w-0 flex-1 text-base">{c.note ? <span className="block truncate">{c.note}</span> : <span className="text-p-ink-2">{c.amount < 0 ? 'Retirada' : 'Aporte'}</span>}</span>
                 <Money value={Math.abs(c.amount)} tone={c.amount < 0 ? 'out' : 'in'} signed className="shrink-0 text-base font-medium" />
                 <IconButton aria-label={`Apagar ${c.amount < 0 ? 'retirada' : 'aporte'} de ${formatBRL(Math.abs(c.amount))} em ${fullDate(c.date)}`} size="sm" onClick={() => setRemoving(c)} className="-mr-2 h-11 w-11">
-                  <Trash size={20} aria-hidden />
+                  <Trash size={20} weight="fill" aria-hidden />
                 </IconButton>
               </li>
             ))}

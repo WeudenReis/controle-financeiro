@@ -30,7 +30,7 @@ export function ProfileCard({ settings }: { settings: Settings }) {
     <Card title="Você">
       <form onSubmit={save} className="flex flex-col gap-4" noValidate>
         <Field label="Nome">{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="name" />}</Field>
-        <Field label="Renda mensal" hint="Serve de base para a barra do mês e para as metas.">
+        <Field label="Renda mensal">
           {(p) => <MoneyInput {...p} cents={cents} onChange={setCents} />}
         </Field>
         <div>

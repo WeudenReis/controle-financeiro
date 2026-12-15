@@ -152,7 +152,7 @@ export function TransactionsView() {
         {/* busca e mês */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
-            <MagnifyingGlass size={20} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-p-ink-2" />
+            <MagnifyingGlass size={20} weight="fill" aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-p-ink-2" />
             <Input
               type="search"
               aria-label="Buscar lançamentos"
@@ -164,7 +164,7 @@ export function TransactionsView() {
           </div>
           <div className="flex items-center gap-1">
             <IconButton variant="secondary" aria-label="Mês anterior" disabled={idx === -1 || idx >= months.length - 1} onClick={() => setMonth(months[idx + 1])}>
-              <CaretLeft size={20} aria-hidden />
+              <CaretLeft size={20} weight="bold" aria-hidden />
             </IconButton>
             <Select aria-label="Mês" value={month} onChange={(e) => {
                 // ao escolher datas, começa pelo mês que estava na tela
@@ -180,7 +180,7 @@ export function TransactionsView() {
               ))}
             </Select>
             <IconButton variant="secondary" aria-label="Próximo mês" disabled={idx <= 0} onClick={() => setMonth(months[idx - 1])}>
-              <CaretRight size={20} aria-hidden />
+              <CaretRight size={20} weight="bold" aria-hidden />
             </IconButton>
           </div>
         </div>

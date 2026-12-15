@@ -19,7 +19,7 @@ function Item({ item, pathname }: { item: NavItem; pathname: string }) {
         active ? 'bg-p-side-active text-p-side-active-ink' : 'text-p-side-ink-2 hover:bg-p-side-2 hover:text-p-side-ink',
       )}
     >
-      <NavGlyph name={item.icon} weight={active ? 'fill' : 'regular'} />
+      <NavGlyph name={item.icon} weight="fill" />
       {item.label}
     </Link>
   )

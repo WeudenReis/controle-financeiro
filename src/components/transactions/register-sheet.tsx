@@ -68,7 +68,6 @@ function RegisterBody({ start, prefill, onClose }: { start: RegisterStart; prefi
           <ArrowDownLeft size={32} weight="fill" aria-hidden />
           <span>
             <span className="block text-lg font-semibold">Ganho extra</span>
-            <span className="block text-sm text-p-ink-2">Dinheiro que entrou fora do salário</span>
           </span>
         </button>
       </div>
@@ -137,7 +136,7 @@ function RegisterForm({ initialType, prefill, onClose }: { initialType: Transact
 
       <WalletPicker wallets={data?.wallets ?? []} value={walletId} onChange={setWalletId} />
 
-      <Field label="Descrição" hint="Opcional. Sem texto, usamos o nome da categoria.">
+      <Field label="Descrição (opcional)">
         {(p) => <Input {...p} value={description} maxLength={200} onChange={(e) => setDescription(e.target.value)} placeholder={type === 'despesa' ? 'Ex.: Mercado do mês' : 'Ex.: Venda de um item'} autoComplete="off" />}
       </Field>
 

@@ -42,10 +42,10 @@ export function SecurityCard({ rev }: { rev: number }) {
             ))}
           </ul>
         )}
-        <p className="text-sm text-p-ink-2">Para trocar a senha, rode trocar-senha-poupi no terminal do computador.</p>
+        <p className="text-sm text-p-ink-2">Trocar a senha: trocar-senha-poupi, no terminal.</p>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => leave(false)} loading={leaving}>
-            <SignOut size={18} aria-hidden />
+            <SignOut size={18} weight="fill" aria-hidden />
             Sair
           </Button>
           <Button variant="secondary" onClick={() => leave(true)} disabled={leaving}>

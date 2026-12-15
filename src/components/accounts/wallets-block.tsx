@@ -19,10 +19,9 @@ export function WalletsBlock({ wallets }: { wallets: Wallet[] }) {
       <div className="flex flex-col gap-3 px-4 pb-3 pt-4 sm:flex-row sm:items-start sm:justify-between lg:px-5 lg:pt-5">
         <div className="min-w-0">
           <h2 className="text-xl font-semibold">Carteiras</h2>
-          <p className="mt-0.5 text-base text-p-ink-2">Caju e dinheiro em mão, que nenhum banco conecta. O saldo não entra no dos bancos.</p>
         </div>
         <Button variant="secondary" onClick={() => setCreating(true)} className="self-start sm:shrink-0">
-          <Plus size={18} aria-hidden />
+          <Plus size={18} weight="bold" aria-hidden />
           Nova carteira
         </Button>
       </div>
@@ -31,12 +30,11 @@ export function WalletsBlock({ wallets }: { wallets: Wallet[] }) {
           {wallets.map((w) => (
             <li key={w.id}>
               <button type="button" onClick={() => setOpenId(w.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-p-surface-2 lg:px-5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-ctl bg-p-surface-2 text-p-ink">
-                  <Icon name="Wallet" size={20} />
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center text-p-ink">
+                  <Icon name="Wallet" size={24} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-base font-medium">{w.name}</span>
-                  <span className="block text-sm text-p-ink-2">Saldo</span>
                 </span>
                 <Money value={w.balance} className="text-lg font-semibold" />
               </button>
