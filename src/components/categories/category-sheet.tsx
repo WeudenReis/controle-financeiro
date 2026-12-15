@@ -77,8 +77,7 @@ export function CategorySheet({ category, type, limit, usage, existing, onClose 
       }
       onClose()
     } catch {
-      // o aviso do erro já apareceu (toast); a folha continua aberta para corrigir
-      setSaving(false)
+      setSaving(false) // o toast do erro já apareceu; a folha continua aberta
     }
   }
 

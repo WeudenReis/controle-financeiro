@@ -96,14 +96,8 @@ export function CategoriesView() {
 
   async function adopt(name: string) {
     setAdopting(name)
-    try {
-      await addCategory({ name, type: tab as TransactionType, icon: suggestIcon(name) })
-      toast.success('Categoria criada')
-    } catch {
-      // o aviso do erro já foi mostrado
-    } finally {
-      setAdopting(null)
-    }
+    await addCategory({ name, type: tab as TransactionType, icon: suggestIcon(name) }).then(() => toast.success('Categoria criada'), () => undefined)
+    setAdopting(null)
   }
 
   const newButton = (

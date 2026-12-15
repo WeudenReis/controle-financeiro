@@ -1,12 +1,5 @@
-import { PageShell } from '@/components/layout/page-shell'
-import { EmptyState } from '@/components/ui/empty-state'
+import { SettingsView } from './settings-view'
 
 export default function Page() {
-  return (
-    <PageShell title="Ajustes">
-      <div className="p-card">
-        <EmptyState icon="GearSix" title="Em construção" text="Esta tela está sendo feita e chega em breve." />
-      </div>
-    </PageShell>
-  )
+  return <SettingsView />
 }
