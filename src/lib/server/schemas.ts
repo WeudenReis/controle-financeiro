@@ -1,0 +1,145 @@
+// Validação (Zod 4) do que entra pela API. Mensagens em português.
+import { z } from 'zod'
+
+const MAX_REAIS = 20_000_000 // 2 bilhões de centavos cabem em integer do Postgres
+
+const text = (label: string, max: number) =>
+  z.string({ error: `Informe ${label}.` }).trim().min(1, { error: `Informe ${label}.` }).max(max, { error: `${label} é longo demais (máximo ${max} caracteres).` })
+
+export const dateSchema = z.iso.date({ error: 'Data inválida: use o formato AAAA-MM-DD.' })
+const positiveMoney = z
+  .number({ error: 'Informe um valor numérico.' })
+  .finite({ error: 'Informe um valor numérico.' })
+  .positive({ error: 'O valor precisa ser maior que zero.' })
+  .max(MAX_REAIS, { error: 'Valor alto demais.' })
+const type = z.enum(['receita', 'despesa'], { error: 'Tipo inválido: use receita ou despesa.' })
+const status = z.enum(['pago', 'pendente', 'agendado'], { error: 'Status inválido.' })
+const nature = z.enum(['comum', 'transferencia', 'fatura', 'investimento', 'estorno', 'ignorada'], { error: 'Natureza inválida.' })
+const notes = z.string().trim().max(1000, { error: 'A observação é longa demais.' }).nullable()
+const icon = z.string().trim().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/, { error: 'Ícone inválido: use o nome do ícone do Phosphor.' })
+
+export const transactionInputSchema = z.object({
+  description: text('a descrição', 200),
+  amount: positiveMoney,
+  type,
+  category: text('a categoria', 80),
+  date: dateSchema,
+  status: status.optional(),
+  notes: notes.optional(),
+  is_recurring: z.boolean().optional(),
+})
+
+export const transactionPatchSchema = z
+  .object({
+    description: text('a descrição', 200),
+    amount: positiveMoney,
+    type,
+    category: text('a categoria', 80),
+    date: dateSchema,
+    status,
+    notes,
+    nature,
+    is_recurring: z.boolean(),
+  })
+  .partial()
+  .refine(v => Object.values(v).some(x => x !== undefined), { error: 'Nada para alterar.' })
+
+export const categorizeSchema = z
+  .object({
+    category: text('a categoria', 80).optional(),
+    nature: nature.optional(),
+    apply_to_similar: z.boolean({ error: 'Informe apply_to_similar (true ou false).' }),
+  })
+  .refine(v => v.category !== undefined || v.nature !== undefined, { error: 'Informe a categoria ou a natureza.' })
+
+export const categoryCreateSchema = z.object({
+  name: text('o nome', 60),
+  type,
+  icon: icon.optional(),
+})
+
+export const categoryPatchSchema = z
+  .object({ name: text('o nome', 60), icon })
+  .partial()
+  .refine(v => v.name !== undefined || v.icon !== undefined, { error: 'Nada para alterar.' })
+
+export const budgetSchema = z.object({
+  category: text('a categoria', 80),
+  limit: z.number({ error: 'Informe o limite.' }).finite().min(0, { error: 'O limite não pode ser negativo.' }).max(MAX_REAIS, { error: 'Valor alto demais.' }),
+})
+
+export const settingsSchema = z.object({
+  full_name: z.string({ error: 'Informe o nome.' }).trim().max(120, { error: 'O nome é longo demais.' }),
+  monthly_income: z.number({ error: 'Informe a renda mensal.' }).finite().min(0, { error: 'A renda não pode ser negativa.' }).max(MAX_REAIS, { error: 'Valor alto demais.' }),
+})
+
+export const recurrenceSchema = z.object({
+  key: text('a chave', 200),
+  decision: z.enum(['sim', 'nao'], { error: 'Decisão inválida: use sim, nao ou null.' }).nullable(),
+  label: z.string().trim().max(120).nullable().optional(),
+})
+
+export const goalInputSchema = z.object({
+  name: text('o nome', 80),
+  target: positiveMoney,
+  deadline: dateSchema.nullable().optional(),
+  icon: icon.optional(),
+})
+
+export const goalPatchSchema = z
+  .object({
+    name: text('o nome', 80),
+    target: positiveMoney,
+    deadline: dateSchema.nullable(),
+    icon,
+    archived: z.boolean(),
+  })
+  .partial()
+  .refine(v => Object.values(v).some(x => x !== undefined), { error: 'Nada para alterar.' })
+
+export const contributionSchema = z.object({
+  amount: z
+    .number({ error: 'Informe o valor do aporte.' })
+    .finite()
+    .refine(v => v !== 0, { error: 'O aporte não pode ser zero.' })
+    .refine(v => Math.abs(v) <= MAX_REAIS, { error: 'Valor alto demais.' }),
+  date: dateSchema.optional(),
+  note: z.string().trim().max(300, { error: 'A anotação é longa demais.' }).nullable().optional(),
+})
+
+// ── Quadro ──
+const cardLabel = z.enum(['verde', 'ambar', 'vermelho', 'azul', 'cinza'], { error: 'Etiqueta inválida.' })
+const position = z.number({ error: 'Posição inválida.' }).finite({ error: 'Posição inválida.' })
+
+export const boardCreateSchema = z.object({ name: text('o nome', 80) })
+export const boardPatchSchema = z
+  .object({ name: text('o nome', 80), position })
+  .partial()
+  .refine(v => v.name !== undefined || v.position !== undefined, { error: 'Nada para alterar.' })
+
+export const columnCreateSchema = z.object({ name: text('o nome', 60) })
+export const columnPatchSchema = boardPatchSchema
+
+export const cardCreateSchema = z.object({
+  column_id: z.uuid({ error: 'Coluna inválida.' }),
+  title: text('o título', 160),
+  notes: z.string().trim().max(2000, { error: 'A anotação é longa demais.' }).nullable().optional(),
+  amount: positiveMoney.nullable().optional(),
+  due_date: dateSchema.nullable().optional(),
+  label: cardLabel.nullable().optional(),
+  goal_id: z.uuid({ error: 'Meta inválida.' }).nullable().optional(),
+})
+
+export const cardPatchSchema = z
+  .object({
+    column_id: z.uuid({ error: 'Coluna inválida.' }),
+    title: text('o título', 160),
+    notes: z.string().trim().max(2000, { error: 'A anotação é longa demais.' }).nullable(),
+    amount: positiveMoney.nullable(),
+    due_date: dateSchema.nullable(),
+    label: cardLabel.nullable(),
+    goal_id: z.uuid({ error: 'Meta inválida.' }).nullable(),
+    position,
+  })
+  .partial()
+  .refine(v => Object.values(v).some(x => x !== undefined), { error: 'Nada para alterar.' })
