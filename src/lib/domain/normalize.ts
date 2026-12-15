@@ -30,7 +30,7 @@ export function stripNoise(raw: string): string {
 const ADQUIRENTE = /^(?:PAG|MP|PAGSEGURO|PAGSEG|MERCADOPAGO|MERCADO PAGO|PAYPAL|SUMUP|IZ|EC|ZIG|STONE|CIELO|GETNET)\*/
 // Prefixos de meio de pagamento que não dizem onde foi
 const MEIO =
-  /^(?:PIX (?:ENVIADO|RECEBIDO|ENVIADA|RECEBIDA)|TRANSFERENCIA (?:ENVIADA|RECEBIDA)|COMPRA NO DEBITO|COMPRA NO CREDITO|COMPRA (?:DE )?CARTAO(?: DE (?:DEBITO|CREDITO))?|COMPRA (?:DEBITO|CREDITO)|DEBITO AUTOMATICO|TRANSFERENCIA|TRANSF|PIX|TED|DOC|PGTO|PAGTO)\b[\s\-:*]*/
+  /^(?:PIX (?:ENVIADO|RECEBIDO|ENVIADA|RECEBIDA)|TRANSFERENCIA (?:ENVIADA|RECEBIDA)(?: PELO PIX)?|(?:PIX|TRANSFERENCIA) (?:PARA|DE)|COMPRA NO DEBITO|COMPRA NO CREDITO|COMPRA (?:DE )?CARTAO(?: DE (?:DEBITO|CREDITO))?|COMPRA (?:DEBITO|CREDITO)|DEBITO AUTOMATICO|TRANSFERENCIA|TRANSF|PIX|TED|DOC|PGTO|PAGTO)\b[\s\-:*|]*/
 
 export function normalizeDescription(description: string, merchant?: string | null): string {
   const fallback = fold(description).replace(/\s+/g, ' ').trim()
@@ -48,6 +48,10 @@ export function normalizeDescription(description: string, merchant?: string | nu
     if (s === before) break
   }
   if (/^(?:IFD|IFOOD)\b/.test(s)) return 'IFOOD'
+
+  // quem só aparece pelo fim do documento (ver bank-description.ts)
+  const doc = /^DOCUMENTO FINAL \d{4}$/.exec(s)
+  if (doc) return doc[0]
 
   const tokens = s
     .replace(/[^A-Z0-9.]+/g, ' ')

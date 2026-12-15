@@ -4,6 +4,7 @@
 // Cada rodada fica em sync_runs e, se algo mudou, vira UMA entrada no registro de atividade.
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, sql } from 'drizzle-orm'
 import type { SyncSummary, Transaction, TransactionNature, TransactionStatus, TransactionType } from '@/types/finance'
+import { cleanBankDescription, isOwnTransfer, type OwnerIdentity } from '@/lib/domain/bank-description'
 import { addDays, pluggyDateToBR, todayBR } from '@/lib/domain/dates'
 import { toCents } from '@/lib/domain/money'
 import { classifyNature } from '@/lib/domain/nature'
@@ -94,6 +95,7 @@ export interface MapContext {
   categoryMap: Map<string, string>
   rules: Parameters<typeof applyRules>[1]
   today: string
+  owner: OwnerIdentity
 }
 
 // Devolve null quando o lançamento não serve (sem id ou valor zero).
@@ -103,7 +105,8 @@ export function mapPluggyTransaction(tx: PluggyTransaction, ctx: MapContext): Ma
   if (amount_cents <= 0) return null
   const type: TransactionType = tx.type === 'DEBIT' ? 'despesa' : 'receita'
   const date = pluggyDateToBR(tx.date)
-  const description = (tx.description || tx.descriptionRaw || '').trim().slice(0, 200) || 'Lançamento importado'
+  const raw = (tx.description || tx.descriptionRaw || '').trim()
+  const description = cleanBankDescription(raw).slice(0, 200) || 'Lançamento importado'
   const merchant = (tx.merchant?.name || tx.merchant?.businessName || '').trim().slice(0, 120) || null
   // 1º a categoria padrão do app que corresponde à da Pluggy; sem correspondência, a tradução
   // em português que a Pluggy dá; por último o texto original
@@ -117,6 +120,7 @@ export function mapPluggyTransaction(tx: PluggyTransaction, ctx: MapContext): Ma
     pluggyCategoryId: tx.categoryId ?? null,
     hasCreditAccount: ctx.hasCreditAccount,
   })
+  if (nature === 'comum' && ctx.accountType === 'BANK' && isOwnTransfer(raw, ctx.owner)) nature = 'transferencia'
   // a regra do dono (criada em "aplicar aos parecidos") vence a categoria do banco
   const rule = applyRules({ description, merchant, type }, ctx.rules)
   if (rule.category) category = rule.category
@@ -299,6 +303,7 @@ async function importAll(db: Db, opts: RunSyncOptions, now: Date): Promise<Outco
 
   // Fase 1: contas e saldos de todos os bancos (a classificação precisa saber se existe cartão)
   const ready: ReadyBank[] = []
+  const owner: OwnerIdentity = { names: [], documents: [] }
   for (const bank of banks) {
     try {
       // Conexões do Meu Pluggy se atualizam sozinhas a cada 24 h e recusam o pedido de atualização
@@ -314,7 +319,12 @@ async function importAll(db: Db, opts: RunSyncOptions, now: Date): Promise<Outco
       if (item.connectorName && item.connectorName !== bank.connector_name) {
         await db.update(bankItems).set({ connector_name: item.connectorName }).where(eq(bankItems.item_id, bank.item_id))
       }
-      const accs = await syncAccounts(db, bank, await listAccounts(bank.item_id), out)
+      const list = await listAccounts(bank.item_id)
+      for (const a of list) {
+        if (a.owner?.trim()) owner.names.push(a.owner.trim())
+        if (a.taxNumber?.trim()) owner.documents.push(a.taxNumber.trim())
+      }
+      const accs = await syncAccounts(db, bank, list, out)
       ready.push({ bank, accounts: accs })
     } catch (err) {
       await fail(bank, err)
@@ -335,7 +345,7 @@ async function importAll(db: Db, opts: RunSyncOptions, now: Date): Promise<Outco
         const last = latest.get(acc.id)
         const r = await importAccount(db, acc, {
           dateFrom: last ? addDays(last, -OVERLAP_DAYS) : undefined,
-          ctx: { accountType: acc.type, hasCreditAccount, categoryMap, rules, today },
+          ctx: { accountType: acc.type, hasCreditAccount, categoryMap, rules, today, owner },
           pool,
         })
         out.imported += r.imported

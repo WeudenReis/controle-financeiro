@@ -175,6 +175,19 @@ describe('classificação', () => {
     expect(sup.category).toBe('Mercado')
   })
 
+  it('Pix do dono para ele mesmo é transferência, mesmo com o nome cortado; para outra pessoa conta como gasto', async () => {
+    await ctx.control({
+      extras: [
+        raw({ id: 'x-proprio', description: 'Transferência enviada pelo Pix|Titular Simul', category: 'Transfer - PIX', amount: -100 }),
+        raw({ id: 'x-outro', description: 'Transferência enviada pelo Pix|MARIA APARECIDA S', category: 'Transfer - PIX', amount: -50 }),
+      ],
+    })
+    await runSync(db, force)
+    const por = async (id: string) => (await db.select().from(transactions).where(eq(transactions.external_id, id)))[0]
+    expect(await por('x-proprio')).toMatchObject({ nature: 'transferencia', description: 'Pix para Titular Simul' })
+    expect(await por('x-outro')).toMatchObject({ nature: 'comum', type: 'despesa', description: 'Pix para Maria Aparecida S' })
+  })
+
   it('aplica as regras de categoria do dono na importação', async () => {
     const key = normalizeDescription('NETFLIX.COM', 'Netflix')
     await db.insert(categoryRules).values({ key, type: 'despesa', category: 'Lazer' })

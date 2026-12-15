@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RecurrenceOverride, Transaction } from '@/types/finance'
+import { addDays } from './dates'
 import { buildFixture, FIXTURE_TODAY, makeTx } from './fixtures'
 import { detectRecurrences, recurringTransactionIds, upcoming } from './recurrence'
 import type { Recurrence } from './types'
@@ -164,5 +165,23 @@ describe('upcoming', () => {
   it('parcelado não passa do número de parcelas que faltam', () => {
     const fake = { ...(recs.find((r) => r.kind === 'parcelado') as Recurrence), remainingInstallments: 1 }
     expect(upcoming([fake], T, 120)).toHaveLength(1)
+  })
+})
+
+describe('comissão semanal', () => {
+  const semana = (i: number) => addDays('2026-11-06', i * 7)
+  const comissao = (valores: number[], extra = {}) =>
+    valores.map((amount, i) => makeTx({ id: `c${i}`, description: 'Comissão Caju', type: 'receita', category: 'Comissão', amount, date: semana(i), ...extra }))
+
+  it('entrada semanal com valor que varia é detectada', () => {
+    const [r] = detectRecurrences(comissao([320, 180, 410, 260, 300]), [], '2026-12-06')
+    expect(r).toMatchObject({ frequency: 'semanal', type: 'receita', source: 'detectada', nextDate: '2026-12-11' })
+  })
+  it('com a marca do dono, duas semanas já bastam', () => {
+    const [r] = detectRecurrences(comissao([320, 90], { is_recurring: true }), [], '2026-11-15')
+    expect(r).toMatchObject({ frequency: 'semanal', source: 'confirmada', nextDate: '2026-11-20' })
+  })
+  it('gasto semanal que varia muito não vira recorrente', () => {
+    expect(detectRecurrences(comissao([320, 90, 410, 150, 300], { type: 'despesa' }), [], '2026-12-06')).toHaveLength(0)
   })
 })

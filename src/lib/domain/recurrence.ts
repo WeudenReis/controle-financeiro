@@ -141,7 +141,11 @@ function analyzeNormal(
   const spread = cv(cents)
 
   let frequency: RecurrenceFrequency | null = null
-  if (n >= 4 && med >= 6 && med <= 8 && spread <= 0.15) frequency = 'semanal'
+  // Entrada semanal (comissão) varia de valor; gasto semanal precisa ser estável para não virar hábito.
+  // Com a confirmação do dono bastam 2 ocorrências, com qualquer valor.
+  const weeklySpread = sorted[0].type === 'receita' ? 0.6 : 0.15
+  const weekly = med >= 6 && med <= 8 && (confirmed ? n >= 2 : n >= 4 && spread <= weeklySpread)
+  if (weekly) frequency = 'semanal'
   else if (months.size >= 3 && med >= 26 && med <= 35 && ratio <= 1.5 && spread <= 0.6) frequency = 'mensal'
   else if (n >= 2 && med >= 350 && med <= 380 && spread <= 0.2) frequency = 'anual'
 

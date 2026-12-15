@@ -26,6 +26,7 @@ export const DEFAULT_EXPENSE_CATEGORIES: Array<[string, string]> = [
 
 export const DEFAULT_INCOME_CATEGORIES: Array<[string, string]> = [
   ['Salário', 'Briefcase'],
+  ['Comissão', 'HandCoins'],
   ['Renda extra', 'Coins'],
   ['Freelance', 'Laptop'],
   ['Investimentos', 'ChartLineUp'],

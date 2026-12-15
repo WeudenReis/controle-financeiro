@@ -11,6 +11,9 @@ export interface PluggyAccount {
   marketingName?: string | null
   number?: string | null
   balance?: number | null
+  // titular da conta: serve só para reconhecer transferência entre contas do próprio dono
+  owner?: string | null
+  taxNumber?: string | null
   creditData?: { creditLimit?: number | null } | null
 }
 
