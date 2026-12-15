@@ -15,10 +15,10 @@ export function SecurityCard({ rev }: { rev: number }) {
   const { data } = useSWR(['sessions', rev], () => api.activity.list({ limit: 200 }), { keepPreviousData: true, revalidateOnFocus: false })
   const sessions = (data?.entries ?? []).filter((e) => e.entity === 'session').slice(0, 5)
 
-  async function leave() {
+  async function leave(all: boolean) {
     setLeaving(true)
     try {
-      await api.gate.logout()
+      await api.gate.logout(all)
       window.location.href = '/entrar'
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Não foi possível sair.')
@@ -42,11 +42,14 @@ export function SecurityCard({ rev }: { rev: number }) {
             ))}
           </ul>
         )}
-        <p className="text-sm text-p-ink-2">Para trocar a senha, mude a variável APP_PASSWORD nas configurações do servidor.</p>
-        <div>
-          <Button variant="secondary" onClick={leave} loading={leaving}>
+        <p className="text-sm text-p-ink-2">Para trocar a senha, rode trocar-senha-poupi no terminal do computador.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => leave(false)} loading={leaving}>
             <SignOut size={18} aria-hidden />
             Sair
+          </Button>
+          <Button variant="secondary" onClick={() => leave(true)} disabled={leaving}>
+            Sair de todos os aparelhos
           </Button>
         </div>
       </div>

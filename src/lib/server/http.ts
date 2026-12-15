@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { SESSION_COOKIE, cookieValue, getAuthConfig, isPublicPath, verifySession } from './auth'
 import { getDb, type Db } from './db/client'
+import { isRevoked } from './sessions'
 
 export class HttpError extends Error {
   constructor(
@@ -78,11 +79,12 @@ export interface ApiContext<P> {
 }
 
 // Segunda barreira: o middleware já exige a sessão, mas um desvio dele não pode abrir o extrato.
-async function sessionError(req: Request): Promise<Response | null> {
+async function sessionError(req: Request, db: Db): Promise<Response | null> {
   const cfg = getAuthConfig()
   if (cfg.mode === 'open' || isPublicPath(new URL(req.url).pathname)) return null
   if (cfg.mode === 'locked') return jsonError(503, cfg.reason)
-  if (await verifySession(cookieValue(req.headers, SESSION_COOKIE), cfg.secret)) return null
+  const session = await verifySession(cookieValue(req.headers, SESSION_COOKIE), cfg.secret)
+  if (session && !(await isRevoked(db, session.iat))) return null
   return jsonError(401, 'Sessão inválida ou vencida. Entre de novo.')
 }
 
@@ -92,10 +94,12 @@ export function api<P = Record<string, never>>(
   handler: (req: Request, ctx: ApiContext<P>) => Promise<Response>,
 ) {
   return async (req: Request, ctx: { params: Promise<P> }): Promise<Response> => {
-    const blocked = originError(req) ?? (await sessionError(req))
-    if (blocked) return blocked
+    const badOrigin = originError(req)
+    if (badOrigin) return badOrigin
     try {
       const db = await getDb()
+      const noSession = await sessionError(req, db)
+      if (noSession) return noSession
       const params = await ctx.params
       return await handler(req, { params, db })
     } catch (err) {

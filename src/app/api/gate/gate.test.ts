@@ -59,6 +59,19 @@ describe('sessão', () => {
     expect((await snapshot(new Request(url, { headers: { cookie } }), none)).status).toBe(401)
   })
 
+  it('sair de todos os aparelhos derruba as sessões abertas, e entrar de novo funciona', async () => {
+    const url = `${BASE}/api/snapshot`
+    const abre = async (cookie: string) => (await snapshot(new Request(url, { headers: { cookie } }), none)).status
+    const [pc, celular] = [cookieDe(await tentar('senha-certa')), cookieDe(await tentar('senha-certa', '2.2.2.2'))]
+    await sair(new Request(`${BASE}/api/gate/logout?all=1`, { method: 'POST', headers: { cookie: pc } }), none)
+    expect([await abre(pc), await abre(celular)]).toEqual([401, 401])
+    // anônimo não consegue derrubar ninguém
+    await new Promise(r => setTimeout(r, 1100))
+    const nova = cookieDe(await tentar('senha-certa'))
+    await sair(new Request(`${BASE}/api/gate/logout?all=1`, { method: 'POST' }), none)
+    expect(await abre(nova)).toBe(200)
+  })
+
   it('saída anônima não suja o registro nem acorda os aparelhos', async () => {
     const post = (cookie?: string) => sair(new Request(`${BASE}/api/gate/logout`, { method: 'POST', headers: cookie ? { cookie } : {} }), none)
     for (let i = 0; i < 5; i++) expect((await post()).status).toBe(200)

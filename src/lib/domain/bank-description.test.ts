@@ -23,6 +23,13 @@ describe('cleanBankDescription', () => {
     expect(clean('PAG BOLETO      ADM CARTAO DE CRED LOJA AZUL LTDA')).toBe('Boleto Adm Cartao de Cred Loja Azul LTDA')
     expect(key(clean('PAG BOLETO      LOJA AZUL LTDA'))).toBe(key(clean('Pagamento de Boleto LOJA AZUL LTDA')))
   })
+  it('depósito em dinheiro vira um texto só, seja qual for o caixa', () => {
+    for (const d of ['DEP DIN ATM 12/11 12:30 AGENCIA CENTRO', 'DEP DIN ATM 18/09 17:00 SHOPPING NORTE', 'Depósito em dinheiro']) {
+      expect(clean(d)).toBe('Depósito em dinheiro')
+      expect(key(clean(d))).toBe('DEPOSITO EM DINHEIRO')
+    }
+    expect(clean('DEPOSITO JUDICIAL')).toBe('DEPOSITO JUDICIAL')
+  })
   it('não mexe no que não conhece', () => {
     expect(clean('Resgate RDB')).toBe('Resgate RDB')
     expect(clean('NETFLIX.COM')).toBe('NETFLIX.COM')

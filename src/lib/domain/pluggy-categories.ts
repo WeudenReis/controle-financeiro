@@ -67,6 +67,7 @@ const EXPENSE: Record<string, string> = {
   travel: 'Lazer',
   'airport and airlines': 'Lazer',
   accommodation: 'Lazer',
+  accomodation: 'Lazer',
   'mileage programs': 'Lazer',
   'bus tickets': 'Lazer',
   gambling: 'Lazer',
