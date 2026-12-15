@@ -62,3 +62,29 @@ export function diffDays(a: string, b: string): number {
   const [by, bm, bd] = b.split('-').map(Number)
   return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86400000)
 }
+
+// Data de um lançamento da Pluggy. O campo `date` costuma vir como meia-noite UTC
+// ("2020-10-15T00:00:00.000Z") e representa só o DIA (sem hora): nesse caso vale o
+// dia escrito. Qualquer outro horário é um instante real e converte para Brasília.
+export function pluggyDateToBR(iso: string): string {
+  const s = String(iso)
+  if (/^\d{4}-\d{2}-\d{2}T00:00:00(\.0+)?Z$/.test(s)) return s.slice(0, 10)
+  return isoToBRDate(s)
+}
+
+// Quantidade de dias de um mês 'YYYY-MM'
+export function daysInMonth(month: string): number {
+  const [y, m] = month.split('-').map(Number)
+  return new Date(Date.UTC(y, m, 0)).getUTCDate()
+}
+
+// Data 'YYYY-MM-DD' do dia `day` do mês (se o mês for mais curto, usa o último dia)
+export function dateInMonth(month: string, day: number): string {
+  const d = Math.min(Math.max(1, Math.round(day)), daysInMonth(month))
+  return `${month}-${String(d).padStart(2, '0')}`
+}
+
+// Soma meses a uma data mantendo o dia (31/01 + 1 mês = 28/02)
+export function addMonthsToDate(date: string, n: number): string {
+  return dateInMonth(addMonths(monthKey(date), n), Number(date.slice(8, 10)))
+}
