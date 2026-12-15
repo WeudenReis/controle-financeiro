@@ -50,7 +50,10 @@ export function Menu({ label, items, className, size = 'md' }: { label: string; 
       const t = e.target as Node
       if (!panel.current?.contains(t) && !trigger.current?.contains(t)) close(false)
     }
+    const openedAt = Date.now()
     const scroll = (e: Event) => {
+      // rolagem logo depois de abrir é do próprio navegador levando o botão para a vista
+      if (Date.now() - openedAt < 400) return
       if (!panel.current?.contains(e.target as Node)) close(false)
     }
     const resize = () => close(false)

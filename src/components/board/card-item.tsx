@@ -86,7 +86,9 @@ interface ItemProps {
 }
 
 export function CardItem({ card, goal, overdue, columns, flash, onOpen, onMove, onDelete }: ItemProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: card.id, data: { type: 'card' } })
+  // cartão recém-criado ainda sem id do servidor: não arrasta nem abre até o servidor responder
+  const pending = card.id.startsWith('tmp-')
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: card.id, data: { type: 'card' }, disabled: pending })
 
   const items: MenuEntry[] = [
     { kind: 'item', key: 'edit', label: 'Editar', onSelect: () => onOpen(card.id) },
@@ -104,13 +106,14 @@ export function CardItem({ card, goal, overdue, columns, flash, onOpen, onMove, 
       ghost={isDragging}
       flash={flash}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      menu={<Menu label={`Ações do cartão ${card.title}`} items={items} />}
+      menu={pending ? null : <Menu label={`Ações do cartão ${card.title}`} items={items} />}
       {...attributes}
       {...listeners}
       role="group"
-      onClick={() => onOpen(card.id)}
+      onClick={() => !pending && onOpen(card.id)}
       onKeyDown={(e) => {
         // Enter abre; Espaço pega o cartão (sensor de teclado)
+        if (pending) return
         if (e.key === 'Enter' && e.target === e.currentTarget) {
           e.preventDefault()
           onOpen(card.id)

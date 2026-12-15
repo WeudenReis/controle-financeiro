@@ -149,7 +149,8 @@ async function run<R>({ optimistic, request, commit }: Run<R>): Promise<R> {
       async (current) => {
         const cur = needSnapshot(current)
         result = await request()
-        return commit ? commit(cur, result) : cur
+        // sem `commit`, mantém o resultado otimista (devolver `cur` traria de volta o estado antigo por um instante)
+        return commit ? commit(cur, result) : optimistic ? optimistic(cur) : cur
       },
       {
         optimisticData: optimistic ? (current) => optimistic(needSnapshot(current)) : undefined,
