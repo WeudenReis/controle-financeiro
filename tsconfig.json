@@ -34,8 +34,14 @@
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
-    ".next/types/**/*.ts"
-, "src/app/login"  ],
+    ".next/types/**/*.ts",
+    "src/app/login",
+    ".next-simulado/types/**/*.ts",
+    ".next-g1/types/**/*.ts",
+    ".next-g2/types/**/*.ts",
+    ".next-g3/types/**/*.ts",
+    ".next-e2e/types/**/*.ts"
+  ],
   "exclude": [
     "node_modules"
   ]
