@@ -104,12 +104,17 @@ export const api = {
   },
   rev: { get: () => get<{ rev: number }>('/api/rev') },
   activity: {
-    list: (opts: { limit?: number; before?: string } = {}) => {
+    list: (opts: { limit?: number; before?: string; page?: number; q?: string; from?: string | null; to?: string | null; entities?: string[] } = {}) => {
       const q = new URLSearchParams()
       if (opts.limit) q.set('limit', String(opts.limit))
       if (opts.before) q.set('before', opts.before)
+      if (opts.page) q.set('page', String(opts.page))
+      if (opts.q?.trim()) q.set('q', opts.q.trim())
+      if (opts.from) q.set('from', opts.from)
+      if (opts.to) q.set('to', opts.to)
+      if (opts.entities?.length) q.set('entities', opts.entities.join(','))
       const qs = q.toString()
-      return get<{ entries: ActivityEntry[] }>(`/api/activity${qs ? `?${qs}` : ''}`)
+      return get<{ entries: ActivityEntry[]; total: number }>(`/api/activity${qs ? `?${qs}` : ''}`)
     },
   },
   gate: {

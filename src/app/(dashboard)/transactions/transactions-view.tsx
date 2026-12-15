@@ -1,6 +1,6 @@
 'use client'
 
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useRef, useState } from 'react'
 import { CaretLeft, CaretRight, MagnifyingGlass, Plus } from '@phosphor-icons/react'
 import type { Transaction } from '@/types/finance'
 import { PageShell } from '@/components/layout/page-shell'
@@ -8,16 +8,18 @@ import { useRegister } from '@/components/layout/register-provider'
 import { useTransactionDetail } from '@/components/transactions/detail-provider'
 import { BadgeList, CategoryTile, TransactionRow, accountLabel, categoryIcon, txBadges, txTone } from '@/components/transactions/tx-parts'
 import { Button, IconButton } from '@/components/ui/button'
+import { DateRange } from '@/components/ui/date-range'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input, Select } from '@/components/ui/field'
 import { Money } from '@/components/ui/money'
+import { Pagination } from '@/components/ui/pagination'
 import { Skeleton } from '@/components/ui/skeleton'
 import { dayHeading, fullDate, monthName, monthTitle, plural, shortDate } from '@/lib/client/format'
 import { useFlashIds } from '@/lib/client/use-flash'
 import { useSnapshot } from '@/lib/client/use-snapshot'
-import { monthKey } from '@/lib/domain/dates'
+import { dateInMonth, monthKey } from '@/lib/domain/dates'
 import { fromCents, toCents } from '@/lib/domain/money'
-import { fold } from '@/lib/domain/normalize'
+import { inPeriod, matchesQuery, parseQuery, type Period } from '@/lib/domain/search'
 import { cn } from '@/lib/utils'
 
 type Filter = 'tudo' | 'gastos' | 'recebidos' | 'recorrentes' | 'naoContam'
@@ -30,7 +32,7 @@ const FILTERS: Array<{ value: Filter; label: string }> = [
   { value: 'naoContam', label: 'Não contam' },
 ]
 
-const PAGE = 60
+const PAGE = 25
 
 function byNewest(a: Transaction, b: Transaction) {
   return b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at)
@@ -45,7 +47,10 @@ export function TransactionsView() {
   const [month, setMonth] = useState<string>(() => monthKey(today))
   const [query, setQuery] = useState('')
   const deferred = useDeferredValue(query)
-  const [shown, setShown] = useState<{ key: string; count: number }>({ key: '', count: PAGE })
+  // só vale quando month === 'custom'
+  const [period, setPeriod] = useState<Period>({ from: null, to: null })
+  const [paged, setPaged] = useState<{ key: string; page: number }>({ key: '', page: 1 })
+  const listTop = useRef<HTMLDivElement | null>(null)
 
   const txs = data?.transactions
   const flash = useFlashIds(useMemo(() => (txs ?? []).map((t) => t.id), [txs]))
@@ -59,19 +64,19 @@ export function TransactionsView() {
 
   const filtered = useMemo(() => {
     if (!txs) return []
-    const q = fold(deferred.trim())
+    const q = parseQuery(deferred)
     return txs
       .filter((t) => {
-        if (month !== 'all' && monthKey(t.date) !== month) return false
+        // data escrita na busca procura no histórico todo, não só no mês escolhido
+        if (month === 'custom' ? !inPeriod(t.date, period) : month !== 'all' && !q.hasDate && monthKey(t.date) !== month) return false
         if (filter === 'gastos' && t.type !== 'despesa') return false
         if (filter === 'recebidos' && t.type !== 'receita') return false
         if (filter === 'recorrentes' && !(recurringIds.has(t.id) || t.is_recurring)) return false
         if (filter === 'naoContam' && t.nature === 'comum') return false
-        if (q && !fold(`${t.description} ${t.merchant ?? ''} ${t.category}`).includes(q)) return false
-        return true
+        return matchesQuery(t, q)
       })
       .sort(byNewest)
-  }, [txs, month, filter, deferred, recurringIds])
+  }, [txs, month, period, filter, deferred, recurringIds])
 
   // totais do que está na tela: só natureza comum e já realizado; estorno abate do gasto
   const totals = useMemo(() => {
@@ -90,10 +95,16 @@ export function TransactionsView() {
     return { income: fromCents(income), spent: fromCents(Math.max(0, spent - refunds)) }
   }, [filtered])
 
-  const key = `${month}|${filter}|${deferred}`
-  const count = shown.key === key ? shown.count : PAGE
-  const visible = filtered.slice(0, count)
-  const more = filtered.length - visible.length
+  // mudou filtro, período ou busca: volta para a primeira página
+  const key = `${month}|${period.from}|${period.to}|${filter}|${deferred}`
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE))
+  const page = paged.key === key ? Math.min(paged.page, pages) : 1
+  const visible = useMemo(() => filtered.slice((page - 1) * PAGE, page * PAGE), [filtered, page])
+  const goPage = (p: number) => {
+    setPaged({ key, page: p })
+    listTop.current?.scrollIntoView({ block: 'start' })
+  }
+  const manyMonths = month === 'all' || month === 'custom' || parseQuery(deferred).hasDate
 
   // lista do celular: agrupada por dia
   const groups = useMemo(() => {
@@ -145,29 +156,36 @@ export function TransactionsView() {
             <Input
               type="search"
               aria-label="Buscar lançamentos"
-              placeholder="Buscar por descrição ou categoria"
+              placeholder="Nome, valor ou data (12/12)"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="pl-10"
             />
           </div>
           <div className="flex items-center gap-1">
-            <IconButton variant="secondary" aria-label="Mês anterior" disabled={month === 'all' || idx >= months.length - 1} onClick={() => setMonth(months[idx + 1])}>
+            <IconButton variant="secondary" aria-label="Mês anterior" disabled={idx === -1 || idx >= months.length - 1} onClick={() => setMonth(months[idx + 1])}>
               <CaretLeft size={20} aria-hidden />
             </IconButton>
-            <Select aria-label="Mês" value={month} onChange={(e) => setMonth(e.target.value)} className="min-w-0 flex-1 lg:w-[200px] lg:flex-none">
+            <Select aria-label="Mês" value={month} onChange={(e) => {
+                // ao escolher datas, começa pelo mês que estava na tela
+                if (e.target.value === 'custom' && idx !== -1) setPeriod({ from: `${month}-01`, to: dateInMonth(month, 31) })
+                setMonth(e.target.value)
+              }} className="min-w-0 flex-1 lg:w-[200px] lg:flex-none">
               <option value="all">Todos os meses</option>
+              <option value="custom">Escolher datas</option>
               {months.map((m) => (
                 <option key={m} value={m}>
                   {monthTitle(m)}
                 </option>
               ))}
             </Select>
-            <IconButton variant="secondary" aria-label="Próximo mês" disabled={month === 'all' || idx <= 0} onClick={() => setMonth(months[idx - 1])}>
+            <IconButton variant="secondary" aria-label="Próximo mês" disabled={idx <= 0} onClick={() => setMonth(months[idx - 1])}>
               <CaretRight size={20} aria-hidden />
             </IconButton>
           </div>
         </div>
+
+        {month === 'custom' && <DateRange value={period} onChange={setPeriod} />}
 
         {/* filtros em pílula e totais */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -208,6 +226,7 @@ export function TransactionsView() {
           </p>
         </div>
 
+        <div ref={listTop} className="-mt-3 scroll-mt-[72px] lg:-mt-4 lg:scroll-mt-6" aria-hidden />
         {isLoading || !data ? (
           <div className="flex flex-col gap-2" aria-busy="true" aria-label="Carregando">
             {Array.from({ length: 6 }, (_, i) => (
@@ -218,9 +237,12 @@ export function TransactionsView() {
           <div className="p-card">
             <EmptyState
               icon="Receipt"
-              title={query || filter !== 'tudo' ? 'Nenhum lançamento com esse filtro' : month === 'all' ? 'Nenhum lançamento ainda' : `Nenhum lançamento em ${monthName(month)}`}
+              title={query || filter !== 'tudo' ? 'Nenhum lançamento com esse filtro' : month === 'all' ? 'Nenhum lançamento ainda' : month === 'custom' ? 'Nenhum lançamento nessas datas' : `Nenhum lançamento em ${monthName(month)}`}
               text={query || filter !== 'tudo' ? 'Tire o filtro ou mude a busca para ver mais.' : 'Registre um gasto ou um ganho para começar.'}
             >
+              {query && month !== 'all' && (
+                <Button onClick={() => setMonth('all')}>Buscar em todos os meses</Button>
+              )}
               {query || filter !== 'tudo' ? (
                 <Button
                   variant="secondary"
@@ -254,7 +276,7 @@ export function TransactionsView() {
                 <tbody>
                   {visible.map((t) => (
                     <tr key={t.id} onClick={() => detail.open(t.id)} className={cn('cursor-pointer transition-colors hover:bg-p-surface-2', flash.has(t.id) && 'p-anim-flash')}>
-                      <td className="border-b border-p-line px-4 py-3 align-middle tabular-nums text-p-ink-2">{month === 'all' ? fullDate(t.date) : shortDate(t.date)}</td>
+                      <td className="border-b border-p-line px-4 py-3 align-middle tabular-nums text-p-ink-2">{manyMonths ? fullDate(t.date) : shortDate(t.date)}</td>
                       <td className="border-b border-p-line px-2 py-2.5 align-middle">
                         <button type="button" onClick={(e) => { e.stopPropagation(); detail.open(t.id) }} className="flex w-full items-center gap-3 text-left">
                           <CategoryTile icon={categoryIcon(categories, t)} size={36} />
@@ -291,13 +313,7 @@ export function TransactionsView() {
               ))}
             </div>
 
-            {more > 0 && (
-              <div className="flex justify-center py-2">
-                <Button variant="secondary" onClick={() => setShown({ key, count: count + PAGE })}>
-                  Mostrar mais {Math.min(PAGE, more)} de {more}
-                </Button>
-              </div>
-            )}
+            <Pagination page={page} pageSize={PAGE} total={filtered.length} onChange={goPage} label="lançamentos" />
           </>
         )}
       </div>

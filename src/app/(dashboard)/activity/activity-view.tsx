@@ -1,23 +1,27 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { MagnifyingGlass } from '@phosphor-icons/react'
 import useSWR from 'swr'
 import type { ActivityEntity, ActivityEntry } from '@/types/finance'
 import { PageShell } from '@/components/layout/page-shell'
 import { Button } from '@/components/ui/button'
+import { DateRange } from '@/components/ui/date-range'
 import { EmptyState } from '@/components/ui/empty-state'
+import { Input } from '@/components/ui/field'
 import { Icon } from '@/components/ui/icon'
+import { Pagination } from '@/components/ui/pagination'
 import { Skeleton } from '@/components/ui/skeleton'
-import { toast } from '@/components/ui/toast'
 import { api } from '@/lib/client/api'
 import { capitalize } from '@/lib/client/format'
 import { clockTime } from '@/lib/client/relative-time'
 import { useFlashIds } from '@/lib/client/use-flash'
 import { useSnapshot } from '@/lib/client/use-snapshot'
 import { addDays, todayBR } from '@/lib/domain/dates'
+import type { Period } from '@/lib/domain/search'
 import { cn } from '@/lib/utils'
 
-const PAGE = 50
+const PAGE = 25
 
 type Filter = 'tudo' | 'lancamentos' | 'metas' | 'bancos' | 'quadro' | 'acesso' | 'ajustes'
 
@@ -61,78 +65,53 @@ function heading(day: string, today: string): string {
 export function ActivityView() {
   const { data } = useSnapshot()
   const rev = data?.rev ?? 0
-
-  // primeira página: recarrega sozinha quando o rev do snapshot muda (tempo real)
-  const { data: head, error, isLoading, mutate } = useSWR(['activity', rev], () => api.activity.list({ limit: PAGE }), {
-    keepPreviousData: true,
-    revalidateOnFocus: false,
-  })
-  const [older, setOlder] = useState<ActivityEntry[]>([])
-  const [exhausted, setExhausted] = useState(false)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [filter, setFilter] = useState<Filter>('tudo')
-
-  const entries = useMemo(() => {
-    const seen = new Set<string>()
-    const out: ActivityEntry[] = []
-    for (const e of [...(head?.entries ?? []), ...older]) {
-      if (seen.has(e.id)) continue
-      seen.add(e.id)
-      out.push(e)
-    }
-    return out.sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id))
-  }, [head, older])
-
-  const flash = useFlashIds(useMemo(() => (head?.entries ?? []).map((e) => e.id), [head]))
-  const hasMore = !exhausted && (head ? head.entries.length >= PAGE || older.length > 0 : false)
-
-  const loadMore = useCallback(async () => {
-    const last = entries[entries.length - 1]
-    if (!last || loadingMore) return
-    setLoadingMore(true)
-    try {
-      const r = await api.activity.list({ limit: PAGE, before: last.at })
-      setOlder((prev) => [...prev, ...r.entries])
-      if (r.entries.length < PAGE) setExhausted(true)
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Não foi possível carregar mais.')
-    } finally {
-      setLoadingMore(false)
-    }
-  }, [entries, loadingMore])
-
-  // carrega sozinho ao chegar no fim da lista
-  const sentinel = useRef<HTMLDivElement | null>(null)
-  const loadRef = useRef(loadMore)
-  loadRef.current = loadMore
-  useEffect(() => {
-    const el = sentinel.current
-    if (!el || !hasMore || typeof IntersectionObserver === 'undefined') return
-    const io = new IntersectionObserver((items) => {
-      if (items.some((i) => i.isIntersecting)) void loadRef.current()
-    }, { rootMargin: '200px' })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [hasMore, entries.length])
-
   const today = todayBR()
-  const shown = useMemo(() => {
-    const f = FILTERS.find((x) => x.value === filter)
-    return !f || f.entities.length === 0 ? entries : entries.filter((e) => f.entities.includes(e.entity))
-  }, [entries, filter])
+
+  const [filter, setFilter] = useState<Filter>('tudo')
+  const [query, setQuery] = useState('')
+  const [period, setPeriod] = useState<Period>({ from: null, to: null })
+  const [page, setPage] = useState(1)
+  const listTop = useRef<HTMLDivElement | null>(null)
+
+  // espera parar de digitar antes de perguntar ao servidor
+  const [q, setQ] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setQ(query.trim())
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(t)
+  }, [query])
+
+  const filtering = Boolean(q || period.from || period.to || filter !== 'tudo')
+  // o rev na chave faz a página atual se atualizar sozinha quando algo muda (tempo real)
+  const { data: res, error, isLoading, mutate } = useSWR(
+    ['activity', rev, page, q, period.from, period.to, filter],
+    () => api.activity.list({ limit: PAGE, page, q, from: period.from, to: period.to, entities: FILTERS.find((f) => f.value === filter)?.entities }),
+    { keepPreviousData: true, revalidateOnFocus: false },
+  )
+  const entries = useMemo(() => res?.entries ?? [], [res])
+  const flash = useFlashIds(useMemo(() => (page === 1 && !filtering ? entries.map((e) => e.id) : []), [entries, page, filtering]))
+
+  const clear = () => {
+    setQuery('')
+    setFilter('tudo')
+    setPeriod({ from: null, to: null })
+    setPage(1)
+  }
 
   const groups = useMemo(() => {
     const out: Array<{ day: string; items: ActivityEntry[] }> = []
-    for (const e of shown) {
+    for (const e of entries) {
       const day = dayOf(e.at)
       const last = out[out.length - 1]
       if (last && last.day === day) last.items.push(e)
       else out.push({ day, items: [e] })
     }
     return out
-  }, [shown])
+  }, [entries])
 
-  if (error && !head) {
+  if (error && !res) {
     return (
       <PageShell title="Atividade">
         <div className="p-card">
@@ -146,7 +125,22 @@ export function ActivityView() {
 
   return (
     <PageShell title="Atividade">
-      <div className="flex flex-col gap-4 max-lg:mt-4">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="relative flex-1">
+            <MagnifyingGlass size={20} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-p-ink-2" />
+            <Input type="search" aria-label="Buscar na atividade" placeholder="Buscar na atividade" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-10" />
+          </div>
+          <DateRange
+            value={period}
+            max={today}
+            onChange={(p) => {
+              setPeriod(p)
+              setPage(1)
+            }}
+          />
+        </div>
+
         <div role="radiogroup" aria-label="Filtrar por tipo" className="flex flex-wrap gap-2">
           {FILTERS.map((f) => {
             const on = f.value === filter
@@ -156,7 +150,10 @@ export function ActivityView() {
                 type="button"
                 role="radio"
                 aria-checked={on}
-                onClick={() => setFilter(f.value)}
+                onClick={() => {
+                  setFilter(f.value)
+                  setPage(1)
+                }}
                 className={cn(
                   'h-11 shrink-0 rounded-pill border px-4 text-base font-medium transition-colors lg:h-10',
                   on ? 'border-p-brand bg-p-brand text-p-brand-ink' : 'border-p-field bg-p-surface text-p-ink hover:bg-p-surface-2',
@@ -168,7 +165,8 @@ export function ActivityView() {
           })}
         </div>
 
-        {isLoading || !head ? (
+        <div ref={listTop} className="-mt-4 scroll-mt-[72px] lg:scroll-mt-6" aria-hidden />
+        {isLoading || !res ? (
           <div className="flex flex-col gap-2" aria-busy="true" aria-label="Carregando">
             {Array.from({ length: 6 }, (_, i) => (
               <Skeleton key={i} className="h-14" />
@@ -178,15 +176,14 @@ export function ActivityView() {
           <div className="p-card">
             <EmptyState
               icon="ClockCounterClockwise"
-              title={entries.length === 0 ? 'Nada registrado ainda' : 'Nada deste tipo por enquanto'}
-              text={entries.length === 0 ? 'Tudo o que você fizer no app aparece aqui, com o aparelho e a hora.' : 'Não há entradas deste tipo entre as já carregadas.'}
+              title={filtering ? 'Nada encontrado' : 'Nada registrado ainda'}
+              text={filtering ? 'Mude a busca, as datas ou o tipo.' : 'Tudo o que você fizer no app aparece aqui, com o aparelho e a hora.'}
             >
-              {entries.length > 0 && filter !== 'tudo' && (
-                <Button variant="secondary" onClick={() => setFilter('tudo')}>
-                  Ver tudo
+              {filtering && (
+                <Button variant="secondary" onClick={clear}>
+                  Limpar filtros
                 </Button>
               )}
-              {entries.length > 0 && hasMore && <Button variant="secondary" onClick={() => void loadMore()} loading={loadingMore}>Carregar mais</Button>}
             </EmptyState>
           </div>
         ) : (
@@ -215,12 +212,17 @@ export function ActivityView() {
           </div>
         )}
 
-        {head && groups.length > 0 && hasMore && (
-          <div ref={sentinel} className="flex justify-center py-2">
-            <Button variant="secondary" onClick={() => void loadMore()} loading={loadingMore}>
-              Carregar mais
-            </Button>
-          </div>
+        {res && (
+          <Pagination
+            page={page}
+            pageSize={PAGE}
+            total={res.total}
+            label="registros"
+            onChange={(p) => {
+              setPage(p)
+              listTop.current?.scrollIntoView({ block: 'start' })
+            }}
+          />
         )}
       </div>
     </PageShell>

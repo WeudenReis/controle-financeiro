@@ -47,8 +47,8 @@ export function Sidebar() {
           ))}
         </nav>
         <div className="mt-2 flex items-center justify-between gap-2 px-3">
+          <ThemeToggle onSide className="-ml-3" />
           <SyncStatus onSide />
-          <ThemeToggle onSide className="-mr-3" />
         </div>
       </div>
     </aside>

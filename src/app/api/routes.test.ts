@@ -51,7 +51,7 @@ async function json<T>(r: Response): Promise<T> {
   return (await r.json()) as T
 }
 async function lastSummary(): Promise<ActivityEntry> {
-  return (await listActivity(db, { limit: 1 }))[0]
+  return (await listActivity(db, { limit: 1 })).entries[0]
 }
 // executa e confere que o rev subiu exatamente 1
 async function oneBump<T>(fn: () => Promise<T>): Promise<T> {
@@ -280,6 +280,7 @@ describe('atividade', () => {
     expect(p2.entries.every(e => e.at < p1.entries[2].at)).toBe(true)
     expect(p2.entries.length).toBeGreaterThan(0)
     expect((await activityGET(req('GET', '/api/activity?limit=201'), none)).status).toBe(400)
+    for (const q of ['page=0', 'from=ontem', 'entities=senha', `q=${'x'.repeat(101)}`]) expect((await activityGET(req('GET', `/api/activity?${q}`), none)).status).toBe(400)
     expect((await activityGET(req('GET', '/api/activity?before=ontem'), none)).status).toBe(400)
     expect((await activityGET(req('GET', '/api/activity'), none)).status).toBe(200)
   })
