@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanBankDescription as clean, creditFundedOutflows, isOwnName, isOwnTransfer } from './bank-description'
+import { cleanBankDescription as clean, creditFundedOutflows, isOwnName, isOwnTransfer, prettyBankText } from './bank-description'
 import { normalizeDescription as key } from './normalize'
 
 // nomes e documentos inventados
@@ -81,5 +81,26 @@ describe('Pix no crédito', () => {
   it('compra no cartão com o nome do próprio dono é transferência', () => {
     expect(isOwnName('TEODORO DOS ANJOS RIBEIRO SALGADO', owner)).toBe(true)
     expect(isOwnName('Mercado Teodoro', owner)).toBe(false)
+  })
+})
+
+describe('prettyBankText', () => {
+  it('tira a cara de texto de máquina', () => {
+    expect(prettyBankText('DEBITO AUTOMATICO VIVO FIBRA')).toBe('Vivo Fibra')
+    expect(prettyBankText('PAGTO BOLETO IMOBILIARIA CENTRAL ALUGUEL')).toBe('Imobiliaria Central Aluguel')
+    expect(prettyBankText('MAGAZINE AZUL PARC 06/10')).toBe('Magazine Azul')
+    expect(prettyBankText('IFD*RESTAURANTE SABOR')).toBe('Restaurante Sabor')
+    expect(prettyBankText('UBER *TRIP')).toBe('Uber Trip')
+    expect(prettyBankText('LOJA DE ROUPAS LTDA')).toBe('Loja de Roupas LTDA')
+  })
+  it('não mexe no que já está escrito normal nem em sigla curta', () => {
+    expect(prettyBankText('Pix para Maria Aparecida')).toBe('Pix para Maria Aparecida')
+    expect(prettyBankText('Mercado do mês')).toBe('Mercado do mês')
+    expect(prettyBankText('99')).toBe('99')
+  })
+  it('a chave de agrupamento continua a mesma', () => {
+    for (const d of ['DEBITO AUTOMATICO VIVO FIBRA', 'MAGAZINE AZUL PARC 06/10', 'UBER *TRIP', 'PAGTO BOLETO IMOBILIARIA CENTRAL']) {
+      expect(key(prettyBankText(d))).toBe(key(d))
+    }
   })
 })

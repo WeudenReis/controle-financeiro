@@ -1,5 +1,6 @@
 // Chamadas à API do Poupi, tipadas. Erro do servidor ({ error }) vira ApiError com a mensagem em português.
 // 401 manda para /entrar (a sessão venceu).
+import { prettyBankText } from '@/lib/domain/bank-description'
 import type {
   ActivityEntry,
   Board,
@@ -91,7 +92,14 @@ export interface CardInput {
 export type CardPatch = Partial<Omit<BoardCard, 'id' | 'created_at' | 'updated_at'>>
 
 export const api = {
-  snapshot: { get: () => get<Snapshot>('/api/snapshot') },
+  snapshot: {
+    // o texto de máquina do banco ("DEBITO AUTOMATICO VIVO FIBRA") vira texto de gente uma vez só, aqui
+    get: async () => {
+      const snap = await get<Snapshot>('/api/snapshot')
+      for (const t of snap.transactions) if (t.source === 'pluggy') t.description = prettyBankText(t.description)
+      return snap
+    },
+  },
   rev: { get: () => get<{ rev: number }>('/api/rev') },
   activity: {
     list: (opts: { limit?: number; before?: string } = {}) => {

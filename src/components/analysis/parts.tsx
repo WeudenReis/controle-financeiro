@@ -44,7 +44,7 @@ export function IncomeBlock({ month, sum, categories }: { month: string; sum: Mo
             <span className="min-w-0 flex-1 truncate text-base">{c.name}</span>
             <span className="shrink-0 text-base tabular-nums">
               <Money value={c.amount} className="font-medium" />
-              <span className="ml-2 inline-block w-9 text-right text-sm text-p-ink-2">{Math.round(c.pct)}%</span>
+              <span className="ml-2 inline-block w-9 text-right text-sm normal-nums text-p-ink-2">{Math.round(c.pct)}%</span>
             </span>
           </li>
         ))}
@@ -86,7 +86,7 @@ export function Composition({ sum }: { sum: MonthSummary }) {
             </dt>
             <dd className="tabular-nums">
               <Money value={p.value} className="font-medium" />
-              <span className="ml-2 inline-block w-9 text-right text-sm text-p-ink-2">{total > 0 ? Math.round((p.value / total) * 100) : 0}%</span>
+              <span className="ml-2 inline-block w-9 text-right text-sm normal-nums text-p-ink-2">{total > 0 ? Math.round((p.value / total) * 100) : 0}%</span>
             </dd>
           </div>
         ))}

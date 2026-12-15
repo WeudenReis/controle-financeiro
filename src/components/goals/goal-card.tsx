@@ -15,7 +15,7 @@ export function GoalBar({ pct, label }: { pct: number; label: string }) {
       <div className="h-3 flex-1 overflow-hidden rounded-pill bg-p-surface-2" role="img" aria-label={label}>
         <div className="h-full rounded-pill bg-p-accent" style={{ width: `${Math.max(pct > 0 ? 2 : 0, Math.min(100, pct))}%` }} />
       </div>
-      <span className="w-11 shrink-0 text-right text-base font-semibold tabular-nums">{Math.round(pct)}%</span>
+      <span className="w-11 shrink-0 text-right text-base font-semibold">{Math.round(pct)}%</span>
     </div>
   )
 }

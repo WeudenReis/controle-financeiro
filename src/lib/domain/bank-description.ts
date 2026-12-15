@@ -116,3 +116,15 @@ export function isOwnTransfer(raw: string, owner: OwnerIdentity): boolean {
   if (p.document && owner.documents.some((d) => d.replace(/\D/g, '').replace(/^0+(?=\d{11})/, '') === p.document)) return true
   return owner.names.some((n) => sameName(p.name, n))
 }
+
+const PREFIXO_TELA = /^(?:(?:PAG|MP|PAGSEGURO|MERCADOPAGO|PAYPAL|SUMUP|IFD|EC|ZIG|STONE|GETNET)\s*\*\s*|DEBITO AUTOMATICO\s+|(?:PAGTO|PGTO|PAG)\s+BOLETO\s+|(?:PAGTO|PGTO)\s+)/i
+const PARCELA_NO_FIM = /\s+(?:PARC(?:ELA)?\.?\s*)?\d{1,2}\s*\/\s*\d{1,2}$/i
+
+// Nome bonito para a tela. Só mexe no que veio todo em maiúsculas (texto de máquina);
+// o que o dono ou o banco escreveram normal fica igual. A parcela sai: ela já tem selo próprio.
+export function prettyBankText(description: string): string {
+  const text = String(description ?? '').replace(/\s+/g, ' ').trim()
+  if (!text || text !== text.toLocaleUpperCase('pt-BR') || !/[A-Z]{3}/.test(text)) return text
+  const bare = text.replace(PREFIXO_TELA, '').replace(PARCELA_NO_FIM, '').replace(/\s*\*\s*/g, ' ').trim()
+  return titleCase(bare || text)
+}

@@ -3,7 +3,7 @@ import type { Goal, Transaction } from '@/types/finance'
 import { addMonths, daysInMonth, monthKey, monthLabel, todayBR } from './dates'
 import { formatBRL } from './money'
 import { goalProgress } from './goals'
-import { recurringTransactionIds } from './recurrence'
+import { recurringTransactionIds, upcoming } from './recurrence'
 import { monthHistory, monthSummary, savingsCapacity } from './summary'
 import type { Insight, Recurrence } from './types'
 
@@ -215,7 +215,13 @@ export function buildInsights(input: InsightInput): Insight[] {
     const dia = Number(today.slice(8, 10))
     const prev = monthHistory(txs, addMonths(month, -1), 1)[0]
     if (dia >= 5 && summary.expenses > 0 && prev.expenses > 0) {
-      const projetado = Math.round((summary.expenses / dia) * daysInMonth(month) * 100) / 100
+      // Só o gasto variável segue o ritmo dos dias; fixos e parcelas entram pelo que ainda deve cair
+      // (multiplicar o aluguel pelos dias que faltam exagerava a previsão).
+      const faltam = daysInMonth(month) - dia
+      const previstos = upcoming(recurrences, today, faltam)
+        .filter((u) => u.type === 'despesa' && u.date > today && u.date.startsWith(month))
+        .reduce((s, u) => s + u.amount, 0)
+      const projetado = Math.round((summary.expenses + (summary.expensesVariable / dia) * faltam + Math.max(previstos, summary.scheduled.amount)) * 100) / 100
       const diff = ((projetado - prev.expenses) / prev.expenses) * 100
       if (diff > 10) {
         push({

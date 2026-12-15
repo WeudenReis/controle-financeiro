@@ -140,7 +140,7 @@ export function DashboardView() {
                         <span className="truncate text-base font-medium">{c.name}</span>
                         <span className="shrink-0 text-base tabular-nums">
                           <Money value={c.amount} className="font-medium" />
-                          <span className="ml-2 text-sm text-p-ink-2">{Math.round(c.pct)}%</span>
+                          <span className="ml-2 text-sm normal-nums text-p-ink-2">{Math.round(c.pct)}%</span>
                         </span>
                       </div>
                       <div className="mt-1.5 h-1.5 overflow-hidden rounded-pill bg-p-surface-2" aria-hidden>
@@ -213,7 +213,7 @@ export function DashboardView() {
                       {formatBRL(progress.saved)} de {formatBRL(featured.target)}
                     </p>
                   </div>
-                  <span className="text-lg font-semibold tabular-nums">{Math.round(progress.pct)}%</span>
+                  <span className="text-lg font-semibold">{Math.round(progress.pct)}%</span>
                 </div>
                 <div className="h-3 overflow-hidden rounded-pill bg-p-surface-2" role="img" aria-label={`${Math.round(progress.pct)}% da meta ${featured.name}`}>
                   <div className="h-full rounded-pill bg-p-accent" style={{ width: `${Math.max(progress.pct > 0 ? 2 : 0, progress.pct)}%` }} />

@@ -49,7 +49,7 @@ export function CategorySpend({ items, categories, budgets, onOpen }: Props) {
                   <span className="truncate text-base font-medium">{c.name}</span>
                   <span className="shrink-0 text-base tabular-nums">
                     <Money value={c.amount} className="font-medium" />
-                    <span className="ml-2 inline-block w-9 text-right text-sm text-p-ink-2">{Math.round(c.pct)}%</span>
+                    <span className="ml-2 inline-block w-9 text-right text-sm normal-nums text-p-ink-2">{Math.round(c.pct)}%</span>
                   </span>
                 </span>
                 <span className="relative mt-2 block h-2 rounded-pill bg-p-surface-2" aria-hidden>
