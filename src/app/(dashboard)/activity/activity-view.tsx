@@ -25,7 +25,7 @@ const FILTERS: Array<{ value: Filter; label: string; entities: ActivityEntity[] 
   { value: 'tudo', label: 'Tudo', entities: [] },
   { value: 'lancamentos', label: 'Lançamentos', entities: ['transaction'] },
   { value: 'metas', label: 'Metas', entities: ['goal'] },
-  { value: 'bancos', label: 'Bancos', entities: ['bank', 'sync'] },
+  { value: 'bancos', label: 'Bancos', entities: ['bank', 'sync', 'wallet'] },
   { value: 'quadro', label: 'Quadro', entities: ['board', 'card'] },
   { value: 'acesso', label: 'Acesso', entities: ['session'] },
   { value: 'ajustes', label: 'Ajustes', entities: ['settings', 'category', 'budget', 'rule', 'recurrence'] },
@@ -44,6 +44,7 @@ const ICON: Record<ActivityEntity, string> = {
   session: 'Key',
   board: 'Kanban',
   card: 'Kanban',
+  wallet: 'Wallet',
 }
 
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })

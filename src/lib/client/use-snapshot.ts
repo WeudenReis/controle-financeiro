@@ -203,6 +203,7 @@ export const snapshotActions = {
             notes: input.notes ?? null,
             merchant: null,
             account_id: null,
+            wallet_id: input.wallet_id ?? null,
             external_id: null,
             installment_number: null,
             installment_total: null,
@@ -292,21 +293,21 @@ export const snapshotActions = {
   },
 
   updateCategory(id: string, patch: { name?: string; icon?: string }) {
+    // o servidor renomeia a categoria nos lançamentos do mesmo tipo e leva o limite junto
+    const rename = (s: Snapshot, c: Partial<Category>): Snapshot => {
+      const old = s.categories.find((x) => x.id === id)
+      const renamed = !!old && !!c.name && c.name !== old.name
+      return {
+        ...s,
+        categories: s.categories.map((x) => (x.id === id ? { ...x, ...c } : x)),
+        transactions: renamed ? s.transactions.map((t) => (t.type === old.type && t.category === old.name ? { ...t, category: c.name as string } : t)) : s.transactions,
+        budgets: renamed && old.type === 'despesa' ? s.budgets.map((b) => (b.category === old.name ? { ...b, category: c.name as string } : b)) : s.budgets,
+      }
+    }
     return run<Category>({
-      optimistic: (s) => {
-        const old = s.categories.find((c) => c.id === id)
-        return {
-          ...s,
-          categories: s.categories.map((c) => (c.id === id ? { ...c, ...patch } : c)),
-          // o servidor renomeia a categoria nos lançamentos do mesmo tipo
-          transactions:
-            old && patch.name && patch.name !== old.name
-              ? s.transactions.map((t) => (t.type === old.type && t.category === old.name ? { ...t, category: patch.name as string } : t))
-              : s.transactions,
-        }
-      },
+      optimistic: (s) => rename(s, patch),
       request: () => api.categories.update(id, patch),
-      commit: (s, c) => ({ ...s, categories: s.categories.map((x) => (x.id === id ? c : x)) }),
+      commit: (s, c) => rename(s, c),
     })
   },
 
