@@ -10,6 +10,9 @@ const TRANSF_NU = /^transfer[êe]ncia\s+(enviada|recebida)(\s+pelo\s+pix)?\s*\|\
 // Banco do Brasil: "TRANSF RECEBIDA 05/12 EMPRESA LTDA", "Transferência recebida 05/12 08:00 EMPRESA LTDA"
 const TRANSF_BB = /^transf(?:er[êe]ncia)?\.?\s+(enviada|recebida)()\s*(?:\d{1,2}\/\d{1,2})?\s*(?:\d{1,2}:\d{2})?\s+([^|]+)$/i
 const BOLETO = /^(?:pag|pagamento)(?:\s+de)?\s+boleto\s+(.+)$/i
+// "DEP DIN ATM 12/11 12:30 AGENCIA CENTRO": dinheiro em mão depositado no caixa. O caixa muda, o que
+// importa é ser depósito: um texto só deixa a regra do dono (ex.: "é meu salário") valer para todos.
+const DEPOSITO_DINHEIRO = /^DEP(?:OSITO)?\.?\s+(?:EM\s+)?DIN(?:HEIRO)?\b/
 const SIGLAS = new Set(['ltda', 's/a', 'sa', 'me', 'epp', 'eireli'])
 const PARTICULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e'])
 
@@ -51,6 +54,7 @@ export function cleanBankDescription(raw: string): string {
   const p = parse(raw)
   if (!p) {
     const text = String(raw ?? '').replace(/\s+/g, ' ').trim()
+    if (DEPOSITO_DINHEIRO.test(fold(text))) return 'Depósito em dinheiro'
     const boleto = BOLETO.exec(text)
     return boleto ? `Boleto ${titleCase(boleto[1])}` : text
   }

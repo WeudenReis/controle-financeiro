@@ -119,7 +119,7 @@ export const api = {
   },
   gate: {
     login: (password: string) => post<{ ok: true }>('/api/gate', { password }),
-    logout: () => post<{ ok: true }>('/api/gate/logout'),
+    logout: (all = false) => post<{ ok: true }>(`/api/gate/logout${all ? '?all=1' : ''}`),
   },
   transactions: {
     create: (input: TransactionInput) => post<Transaction>('/api/transactions', input),

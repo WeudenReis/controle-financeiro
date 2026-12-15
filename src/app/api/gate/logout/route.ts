@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { SESSION_COOKIE, cookieValue, getAuthConfig, verifySession } from '@/lib/server/auth'
 import { deviceFromRequest, recordChange } from '@/lib/server/changes'
 import { api } from '@/lib/server/http'
+import { revokeAllSessions } from '@/lib/server/sessions'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -11,7 +12,9 @@ export const dynamic = 'force-dynamic'
 export const POST = api(async (req, { db }) => {
   const cfg = getAuthConfig()
   if (cfg.mode === 'protected' && (await verifySession(cookieValue(req.headers, SESSION_COOKIE), cfg.secret))) {
-    await recordChange(db, { action: 'saiu', entity: 'session', summary: 'Saída do app', device: deviceFromRequest(req) })
+    const all = new URL(req.url).searchParams.get('all') === '1'
+    if (all) await revokeAllSessions(db)
+    await recordChange(db, { action: 'saiu', entity: 'session', summary: all ? 'Saída de todos os aparelhos' : 'Saída do app', device: deviceFromRequest(req) })
   }
   const res = NextResponse.json({ ok: true })
   res.cookies.set(SESSION_COOKIE, '', {
