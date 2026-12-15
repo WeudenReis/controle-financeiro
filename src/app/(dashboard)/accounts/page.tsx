@@ -1,10 +1,12 @@
-import PageShell from '@/components/layout/page-shell'
-import AccountsClient from './accounts-client'
+import { PageShell } from '@/components/layout/page-shell'
+import { EmptyState } from '@/components/ui/empty-state'
 
-export default function AccountsPage() {
+export default function Page() {
   return (
-    <PageShell title="Contas" subtitle="Seu patrimônio conectado via Open Finance">
-      <AccountsClient />
+    <PageShell title="Contas">
+      <div className="p-card">
+        <EmptyState icon="Bank" title="Em construção" text="Esta tela está sendo feita e chega em breve." />
+      </div>
     </PageShell>
   )
 }
