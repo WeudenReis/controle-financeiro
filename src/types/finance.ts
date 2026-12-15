@@ -102,6 +102,7 @@ export interface Category {
   id: string
   name: string
   type: TransactionType
+  // Nome do ícone do Phosphor em PascalCase (ex.: 'ForkKnife'). Nunca emoji.
   icon: string
   is_default: boolean
 }
@@ -138,6 +139,7 @@ export interface Goal {
   name: string
   target: number
   deadline: string | null
+  // Nome do ícone do Phosphor em PascalCase (ex.: 'Car', 'Buildings'). Nunca emoji.
   icon: string
   created_at: string
   archived_at: string | null
@@ -161,6 +163,76 @@ export interface Settings {
   monthly_income: number
 }
 
+// ── Quadro (kanban) ──
+export type CardLabel = 'verde' | 'ambar' | 'vermelho' | 'azul' | 'cinza'
+
+export interface BoardCard {
+  id: string
+  column_id: string
+  title: string
+  notes: string | null
+  // Valor opcional ligado ao cartão (ex.: quanto custa o que está sendo planejado)
+  amount: number | null
+  due_date: string | null
+  label: CardLabel | null
+  goal_id: string | null
+  // Ordem dentro da coluna (número fracionário: mover não renumera os vizinhos)
+  position: number
+  created_at: string
+  updated_at: string
+}
+
+export interface BoardColumn {
+  id: string
+  board_id: string
+  name: string
+  position: number
+  cards: BoardCard[]
+}
+
+export interface Board {
+  id: string
+  name: string
+  position: number
+  columns: BoardColumn[]
+}
+
+// ── Registro de atividade: tudo o que muda fica anotado ──
+export type ActivityEntity =
+  | 'transaction'
+  | 'category'
+  | 'rule'
+  | 'recurrence'
+  | 'goal'
+  | 'budget'
+  | 'settings'
+  | 'bank'
+  | 'sync'
+  | 'session'
+  | 'board'
+  | 'card'
+
+export interface ActivityEntry {
+  id: string
+  at: string
+  // Verbo curto: 'criou', 'alterou', 'apagou', 'importou', 'entrou', 'moveu'...
+  action: string
+  entity: ActivityEntity
+  entity_id: string | null
+  // Frase pronta para a tela (ex.: "Gasto de R$ 42,90 em Mercado")
+  summary: string
+  // De onde veio (ex.: "iPhone", "Linux", "Importação automática")
+  device: string | null
+}
+
+// Como o navegador recebe avisos de mudança na hora.
+// null = usar o canal local (/api/events, SSE). Preenchido = Supabase Realtime.
+export interface RealtimeConfig {
+  url: string
+  key: string
+  channel: string
+}
+
 // Tudo o que as telas precisam, em uma chamada só (GET /api/snapshot)
 export interface Snapshot {
   transactions: Transaction[]
@@ -172,8 +244,12 @@ export interface Snapshot {
   goals: Goal[]
   budgets: Budget[]
   settings: Settings
+  boards: Board[]
   last_sync_at: string | null
   pluggy_configured: boolean
+  // Número que sobe a cada mudança gravada; as telas comparam para saber se precisam recarregar
+  rev: number
+  realtime: RealtimeConfig | null
   server_time: string
 }
 

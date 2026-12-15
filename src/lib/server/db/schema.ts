@@ -1,0 +1,275 @@
+// Esquema do banco do Poupi (Postgres, esquema próprio `poupi`).
+// Dinheiro SEMPRE em centavos (inteiro). Datas de lançamento são `date` (sem hora),
+// lidas e gravadas como texto 'YYYY-MM-DD' (fuso de Brasília, decidido por quem grava).
+// RLS ligado em todas as tabelas e sem política: ninguém entra pela API pública do
+// Supabase; só o servidor, com o usuário dono do banco.
+import { sql } from 'drizzle-orm'
+import {
+  boolean,
+  check,
+  date,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgSchema,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core'
+import type { ActivityEntity, CardLabel, TransactionNature, TransactionSource, TransactionStatus, TransactionType } from '@/types/finance'
+
+export const poupi = pgSchema('poupi')
+
+const createdAt = () => timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow()
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' })
+
+export const bankItems = poupi
+  .table('bank_items', {
+    item_id: text('item_id').primaryKey(),
+    name: text('name').notNull(),
+    connector_name: text('connector_name'),
+    status: text('status').$type<'ok' | 'reconnect' | 'error'>().notNull().default('ok'),
+    last_sync_at: ts('last_sync_at'),
+    last_error: text('last_error'),
+    created_at: createdAt(),
+  })
+  .enableRLS()
+
+export const accounts = poupi
+  .table(
+    'accounts',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      item_id: text('item_id').notNull(),
+      external_id: text('external_id').notNull(),
+      bank_name: text('bank_name').notNull(),
+      name: text('name').notNull(),
+      type: text('type').$type<'BANK' | 'CREDIT'>().notNull(),
+      subtype: text('subtype'),
+      number: text('number'),
+      balance_cents: integer('balance_cents').notNull().default(0),
+      credit_limit_cents: integer('credit_limit_cents'),
+      updated_at: ts('updated_at').notNull().defaultNow(),
+    },
+    t => [unique('accounts_external_id_key').on(t.external_id), index('accounts_item_id_idx').on(t.item_id)],
+  )
+  .enableRLS()
+
+export const transactions = poupi
+  .table(
+    'transactions',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      description: text('description').notNull(),
+      amount_cents: integer('amount_cents').notNull(),
+      type: text('type').$type<TransactionType>().notNull(),
+      category: text('category').notNull(),
+      date: date('date', { mode: 'string' }).notNull(),
+      status: text('status').$type<TransactionStatus>().notNull().default('pago'),
+      nature: text('nature').$type<TransactionNature>().notNull().default('comum'),
+      source: text('source').$type<TransactionSource>().notNull().default('manual'),
+      notes: text('notes'),
+      merchant: text('merchant'),
+      account_id: uuid('account_id').references(() => accounts.id, { onDelete: 'set null' }),
+      external_id: text('external_id'),
+      installment_number: integer('installment_number'),
+      installment_total: integer('installment_total'),
+      category_locked: boolean('category_locked').notNull().default(false),
+      nature_locked: boolean('nature_locked').notNull().default(false),
+      is_recurring: boolean('is_recurring').notNull().default(false),
+      created_at: createdAt(),
+      updated_at: ts('updated_at').notNull().defaultNow(),
+    },
+    t => [
+      check('transactions_amount_positive', sql`${t.amount_cents} > 0`),
+      check('transactions_type_check', sql`${t.type} in ('receita', 'despesa')`),
+      // único só quando não nulo: lançamentos manuais não têm external_id
+      uniqueIndex('transactions_external_id_key').on(t.external_id).where(sql`${t.external_id} is not null`),
+      index('transactions_date_idx').on(t.date),
+      index('transactions_external_id_idx').on(t.external_id),
+    ],
+  )
+  .enableRLS()
+
+export const categories = poupi
+  .table(
+    'categories',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      name: text('name').notNull(),
+      type: text('type').$type<TransactionType>().notNull(),
+      icon: text('icon').notNull().default('DotsThreeCircle'),
+      is_default: boolean('is_default').notNull().default(false),
+    },
+    t => [unique('categories_name_type_key').on(t.name, t.type)],
+  )
+  .enableRLS()
+
+export const categoryRules = poupi
+  .table(
+    'category_rules',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      key: text('key').notNull(),
+      type: text('type').$type<TransactionType>().notNull(),
+      category: text('category'),
+      nature: text('nature').$type<TransactionNature>(),
+      created_at: createdAt(),
+    },
+    t => [unique('category_rules_key_type_key').on(t.key, t.type)],
+  )
+  .enableRLS()
+
+export const recurrenceOverrides = poupi
+  .table('recurrence_overrides', {
+    key: text('key').primaryKey(),
+    decision: text('decision').$type<'sim' | 'nao'>().notNull(),
+    label: text('label'),
+  })
+  .enableRLS()
+
+export const goals = poupi
+  .table('goals', {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    target_cents: integer('target_cents').notNull(),
+    deadline: date('deadline', { mode: 'string' }),
+    icon: text('icon').notNull().default('Target'),
+    created_at: createdAt(),
+    archived_at: ts('archived_at'),
+  })
+  .enableRLS()
+
+export const goalContributions = poupi
+  .table(
+    'goal_contributions',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      goal_id: uuid('goal_id')
+        .notNull()
+        .references(() => goals.id, { onDelete: 'cascade' }),
+      // pode ser negativo (retirada)
+      amount_cents: integer('amount_cents').notNull(),
+      date: date('date', { mode: 'string' }).notNull(),
+      note: text('note'),
+    },
+    t => [index('goal_contributions_goal_id_idx').on(t.goal_id)],
+  )
+  .enableRLS()
+
+export const budgets = poupi
+  .table('budgets', {
+    category: text('category').primaryKey(),
+    limit_cents: integer('limit_cents').notNull(),
+  })
+  .enableRLS()
+
+export const settings = poupi
+  .table('settings', {
+    key: text('key').primaryKey(),
+    value: jsonb('value').notNull(),
+  })
+  .enableRLS()
+
+export const loginAttempts = poupi
+  .table(
+    'login_attempts',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      ip: text('ip').notNull(),
+      success: boolean('success').notNull(),
+      at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    },
+    t => [index('login_attempts_ip_at_idx').on(t.ip, t.at)],
+  )
+  .enableRLS()
+
+export const syncRuns = poupi
+  .table('sync_runs', {
+    id: uuid('id').primaryKey().defaultRandom(),
+    trigger: text('trigger').$type<'manual' | 'auto' | 'cron'>().notNull(),
+    started_at: ts('started_at').notNull().defaultNow(),
+    finished_at: ts('finished_at'),
+    imported: integer('imported').notNull().default(0),
+    updated: integer('updated').notNull().default(0),
+    removed: integer('removed').notNull().default(0),
+    reconciled: integer('reconciled').notNull().default(0),
+    error: text('error'),
+  })
+  .enableRLS()
+
+// ── Registro de atividade e contador de mudanças ──
+export const activityLog = poupi
+  .table(
+    'activity_log',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+      action: text('action').notNull(),
+      entity: text('entity').$type<ActivityEntity>().notNull(),
+      entity_id: text('entity_id'),
+      summary: text('summary').notNull(),
+      device: text('device'),
+      data: jsonb('data'),
+    },
+    t => [index('activity_log_at_idx').on(t.at)],
+  )
+  .enableRLS()
+
+// chave `rev` = contador que sobe a cada mudança gravada
+export const appMeta = poupi
+  .table('app_meta', {
+    key: text('key').primaryKey(),
+    value: jsonb('value').notNull(),
+  })
+  .enableRLS()
+
+// ── Quadro (kanban) ──
+export const boards = poupi
+  .table('boards', {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    position: doublePrecision('position').notNull().default(0),
+  })
+  .enableRLS()
+
+export const boardColumns = poupi
+  .table(
+    'board_columns',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      board_id: uuid('board_id')
+        .notNull()
+        .references(() => boards.id, { onDelete: 'cascade' }),
+      name: text('name').notNull(),
+      position: doublePrecision('position').notNull().default(0),
+    },
+    t => [index('board_columns_board_id_idx').on(t.board_id)],
+  )
+  .enableRLS()
+
+export const boardCards = poupi
+  .table(
+    'board_cards',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      column_id: uuid('column_id')
+        .notNull()
+        .references(() => boardColumns.id, { onDelete: 'cascade' }),
+      title: text('title').notNull(),
+      notes: text('notes'),
+      amount_cents: integer('amount_cents'),
+      due_date: date('due_date', { mode: 'string' }),
+      label: text('label').$type<CardLabel>(),
+      goal_id: uuid('goal_id').references(() => goals.id, { onDelete: 'set null' }),
+      // número fracionário: mover não renumera os vizinhos
+      position: doublePrecision('position').notNull().default(0),
+      created_at: createdAt(),
+      updated_at: ts('updated_at').notNull().defaultNow(),
+    },
+    t => [index('board_cards_column_id_idx').on(t.column_id)],
+  )
+  .enableRLS()
