@@ -1,15 +1,15 @@
 'use client'
 
 import { Suspense, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { Lock, Loader2, ArrowRight } from 'lucide-react'
 
 function GateForm() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const router = useRouter()
   const searchParams = useSearchParams()
+  const faltaConfig = searchParams.get('aviso') === 'config'
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -25,10 +25,11 @@ function GateForm() {
         const d = await res.json().catch(() => ({}))
         throw new Error(d.error || 'Senha incorreta.')
       }
-      const next = searchParams.get('next') || '/dashboard'
-      window.location.href = next
-    } catch (e: any) {
-      setError(e.message)
+      // só caminho dentro do app (evita redirecionar para outro site)
+      const wanted = searchParams.get('next') || ''
+      window.location.href = wanted.startsWith('/') && !wanted.startsWith('//') ? wanted : '/dashboard'
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não foi possível entrar. Tente de novo.')
       setLoading(false)
     }
   }
@@ -41,6 +42,12 @@ function GateForm() {
       <h1 className="font-display text-[28px] leading-tight mb-1" style={{ color: 'var(--p-ink)' }}>Poupi</h1>
       <p className="text-[14px] mb-6" style={{ color: 'var(--p-ink2)' }}>Digite a senha para acessar suas finanças.</p>
 
+      {faltaConfig && (
+        <p className="text-[13px] mb-4 rounded-lg px-3 py-2" style={{ color: 'var(--p-neg)', background: 'var(--p-accent-soft)' }} role="alert">
+          O acesso está bloqueado porque o servidor ainda não tem a senha e o segredo de sessão configurados (APP_PASSWORD e SESSION_SECRET).
+        </p>
+      )}
+
       <input
         type="password"
         value={password}
@@ -52,7 +59,7 @@ function GateForm() {
 
       {error && <p className="text-[13px] mb-3" style={{ color: 'var(--p-neg)' }}>{error}</p>}
 
-      <button type="submit" disabled={loading || !password} className="btn-primary w-full py-3.5 text-[15px] justify-center">
+      <button type="submit" disabled={loading || !password || faltaConfig} className="btn-primary w-full py-3.5 text-[15px] justify-center">
         {loading ? <><Loader2 size={17} className="animate-spin" /> Entrando…</> : <>Entrar <ArrowRight size={17} /></>}
       </button>
     </form>

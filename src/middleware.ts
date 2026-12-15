@@ -1,32 +1,40 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { SESSION_COOKIE, getAuthConfig, isPublicPath, verifySession } from '@/lib/server/auth'
 
-// SHA-256 em hex (Web Crypto — funciona no edge do middleware)
-async function sha256hex(s: string): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('')
-}
-
-// Portão por senha para o app publicado. Como o app não tem login e carrega os
-// bancos do dono, sem isso qualquer visitante veria os dados financeiros.
-// O gate só liga quando APP_PASSWORD está definido (em produção/Vercel); em dev,
-// sem a variável, fica desativado.
+// Portão por senha do Poupi. Protege páginas E /api/*.
+// - Produção sem APP_PASSWORD/SESSION_SECRET (32+ caracteres): tudo bloqueado (nunca abre).
+// - Fora de produção sem APP_PASSWORD: aberto, como antes.
+// - Com senha: exige o cookie de sessão assinado (poupi_session).
+// Só Web Crypto aqui (roda no edge); o limite de tentativas fica na rota /api/gate.
 export async function middleware(request: NextRequest) {
-  const password = process.env.APP_PASSWORD
-  if (!password) return NextResponse.next() // gate desativado
+  const cfg = getAuthConfig()
+  if (cfg.mode === 'open') return NextResponse.next()
 
   const { pathname } = request.nextUrl
-  // libera a própria tela de senha, a rota que valida, e assets públicos
-  if (pathname.startsWith('/entrar') || pathname.startsWith('/api/gate') || pathname === '/manifest.json') {
-    return NextResponse.next()
+  const isApi = pathname.startsWith('/api/')
+
+  if (cfg.mode === 'locked') {
+    // a tela de senha e os arquivos estáticos continuam acessíveis para mostrar o aviso
+    if (isPublicPath(pathname) && pathname !== '/api/cron/sync') return NextResponse.next()
+    if (isApi) return NextResponse.json({ error: cfg.reason }, { status: 503 })
+    const url = request.nextUrl.clone()
+    url.pathname = '/entrar'
+    url.search = ''
+    url.searchParams.set('aviso', 'config')
+    return NextResponse.redirect(url)
   }
 
-  const cookie = request.cookies.get('poupi_gate')?.value
-  const expected = await sha256hex(password)
-  if (cookie === expected) return NextResponse.next()
+  if (isPublicPath(pathname)) return NextResponse.next()
+
+  const session = await verifySession(request.cookies.get(SESSION_COOKIE)?.value, cfg.secret)
+  if (session) return NextResponse.next()
+
+  if (isApi) return NextResponse.json({ error: 'Sessão inválida ou vencida. Entre de novo.' }, { status: 401 })
 
   const url = request.nextUrl.clone()
   url.pathname = '/entrar'
-  url.searchParams.set('next', pathname)
+  url.search = ''
+  url.searchParams.set('next', pathname + request.nextUrl.search)
   return NextResponse.redirect(url)
 }
 
