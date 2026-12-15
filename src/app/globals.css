@@ -2,290 +2,213 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ════════════════════════════════════════════════════════
-   POUPI — premium editorial em verde-pinho (handoff Claude design, turn 3)
-   Tema escuro único: fundo pinho profundo, acento champagne, tipografia serifada.
-   ════════════════════════════════════════════════════════ */
+/* Poupi v2: tokens --p-* do design.md. Claro é o padrão (:root); escuro em .dark.
+   Tudo sólido: sem vidro, sem degradê, sem brilho, sem sombra colorida. */
 
 @layer base {
-  /* ── Tema CLARO (default do :root) — verde-pinho premium em modo claro ── */
   :root {
-    --p-bg: #F1EEE6;            /* off-white quente (parchment) */
-    --p-panel: #FBFAF5;
-    --p-card: #FFFFFF;
-    --p-card2: #F1EDE3;
-    --card-a: #25382E;          /* hero card segue verde-pinho nos dois temas */
-    --card-b: #141F19;
-    --p-ink: #1E2B23;           /* tinta pinho escura */
-    --p-ink2: #55605A;
-    --p-muted: #8A938A;
-    --p-line: rgba(29, 42, 34, .12);
-    --p-line2: rgba(29, 42, 34, .20);
-    --p-accent: #866A2E;        /* dourado escurecido (contraste em fundo claro) */
-    --p-accent2: #B0693A;       /* cobre */
-    --p-accent3: #9A7522;       /* âmbar */
-    --p-accent-ink: #FDFBF4;    /* texto sobre o dourado (botão) */
-    --p-accent-soft: rgba(134, 106, 46, .12);
-    --p-pos: #2F7D53;           /* verde-sálvia (contraste claro) */
-    --p-neg: #BF5A44;           /* terracota (contraste claro) */
-    --p-pos-soft: rgba(47, 125, 83, .12);
-    --p-neg-soft: rgba(191, 90, 68, .12);
-    --p-shadow: 0 12px 30px rgba(30, 43, 35, .10);
-    --p-shadow-lg: 0 24px 60px rgba(30, 43, 35, .16);
-
-    /* Tokens shadcn (HSL) — tema claro */
-    --background: 43 26% 92%;
-    --foreground: 150 20% 15%;
-    --card: 0 0% 100%;
-    --card-foreground: 150 20% 15%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 150 20% 15%;
-    --primary: 42 49% 35%;
-    --primary-foreground: 45 40% 97%;
-    --secondary: 44 28% 91%;
-    --secondary-foreground: 150 20% 15%;
-    --muted: 44 28% 91%;
-    --muted-foreground: 130 6% 46%;
-    --accent: 42 49% 35%;
-    --accent-foreground: 45 40% 97%;
-    --destructive: 11 48% 51%;
-    --destructive-foreground: 45 40% 97%;
-    --border: 42 22% 84%;
-    --input: 42 22% 84%;
-    --ring: 42 49% 35%;
-    --radius: 1.125rem;
+    --p-bg: #f3f5f2;
+    --p-surface: #ffffff;
+    --p-surface-2: #e9ede8;
+    --p-line: #dde3dd;
+    --p-ink: #14201a;
+    --p-ink-2: #55635b;
+    --p-brand: #12211b;
+    --p-brand-ink: #ffffff;
+    --p-brand-2: #1e3a2f;
+    --p-accent: #cbb081;
+    --p-in: #1f7a4d;
+    --p-out: #b23b3b;
+    --p-warn: #9a5b0b;
+    --p-info: #2d5f8a;
+    /* acrescentados ao design.md: borda de campo com 3:1 e a barra lateral (pinho nos dois temas) */
+    --p-field-line: #85938a;
+    --p-side: #12211b;
+    --p-side-2: #1e3a2f;
+    --p-side-line: #2a4035;
+    --p-side-ink: #eef2ee;
+    --p-side-ink-2: #a9b8af;
+    --p-side-active: #cbb081;
+    --p-side-active-ink: #12211b;
+    --p-side-in: #5fbf8f;
+    --p-side-warn: #e0b263;
+    --p-shadow: 0 12px 32px rgba(10, 20, 15, 0.18);
+    color-scheme: light;
   }
 
-  /* ── Tema ESCURO (verde-pinho profundo) ── */
   .dark {
-    --p-bg: #12211B;
-    --p-panel: #16261E;
-    --p-card: #1B2C24;
-    --p-card2: #22342B;
-    --card-a: #25382E;
-    --card-b: #141F19;
-    --p-ink: #EDF2EA;
-    --p-ink2: #9DB0A3;
-    --p-muted: #6C7F73;
-    --p-line: rgba(230, 242, 233, .12);
-    --p-line2: rgba(230, 242, 233, .22);
-    --p-accent: #CBB081;
-    --p-accent2: #C58B5A;
-    --p-accent3: #C89B3C;
-    --p-accent-ink: #152019;
-    --p-accent-soft: rgba(203, 176, 129, .14);
-    --p-pos: #A9CBB1;
-    --p-neg: #DDA08C;
-    --p-pos-soft: rgba(169, 203, 177, .14);
-    --p-neg-soft: rgba(221, 160, 140, .14);
-    --p-shadow: 0 12px 30px rgba(0, 0, 0, .35);
-    --p-shadow-lg: 0 34px 80px rgba(0, 0, 0, .5);
+    --p-bg: #0e1a15;
+    --p-surface: #16261f;
+    --p-surface-2: #1d3229;
+    --p-line: #2a4035;
+    --p-ink: #eef2ee;
+    --p-ink-2: #a9b8af;
+    --p-brand: #cbb081;
+    --p-brand-ink: #12211b;
+    --p-brand-2: #dcc59b;
+    --p-accent: #cbb081;
+    --p-in: #5fbf8f;
+    --p-out: #e08a84;
+    --p-warn: #e0b263;
+    --p-info: #8db8dc;
+    --p-field-line: #678776;
+    --p-side: #12211b;
+    --p-side-2: #1e3a2f;
+    --p-side-line: #2a4035;
+    --p-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
 
-    --background: 150 30% 10%;
-    --foreground: 120 22% 92%;
-    --card: 152 22% 14%;
-    --card-foreground: 120 22% 92%;
-    --popover: 152 22% 14%;
-    --popover-foreground: 120 22% 92%;
-    --primary: 39 42% 65%;
-    --primary-foreground: 150 25% 10%;
-    --secondary: 150 18% 18%;
-    --secondary-foreground: 120 22% 92%;
-    --muted: 150 18% 18%;
-    --muted-foreground: 140 12% 46%;
-    --accent: 39 42% 65%;
-    --accent-foreground: 150 25% 10%;
-    --destructive: 16 55% 71%;
-    --destructive-foreground: 150 25% 10%;
-    --border: 140 20% 24%;
-    --input: 140 20% 24%;
-    --ring: 39 42% 65%;
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    background: var(--p-bg);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--p-bg);
+    color: var(--p-ink);
+    font-family: var(--font-sans-app), 'Instrument Sans', system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4 {
+    font-weight: 600;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* campo com 16px no celular (o iPhone dá zoom abaixo disso) */
+  input, select, textarea {
+    font: inherit;
+    font-size: 16px;
+    color: var(--p-ink);
+  }
+
+  @media (min-width: 1024px) {
+    input, select, textarea {
+      font-size: 15px;
+    }
+  }
+
+  ::placeholder {
+    color: var(--p-ink-2);
+    opacity: 0.8;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--p-brand);
+    outline-offset: 2px;
+  }
+
+  /* na barra lateral (pinho) o contorno vira champagne */
+  .on-side :focus-visible {
+    outline-color: var(--p-side-active);
+  }
+
+  ::selection {
+    background: var(--p-accent);
+    color: #12211b;
   }
 }
 
-@layer base {
-  * { @apply border-border box-border; }
-  html { scroll-behavior: smooth; }
-  body {
-    @apply bg-background text-foreground;
-    font-family: var(--font-sans-app), 'Instrument Sans', system-ui, sans-serif;
+@layer components {
+  /* títulos e valores em serifa (só para isso); celular primeiro */
+  .p-title {
+    font-family: var(--font-serif-app), 'Instrument Serif', Georgia, serif;
     font-weight: 400;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    font-size: 24px;
+    line-height: 1.15;
+  }
+  .p-money-s,
+  .p-money-m,
+  .p-money-l {
+    font-family: var(--font-serif-app), 'Instrument Serif', Georgia, serif;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.05;
+  }
+  .p-money-s { font-size: 24px; }
+  .p-money-m { font-size: 32px; }
+  .p-money-l { font-size: 44px; }
+
+  @media (min-width: 1024px) {
+    .p-title { font-size: 28px; }
+    .p-money-s { font-size: 28px; }
+    .p-money-m { font-size: 40px; }
+    .p-money-l { font-size: 56px; }
+  }
+
+  /* bloco: um por função, sem sombra */
+  .p-card {
+    background: var(--p-surface);
+    border: 1px solid var(--p-line);
+    border-radius: 16px;
+  }
+
+  .p-divide > * + * {
+    border-top: 1px solid var(--p-line);
+  }
+
+  /* véu da folha e do diálogo: cobre a tela inteira */
+  .p-veil {
+    background: rgba(10, 20, 15, 0.5);
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
   }
 }
 
 @layer utilities {
-  /* Fonte display: serifa editorial (saldo, saudações, títulos) */
-  .font-display {
-    font-family: var(--font-serif-app), 'Instrument Serif', Georgia, serif;
-    font-weight: 400;
-    letter-spacing: -0.01em;
-  }
-
-  /* ── Cards editoriais: superfície verde sólida, hairline, sombra profunda ── */
-  .glass,
-  .glass-card {
-    background: var(--p-card);
-    border: 1px solid var(--p-line);
-    border-radius: 20px;
-    box-shadow: var(--p-shadow);
-    overflow: hidden;
-  }
-
-  .glass-sidebar { background: var(--p-panel); }
-
-  .glass-header {
-    background: color-mix(in srgb, var(--p-bg) 82%, transparent);
-    backdrop-filter: blur(12px) saturate(120%);
-    -webkit-backdrop-filter: blur(12px) saturate(120%);
-    border-bottom: 1px solid var(--p-line);
-  }
-
-  .glass-modal {
-    background: var(--p-card);
-    border: 1px solid var(--p-line2);
-    border-radius: 24px;
-    box-shadow: var(--p-shadow-lg);
-  }
-
-  .glass-nav-mobile {
-    background: color-mix(in srgb, var(--p-panel) 92%, transparent);
-    backdrop-filter: blur(14px) saturate(120%);
-    -webkit-backdrop-filter: blur(14px) saturate(120%);
-    border-top: 1px solid var(--p-line);
-  }
-
-  /* Grão sutil: textura de ruído sobre superfícies (o "grão e respiro" do design) */
-  .grain::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0.4;
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
-
-  .gradient-text {
-    color: var(--p-accent);
-  }
-
-  .glow-primary, .glow-green, .glow-red { box-shadow: none; }
-
-  .income-text  { color: var(--p-pos); }
-  .expense-text { color: var(--p-neg); }
-
-  .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 16px); }
-  .pt-safe { padding-top:    max(env(safe-area-inset-top),    0px);  }
-
-  .page-bg {
-    background: var(--p-bg);
-    min-height: 100vh;
-  }
+  .pt-safe { padding-top: env(safe-area-inset-top); }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  .pl-safe { padding-left: env(safe-area-inset-left); }
+  .pr-safe { padding-right: env(safe-area-inset-right); }
+  .tabular { font-variant-numeric: tabular-nums; }
 }
 
-/* ── Scrollbar ── */
-html, body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
-::-webkit-scrollbar { display: none; }
-* { -ms-overflow-style: none; scrollbar-width: none; }
-
-/* ── Theme transitions ── */
-*, *::before, *::after {
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.1s ease;
+/* Movimento só em resposta a uma ação */
+@keyframes p-sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes p-pop {
+  from { transform: scale(0.98); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes p-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes p-flash {
+  from { background-color: var(--p-surface-2); }
+  to { background-color: transparent; }
 }
 
-/* ── Animations ── */
-@keyframes slideUp   { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
-@keyframes slideDown { from { opacity:0; transform:translateY(-10px); } to { opacity:1; transform:translateY(0); } }
-@keyframes fadeIn    { from { opacity:0; } to { opacity:1; } }
-@keyframes scaleIn   { from { opacity:0; transform:scale(0.98); } to { opacity:1; transform:scale(1); } }
+.p-anim-sheet { animation: p-sheet-up 200ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.p-anim-pop { animation: p-pop 160ms ease-out both; }
+.p-anim-fade { animation: p-fade 160ms ease-out both; }
+.p-anim-flash { animation: p-flash 1500ms ease-out both; }
 
-.animate-slideUp   { animation: slideUp   0.4s cubic-bezier(.22,.68,0,1) forwards; }
-.animate-slideDown { animation: slideDown 0.3s ease forwards; }
-.animate-fadeIn    { animation: fadeIn    0.3s ease forwards; }
-.animate-scaleIn   { animation: scaleIn  0.25s ease forwards; }
-.animate-pulseGlow { animation: none; }
-.animate-floaty    { animation: none; }
-
-@layer components {
-  /* ── Botões: pílulas editoriais (dourado sólido / contorno) ── */
-  .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 px-6 py-3 text-sm;
-    background: var(--p-accent);
-    color: var(--p-accent-ink);
-    border-radius: 999px;
-    font-weight: 600;
-    transition: filter 0.15s ease, opacity 0.15s ease;
-  }
-  .btn-primary:hover { filter: brightness(1.06); }
-  .btn-primary:active { filter: brightness(0.96); }
-  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-
-  .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 px-6 py-3 text-sm;
-    background: transparent;
-    border: 1px solid var(--p-line2);
-    color: var(--p-ink);
-    border-radius: 999px;
-    font-weight: 600;
-    transition: background-color 0.15s ease;
-  }
-  .btn-secondary:hover { background: var(--p-panel); }
-
-  .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 px-3 py-2 rounded-full text-sm text-muted-foreground transition-all duration-200 hover:text-foreground active:scale-95;
-    font-weight: 600;
-  }
-  .btn-ghost:hover { background: var(--p-panel); }
-
-  /* Botão claro sobre superfícies escuras (ex.: dentro de cards) */
-  .btn-3d-white {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    background: var(--p-accent);
-    color: var(--p-accent-ink);
-    border-radius: 999px;
-    font-weight: 600;
-    transition: filter 0.15s ease;
-  }
-  .btn-3d-white:hover { filter: brightness(1.06); }
-  .btn-3d-white:active { filter: brightness(0.96); }
-
-  /* ── Inputs ── */
-  .input-base {
-    @apply w-full px-4 py-3 text-sm outline-none;
-    background: var(--p-panel);
-    color: var(--p-ink);
-    border: 1px solid var(--p-line2);
-    border-radius: 14px;
-    font-weight: 500;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  }
-  .input-base::placeholder { color: var(--p-muted); }
-  .input-base:focus {
-    border-color: var(--p-accent);
-    box-shadow: 0 0 0 3px var(--p-accent-soft);
-  }
-
-  select, select.input-base { color-scheme: dark; }
-  .dark select, .dark select.input-base {
-    background: var(--p-card2) !important;
-    color: var(--p-ink) !important;
-    color-scheme: dark;
-  }
-  select option { background: #1B2C24; color: #EDF2EA; }
-  .dark select option { background: #1B2C24 !important; color: #EDF2EA !important; }
-
-  /* ── Page header ── */
-  .page-header { @apply flex items-center gap-3 mb-6; }
-  .page-title  { @apply text-2xl text-foreground font-display; }
-
-  /* ── Section card ── */
-  .section-title {
-    @apply text-xs uppercase tracking-widest text-muted-foreground mb-3;
-    font-weight: 600;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

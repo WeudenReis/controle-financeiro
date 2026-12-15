@@ -1,75 +1,63 @@
 /** @type {import('tailwindcss').Config} */
+// Tokens do design.md (variáveis --p-* em globals.css). Cores são hex sólidos:
+// não use opacidade (bg-p-brand/10) com elas; para um tom mais suave use p-surface-2.
+const v = (name) => `var(--p-${name})`
+
 module.exports = {
   darkMode: 'class',
-  content: [
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ['./src/**/*.{js,ts,jsx,tsx}'],
   theme: {
-    container: {
-      center: true,
-      padding: "2rem",
-      screens: {
-        "2xl": "1400px",
-      },
-    },
     extend: {
       colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
-        primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
-        },
-        secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
-        },
-        destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
-        },
-        muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
-        },
-        accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
-        },
-        popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
-        },
-        card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
-        },
+        'p-bg': v('bg'),
+        'p-surface': v('surface'),
+        'p-surface-2': v('surface-2'),
+        'p-line': v('line'),
+        'p-field': v('field-line'),
+        'p-ink': v('ink'),
+        'p-ink-2': v('ink-2'),
+        'p-brand': v('brand'),
+        'p-brand-ink': v('brand-ink'),
+        'p-brand-2': v('brand-2'),
+        'p-accent': v('accent'),
+        'p-in': v('in'),
+        'p-out': v('out'),
+        'p-warn': v('warn'),
+        'p-info': v('info'),
+        'p-side': v('side'),
+        'p-side-2': v('side-2'),
+        'p-side-line': v('side-line'),
+        'p-side-ink': v('side-ink'),
+        'p-side-ink-2': v('side-ink-2'),
+        'p-side-active': v('side-active'),
+        'p-side-active-ink': v('side-active-ink'),
+        'p-side-in': v('side-in'),
+        'p-side-warn': v('side-warn'),
       },
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        card: '16px', // cartão e folha
+        ctl: '10px', // botão e campo
+        pill: '999px', // pílula e selo
       },
       fontFamily: {
         sans: ['var(--font-sans-app)', 'Instrument Sans', 'system-ui', 'sans-serif'],
-        display: ['var(--font-serif-app)', 'Instrument Serif', 'Georgia', 'serif'],
+        serif: ['var(--font-serif-app)', 'Instrument Serif', 'Georgia', 'serif'],
       },
-      backdropFilter: {
-        none: 'none',
-        blur: 'blur(10px)',
+      fontSize: {
+        // escala do design.md: 12 apoio, 13 legenda, 15 corpo, 17 destaque, 20 título de bloco
+        xs: ['12px', '16px'],
+        sm: ['13px', '18px'],
+        base: ['15px', '22px'],
+        lg: ['17px', '24px'],
+        xl: ['20px', '26px'],
       },
       boxShadow: {
-        'soft-sm': '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-        'soft-md': '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-        'soft-lg': '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
-        'soft-xl': '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
-        'glow-blue': '0 0 20px rgba(59, 130, 246, 0.5)',
+        float: '0 12px 32px rgba(10, 20, 15, 0.18)',
+      },
+      maxWidth: {
+        page: '1264px' // 1200 de conteúdo + 2 x 32 de margem,
       },
     },
   },
   plugins: [],
 }
-

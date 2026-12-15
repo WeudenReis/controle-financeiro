@@ -1,22 +1,34 @@
-"use client"
+'use client'
 
-import { Moon, Sun } from "lucide-react"
-import { useTheme } from "next-themes"
+import { Moon, Sun } from '@phosphor-icons/react'
+import { useTheme } from 'next-themes'
+import { useSyncExternalStore } from 'react'
+import { cn } from '@/lib/utils'
 
-export function ThemeToggle({ className, isCollapsed }: { className?: string; isCollapsed?: boolean }) {
-  const { theme, setTheme } = useTheme()
+const noop = () => () => {}
 
+// Alterna claro e escuro. `onSide` = sobre a barra lateral (pinho). `label` mostra o texto ao lado do ícone.
+export function ThemeToggle({ className, onSide = false, label = false }: { className?: string; onSide?: boolean; label?: boolean }) {
+  const { resolvedTheme, setTheme } = useTheme()
+  // só sabemos o tema real no navegador; no servidor mostramos o claro (padrão)
+  const mounted = useSyncExternalStore(noop, () => true, () => false)
+  const dark = mounted && resolvedTheme === 'dark'
+  const Ico = dark ? Sun : Moon
+  const text = dark ? 'Tema claro' : 'Tema escuro'
   return (
     <button
-      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-      className={`relative flex items-center gap-2 p-2 rounded-xl transition-all hover:bg-white/50 dark:hover:bg-white/5 text-muted-foreground hover:text-foreground ${className}`}
-      aria-label="Alternar tema"
-    >
-      <Sun size={17} className="rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-      <Moon size={17} className="absolute rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-      {(!isCollapsed && isCollapsed !== undefined) && (
-        <span className="text-sm font-medium">Tema</span>
+      type="button"
+      onClick={() => setTheme(dark ? 'light' : 'dark')}
+      aria-label={text}
+      title={text}
+      className={cn(
+        'inline-flex h-11 items-center gap-3 rounded-ctl px-3 text-base transition-colors',
+        onSide ? 'text-p-side-ink-2 hover:bg-p-side-2 hover:text-p-side-ink' : 'text-p-ink-2 hover:bg-p-surface-2 hover:text-p-ink',
+        className,
       )}
+    >
+      <Ico size={20} aria-hidden />
+      {label && <span>{text}</span>}
     </button>
   )
 }

@@ -2,11 +2,14 @@ import type { Metadata, Viewport } from 'next'
 import { Instrument_Sans, Instrument_Serif } from 'next/font/google'
 import './globals.css'
 import { ThemeProvider } from '@/components/theme-provider'
+import { ThemeColor } from '@/components/theme-color'
+import { Toaster } from '@/components/ui/toast'
 
 const instrumentSans = Instrument_Sans({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-sans-app',
+  display: 'swap',
 })
 
 const instrumentSerif = Instrument_Serif({
@@ -14,45 +17,40 @@ const instrumentSerif = Instrument_Serif({
   weight: ['400'],
   style: ['normal', 'italic'],
   variable: '--font-serif-app',
+  display: 'swap',
 })
 
 export const metadata: Metadata = {
-  title: 'Poupi — Finanças',
-  description: 'Controle financeiro pessoal, elegante e sem esforço',
+  title: 'Poupi',
+  description: 'Controle financeiro pessoal',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
-    title: 'Poupi'
+    statusBarStyle: 'default',
+    title: 'Poupi',
   },
   formatDetection: {
-    telephone: false
-  }
+    telephone: false,
+  },
 }
 
+// Sem maximumScale e sem userScalable: o usuário pode dar zoom.
+// A cor da barra do navegador acompanha o tema escolhido (ver ThemeColor).
 export const viewport: Viewport = {
-  themeColor: '#12211B',
+  themeColor: '#ffffff',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  viewportFit: 'cover',
 }
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <body className={`${instrumentSans.variable} ${instrumentSerif.variable}`}>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="dark"
-          enableSystem={false}
-          disableTransitionOnChange
-        >
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
+          <ThemeColor />
           {children}
+          <Toaster />
         </ThemeProvider>
       </body>
     </html>
