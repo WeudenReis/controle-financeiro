@@ -19,7 +19,7 @@ export function RecTabs<T extends string>({ tabs, value, onChange, idPrefix }: {
     refs.current[n]?.focus()
   }
   return (
-    <div role="tablist" aria-label="Tipo de recorrente" className="flex gap-1 rounded-ctl bg-p-surface-2 p-1">
+    <div role="tablist" aria-label="Tipo de recorrente" className="flex gap-1 rounded-ctl bg-p-surface-2 p-1 max-[379px]:grid max-[379px]:grid-cols-2">
       {tabs.map((t, i) => {
         const on = t.value === value
         return (

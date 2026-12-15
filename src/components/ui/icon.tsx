@@ -3,6 +3,8 @@
 // Usa a versão SSR (sem contexto) para funcionar em componente de servidor e de cliente.
 import {
   ForkKnife,
+  ShoppingBag,
+  ArrowsLeftRight,
   ShoppingCart,
   House,
   Car,
@@ -109,6 +111,8 @@ import type { Icon as PhosphorIcon, IconWeight } from '@phosphor-icons/react' //
 
 const MAP = {
   ForkKnife,
+  ShoppingBag,
+  ArrowsLeftRight,
   ShoppingCart,
   House,
   Car,

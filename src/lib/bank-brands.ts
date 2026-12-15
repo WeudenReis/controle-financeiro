@@ -32,7 +32,7 @@ export function bankBrand(name: string): BankBrand {
     return { initials: 'N', badgeBg: '#820AD1', badgeFg: '#FFFFFF', gradient: 'linear-gradient(150deg,#9A1BD1,#5E0C97)', cardText: '#FFFFFF', cardSub: 'rgba(255,255,255,.8)' }
 
   if (n.includes('itau') || n.includes('itaú'))
-    return { initials: 'it', badgeBg: '#003399', badgeFg: '#FF6200', gradient: 'linear-gradient(150deg,#EC7000,#B85200)', cardText: '#FFFFFF', cardSub: 'rgba(255,255,255,.8)' }
+    return { initials: 'it', badgeBg: '#003399', badgeFg: '#FFFFFF', gradient: 'linear-gradient(150deg,#EC7000,#B85200)', cardText: '#FFFFFF', cardSub: 'rgba(255,255,255,.8)' }
 
   if (n.includes('santander'))
     return { initials: 'S', badgeBg: '#EC0000', badgeFg: '#FFFFFF', gradient: 'linear-gradient(150deg,#EC0000,#990000)', cardText: '#FFFFFF', cardSub: 'rgba(255,255,255,.8)' }

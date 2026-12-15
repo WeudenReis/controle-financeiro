@@ -7,10 +7,11 @@ import { Input } from '@/components/ui/field'
 export function DateRange({ value, onChange, max }: { value: Period; onChange: (p: Period) => void; max?: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Período">
-      <label className="flex min-w-[150px] flex-1 items-center gap-2 text-base text-p-ink-2">
-        De
+      <label className="flex min-w-[150px] flex-1 items-center gap-2 text-base text-p-ink-2 max-sm:min-w-full">
+        <span className="w-7 shrink-0">De</span>
         <Input
           type="date"
+          className="min-w-0"
           value={value.from ?? ''}
           max={max}
           onChange={(e) => {
@@ -19,10 +20,11 @@ export function DateRange({ value, onChange, max }: { value: Period; onChange: (
           }}
         />
       </label>
-      <label className="flex min-w-[150px] flex-1 items-center gap-2 text-base text-p-ink-2">
-        Até
+      <label className="flex min-w-[150px] flex-1 items-center gap-2 text-base text-p-ink-2 max-sm:min-w-full">
+        <span className="w-7 shrink-0">Até</span>
         <Input
           type="date"
+          className="min-w-0"
           value={value.to ?? ''}
           min={value.from ?? undefined}
           max={max}
