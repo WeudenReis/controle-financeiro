@@ -1,0 +1,226 @@
+// Resumo do mês, histórico e capacidade de poupar. Contas em centavos.
+import type { Transaction } from '@/types/finance'
+import { addMonths, daysInMonth, monthKey, todayBR } from './dates'
+import { fromCents, toCents } from './money'
+import type { CategoryTotal, ExcludedBucket, MonthPoint, MonthSummary } from './types'
+
+const r1 = (n: number) => Math.round(n * 10) / 10
+
+function groupByMonth(txs: Transaction[]): Map<string, Transaction[]> {
+  const map = new Map<string, Transaction[]>()
+  for (const t of txs) {
+    const m = monthKey(t.date)
+    const list = map.get(m)
+    if (list) list.push(t)
+    else map.set(m, [t])
+  }
+  return map
+}
+
+// Recebido e gasto (centavos) de um mês: só natureza comum, sem agendado; estorno abate
+function totalsOf(list: Transaction[]): { income: number; expenses: number; moved: boolean } {
+  let income = 0
+  let gross = 0
+  let refunds = 0
+  let moved = false
+  for (const t of list) {
+    if (t.status === 'agendado') continue
+    const c = toCents(t.amount)
+    if (t.nature === 'estorno') {
+      refunds += c
+      moved = true
+    } else if (t.nature === 'comum') {
+      moved = true
+      if (t.type === 'receita') income += c
+      else gross += c
+    }
+  }
+  return { income, expenses: Math.max(0, gross - refunds), moved }
+}
+
+// Gasto líquido por categoria (centavos), com estorno abatendo
+function categoryNet(list: Transaction[]): Map<string, number> {
+  const map = new Map<string, number>()
+  for (const t of list) {
+    if (t.status === 'agendado') continue
+    const c = toCents(t.amount)
+    if (t.nature === 'estorno') map.set(t.category, (map.get(t.category) ?? 0) - c)
+    else if (t.nature === 'comum' && t.type === 'despesa') map.set(t.category, (map.get(t.category) ?? 0) + c)
+  }
+  return map
+}
+
+export function monthSummary(
+  txs: Transaction[],
+  month: string,
+  recurringIds: Set<string> = new Set(),
+  today: string = todayBR(),
+): MonthSummary {
+  const list = txs.filter((t) => monthKey(t.date) === month)
+
+  let income = 0
+  let gross = 0
+  let refunds = 0
+  let incomeRecurring = 0
+  let fixed = 0
+  let installments = 0
+  let counted = 0
+  let scheduledCents = 0
+  let scheduledCount = 0
+  const catMap = new Map<string, { cents: number; count: number }>()
+  const incMap = new Map<string, { cents: number; count: number }>()
+  const excl = new Map<string, { cents: number; count: number }>()
+  const expenseTxs: Transaction[] = []
+
+  const add = (map: Map<string, { cents: number; count: number }>, k: string, c: number, n = 1) => {
+    const cur = map.get(k) ?? { cents: 0, count: 0 }
+    cur.cents += c
+    cur.count += n
+    map.set(k, cur)
+  }
+
+  for (const t of list) {
+    const c = toCents(t.amount)
+    if (t.status === 'agendado') {
+      if (t.nature === 'comum' && t.type === 'despesa') {
+        scheduledCents += c
+        scheduledCount++
+      }
+      continue
+    }
+    if (t.nature === 'estorno') {
+      refunds += c
+      add(catMap, t.category, -c, 0)
+      continue
+    }
+    if (t.nature !== 'comum') {
+      add(excl, t.nature, c)
+      continue
+    }
+    counted++
+    if (t.type === 'receita') {
+      income += c
+      if (recurringIds.has(t.id)) incomeRecurring += c
+      add(incMap, t.category, c)
+    } else {
+      gross += c
+      expenseTxs.push(t)
+      add(catMap, t.category, c)
+      if (recurringIds.has(t.id)) fixed += c
+      else if ((t.installment_total ?? 0) > 1) installments += c
+    }
+  }
+
+  const expenses = Math.max(0, gross - refunds)
+  const variable = Math.max(0, expenses - fixed - installments)
+
+  // Média dos até 3 meses anteriores COM movimento
+  const byMonth = groupByMonth(txs)
+  const prevMaps: Map<string, number>[] = []
+  for (let i = 1; i <= 3; i++) {
+    const prev = byMonth.get(addMonths(month, -i))
+    if (prev && totalsOf(prev).moved) prevMaps.push(categoryNet(prev))
+  }
+
+  const positive = Array.from(catMap.entries()).filter(([, v]) => v.cents > 0)
+  const catTotal = positive.reduce((s, [, v]) => s + v.cents, 0)
+  const byCategory: CategoryTotal[] = positive
+    .map(([name, v]) => {
+      let average3m: number | null = null
+      let deltaPct: number | null = null
+      if (prevMaps.length > 0) {
+        const avgCents = Math.round(prevMaps.reduce((s, m) => s + (m.get(name) ?? 0), 0) / prevMaps.length)
+        average3m = fromCents(avgCents)
+        if (avgCents > 0) deltaPct = r1(((v.cents - avgCents) / avgCents) * 100)
+      }
+      return {
+        name,
+        amount: fromCents(v.cents),
+        pct: catTotal > 0 ? r1((v.cents / catTotal) * 100) : 0,
+        count: v.count,
+        average3m,
+        deltaPct,
+      }
+    })
+    .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name))
+
+  const incomeByCategory = Array.from(incMap.entries())
+    .map(([name, v]) => ({
+      name,
+      amount: fromCents(v.cents),
+      pct: income > 0 ? r1((v.cents / income) * 100) : 0,
+      count: v.count,
+    }))
+    .sort((a, b) => b.amount - a.amount)
+
+  const excluded: ExcludedBucket[] = Array.from(excl.entries())
+    .map(([nature, v]) => ({
+      nature: nature as ExcludedBucket['nature'],
+      total: fromCents(v.cents),
+      count: v.count,
+    }))
+    .sort((a, b) => b.total - a.total)
+
+  const topExpenses = [...expenseTxs]
+    .sort((a, b) => toCents(b.amount) - toCents(a.amount) || a.date.localeCompare(b.date))
+    .slice(0, 10)
+
+  const cur = monthKey(today)
+  const days = month === cur ? Number(today.slice(8, 10)) : month < cur ? daysInMonth(month) : 0
+
+  return {
+    month,
+    income: fromCents(income),
+    expenses: fromCents(expenses),
+    leftover: fromCents(income - expenses),
+    savingsRate: income > 0 ? r1(((income - expenses) / income) * 100) : null,
+    incomeRecurring: fromCents(incomeRecurring),
+    incomeExtra: fromCents(income - incomeRecurring),
+    expensesFixed: fromCents(fixed),
+    expensesInstallments: fromCents(installments),
+    expensesVariable: fromCents(variable),
+    byCategory,
+    incomeByCategory,
+    topExpenses,
+    dailyAverage: days > 0 ? fromCents(Math.round(expenses / days)) : 0,
+    transactionsCount: counted,
+    excluded,
+    refunds: fromCents(refunds),
+    scheduled: { amount: fromCents(scheduledCents), count: scheduledCount },
+  }
+}
+
+// Do mês mais antigo ao mais novo, incluindo meses zerados
+export function monthHistory(txs: Transaction[], endMonth: string, months: number): MonthPoint[] {
+  const byMonth = groupByMonth(txs)
+  const out: MonthPoint[] = []
+  for (let i = months - 1; i >= 0; i--) {
+    const m = addMonths(endMonth, -i)
+    const { income, expenses } = totalsOf(byMonth.get(m) ?? [])
+    out.push({
+      month: m,
+      income: fromCents(income),
+      expenses: fromCents(expenses),
+      leftover: fromCents(income - expenses),
+    })
+  }
+  return out
+}
+
+// Média da sobra dos últimos N meses FECHADOS com movimento (o mês corrente não entra)
+export function savingsCapacity(txs: Transaction[], today: string = todayBR(), months = 3): number {
+  const byMonth = groupByMonth(txs)
+  const all = Array.from(byMonth.keys()).sort()
+  if (all.length === 0 || months <= 0) return 0
+  const earliest = all[0]
+  const leftovers: number[] = []
+  let m = addMonths(monthKey(today), -1)
+  while (m >= earliest && leftovers.length < months) {
+    const t = totalsOf(byMonth.get(m) ?? [])
+    if (t.moved && (t.income > 0 || t.expenses > 0)) leftovers.push(t.income - t.expenses)
+    m = addMonths(m, -1)
+  }
+  if (leftovers.length === 0) return 0
+  const avg = Math.round(leftovers.reduce((s, x) => s + x, 0) / leftovers.length)
+  return fromCents(Math.max(0, avg))
+}
