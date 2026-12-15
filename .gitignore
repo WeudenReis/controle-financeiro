@@ -13,3 +13,4 @@ build/
 test-results/
 playwright-report/
 tsconfig.tsbuildinfo
+.next-simulado/
