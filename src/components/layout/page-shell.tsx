@@ -1,36 +1,24 @@
-'use client'
+import { cn } from '@/lib/utils'
 
-import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
-import { ReactNode } from 'react'
-
-interface Props {
+interface PageShellProps {
   title: string
-  icon?: ReactNode
-  backHref?: string
-  children: ReactNode
+  // ação principal: à direita do título no computador; no celular fica de fora (o "+" da barra de baixo registra)
+  action?: React.ReactNode
+  // true = mostra a ação também no celular, numa linha própria
+  actionOnMobile?: boolean
+  children: React.ReactNode
 }
 
-export default function PageShell({ title, icon, backHref, children }: Props) {
+// Cabeçalho de página igual para todas as telas. No celular o título vai na barra de cima.
+export function PageShell({ title, action, actionOnMobile = false, children }: PageShellProps) {
+  const showHeaderOnMobile = !!action && actionOnMobile
   return (
-    <div className="page-bg min-h-screen">
-      {/* Header da página */}
-      <div className="glass-header sticky top-0 z-30 px-5 py-4">
-        <div className="max-w-2xl mx-auto flex items-center gap-3">
-          {backHref && (
-            <Link href={backHref} className="p-2 rounded-xl hover:bg-white/50 dark:hover:bg-white/5 transition text-muted-foreground">
-              <ArrowLeft size={18} />
-            </Link>
-          )}
-          {icon && <div className="flex-shrink-0">{icon}</div>}
-          <h1 className="text-lg font-bold text-foreground">{title}</h1>
-        </div>
+    <div>
+      <div className={cn('flex items-center justify-between gap-4 lg:mb-6', showHeaderOnMobile ? 'mb-4' : 'max-lg:mb-0')}>
+        <h1 className="p-title max-lg:sr-only">{title}</h1>
+        {action && <div className={cn('ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:[&>button:not(:only-child)]:flex-1 max-sm:[&>button:not(:only-child)]:px-3', actionOnMobile ? 'max-sm:w-full' : 'max-lg:hidden')}>{action}</div>}
       </div>
-
-      {/* Conteúdo */}
-      <div className="max-w-2xl mx-auto px-4 pt-5">
-        {children}
-      </div>
+      {children}
     </div>
   )
 }

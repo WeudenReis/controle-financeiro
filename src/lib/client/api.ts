@@ -1,0 +1,177 @@
+// Chamadas à API do Poupi, tipadas. Erro do servidor ({ error }) vira ApiError com a mensagem em português.
+// 401 manda para /entrar (a sessão venceu).
+import { prettyBankText } from '@/lib/domain/bank-description'
+import type {
+  ActivityEntry,
+  Board,
+  BoardCard,
+  BoardColumn,
+  Budget,
+  Category,
+  Goal,
+  GoalContribution,
+  GoalInput,
+  RecurrenceOverride,
+  Settings,
+  Wallet,
+  WalletInput,
+  Snapshot,
+  SyncSummary,
+  Transaction,
+  TransactionInput,
+  TransactionNature,
+  TransactionPatch,
+  TransactionType,
+  CardLabel,
+} from '@/types/finance'
+
+export class ApiError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+
+function goToLogin() {
+  if (typeof window === 'undefined') return
+  if (window.location.pathname.startsWith('/entrar')) return
+  const next = window.location.pathname + window.location.search
+  window.location.href = `/entrar?next=${encodeURIComponent(next)}`
+}
+
+async function request<T>(method: Method, url: string, body?: unknown): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(url, {
+      method,
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: 'no-store',
+    })
+  } catch {
+    throw new ApiError('Sem conexão com o servidor. Confira a internet e tente de novo.', 0)
+  }
+  if (res.status === 401) {
+    goToLogin()
+    throw new ApiError('Sessão vencida. Entre de novo.', 401)
+  }
+  const data: unknown = await res.json().catch(() => null)
+  if (!res.ok) {
+    const msg = data && typeof data === 'object' && 'error' in data && typeof (data as { error: unknown }).error === 'string' ? (data as { error: string }).error : null
+    throw new ApiError(msg ?? 'Não foi possível concluir. Tente de novo.', res.status)
+  }
+  return data as T
+}
+
+const get = <T>(url: string) => request<T>('GET', url)
+const post = <T>(url: string, body?: unknown) => request<T>('POST', url, body ?? {})
+const patch = <T>(url: string, body: unknown) => request<T>('PATCH', url, body)
+const put = <T>(url: string, body: unknown) => request<T>('PUT', url, body)
+const del = <T = { ok: true }>(url: string) => request<T>('DELETE', url)
+
+export interface GoalPatch {
+  name?: string
+  target?: number
+  deadline?: string | null
+  icon?: string
+  archived?: boolean
+}
+
+export interface CardInput {
+  column_id: string
+  title: string
+  notes?: string | null
+  amount?: number | null
+  due_date?: string | null
+  label?: CardLabel | null
+  goal_id?: string | null
+}
+
+export type CardPatch = Partial<Omit<BoardCard, 'id' | 'created_at' | 'updated_at'>>
+
+export const api = {
+  snapshot: {
+    // o texto de máquina do banco ("DEBITO AUTOMATICO VIVO FIBRA") vira texto de gente uma vez só, aqui
+    get: async () => {
+      const snap = await get<Snapshot>('/api/snapshot')
+      for (const t of snap.transactions) if (t.source === 'pluggy') t.description = prettyBankText(t.description)
+      return snap
+    },
+  },
+  rev: { get: () => get<{ rev: number }>('/api/rev') },
+  activity: {
+    list: (opts: { limit?: number; before?: string; page?: number; q?: string; from?: string | null; to?: string | null; entities?: string[] } = {}) => {
+      const q = new URLSearchParams()
+      if (opts.limit) q.set('limit', String(opts.limit))
+      if (opts.before) q.set('before', opts.before)
+      if (opts.page) q.set('page', String(opts.page))
+      if (opts.q?.trim()) q.set('q', opts.q.trim())
+      if (opts.from) q.set('from', opts.from)
+      if (opts.to) q.set('to', opts.to)
+      if (opts.entities?.length) q.set('entities', opts.entities.join(','))
+      const qs = q.toString()
+      return get<{ entries: ActivityEntry[]; total: number }>(`/api/activity${qs ? `?${qs}` : ''}`)
+    },
+  },
+  gate: {
+    login: (password: string) => post<{ ok: true }>('/api/gate', { password }),
+    logout: () => post<{ ok: true }>('/api/gate/logout'),
+  },
+  transactions: {
+    create: (input: TransactionInput) => post<Transaction>('/api/transactions', input),
+    update: (id: string, p: TransactionPatch) => patch<Transaction>(`/api/transactions/${id}`, p),
+    remove: (id: string) => del(`/api/transactions/${id}`),
+    categorize: (id: string, input: { category?: string; nature?: TransactionNature; apply_to_similar: boolean }) =>
+      post<{ updated: number }>(`/api/transactions/${id}/categorize`, input),
+  },
+  categories: {
+    create: (input: { name: string; type: TransactionType; icon?: string }) => post<Category>('/api/categories', input),
+    update: (id: string, p: { name?: string; icon?: string }) => patch<Category>(`/api/categories/${id}`, p),
+    remove: (id: string) => del(`/api/categories/${id}`),
+  },
+  budgets: {
+    set: (category: string, limit: number) => put<Budget>('/api/budgets', { category, limit }),
+  },
+  settings: {
+    save: (s: Settings) => put<Settings>('/api/settings', s),
+  },
+  recurrences: {
+    set: (input: { key: string; decision: 'sim' | 'nao' | null; label?: string | null }) =>
+      put<RecurrenceOverride | { key: string; decision: null; label: null }>('/api/recurrences', input),
+  },
+  goals: {
+    create: (input: GoalInput) => post<Goal>('/api/goals', input),
+    update: (id: string, p: GoalPatch) => patch<Goal>(`/api/goals/${id}`, p),
+    remove: (id: string) => del(`/api/goals/${id}`),
+    addContribution: (id: string, input: { amount: number; date?: string; note?: string | null }) =>
+      post<GoalContribution>(`/api/goals/${id}/contributions`, input),
+    removeContribution: (id: string, cid: string) => del(`/api/goals/${id}/contributions/${cid}`),
+  },
+  boards: {
+    create: (name: string) => post<Board>('/api/boards', { name }),
+    update: (id: string, p: { name?: string; position?: number }) => patch<Board>(`/api/boards/${id}`, p),
+    remove: (id: string) => del(`/api/boards/${id}`),
+    createColumn: (boardId: string, name: string) => post<BoardColumn>(`/api/boards/${boardId}/columns`, { name }),
+    updateColumn: (id: string, p: { name?: string; position?: number }) => patch<BoardColumn>(`/api/board-columns/${id}`, p),
+    removeColumn: (id: string) => del(`/api/board-columns/${id}`),
+    createCard: (input: CardInput) => post<BoardCard>('/api/board-cards', input),
+    updateCard: (id: string, p: CardPatch) => patch<BoardCard>(`/api/board-cards/${id}`, p),
+    removeCard: (id: string) => del(`/api/board-cards/${id}`),
+  },
+  wallets: {
+    create: (input: WalletInput) => post<Wallet>('/api/wallets', input),
+    update: (id: string, p: { name?: string; balance?: number }) => patch<Wallet>(`/api/wallets/${id}`, p),
+    remove: (id: string) => del(`/api/wallets/${id}`),
+    checkin: (id: string, input: { balance: number; category?: string }) => post<{ wallet: Wallet; transaction: Transaction | null }>(`/api/wallets/${id}/checkin`, input),
+  },
+  openFinance: {
+    connectToken: (itemId?: string) => post<{ accessToken: string }>('/api/open-finance/connect-token', itemId ? { itemId } : {}),
+    registerItem: (itemId: string, name: string) => post<SyncSummary>('/api/open-finance/items', { itemId, name }),
+    removeItem: (itemId: string, purge = false) => del(`/api/open-finance/items/${encodeURIComponent(itemId)}${purge ? '?purge=1' : ''}`),
+    sync: (opts: { force?: boolean; refresh?: boolean } = {}) => post<SyncSummary>('/api/open-finance/sync', opts),
+  },
+}

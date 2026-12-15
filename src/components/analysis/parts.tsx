@@ -1,0 +1,188 @@
+'use client'
+
+import { ArrowUDownLeft, ArrowsLeftRight, CalendarBlank, CheckCircle, CreditCard, EyeSlash, Info, PiggyBank, Warning } from '@phosphor-icons/react'
+import type { Category, Transaction } from '@/types/finance'
+import { CategoryTile } from '@/components/transactions/tx-parts'
+import { Money } from '@/components/ui/money'
+import { monthName, shortDate } from '@/lib/client/format'
+import { formatBRL } from '@/lib/domain/money'
+import type { Insight, MonthSummary } from '@/lib/domain/types'
+import { cn } from '@/lib/utils'
+
+// ───────────── Recebido ─────────────
+
+export function IncomeBlock({ month, sum, categories }: { month: string; sum: MonthSummary; categories: Category[] }) {
+  if (sum.income <= 0) return <p className="py-3 text-base text-p-ink-2">Nenhuma entrada em {monthName(month)} ainda.</p>
+  const fixedFrac = sum.income > 0 ? (sum.incomeRecurring / sum.income) * 100 : 0
+  return (
+    <div>
+      <Money value={sum.income} className="p-money-s block" />
+      <div className="mt-4 flex h-3 gap-0.5 overflow-hidden rounded-pill" role="img" aria-label={`Do total recebido, ${Math.round(fixedFrac)}% é salário e fixos e ${Math.round(100 - fixedFrac)}% é ganho extra`}>
+        {sum.incomeRecurring > 0 && <span className="h-full bg-p-brand" style={{ width: `${fixedFrac}%` }} />}
+        {sum.incomeExtra > 0 && <span className="h-full bg-p-info" style={{ width: `${100 - fixedFrac}%` }} />}
+      </div>
+      <dl className="mt-3 flex flex-col gap-2 text-base">
+        <div className="flex items-center justify-between gap-3">
+          <dt className="flex items-center gap-2">
+            <span className="h-3 w-3 shrink-0 rounded-sm bg-p-brand" aria-hidden />
+            Salário e fixos
+          </dt>
+          <dd><Money value={sum.incomeRecurring} className="font-medium" /></dd>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <dt className="flex items-center gap-2">
+            <span className="h-3 w-3 shrink-0 rounded-sm bg-p-info" aria-hidden />
+            Ganho extra
+          </dt>
+          <dd><Money value={sum.incomeExtra} className="font-medium" /></dd>
+        </div>
+      </dl>
+      <ul className="p-divide mt-4 border-t border-p-line">
+        {sum.incomeByCategory.map((c) => (
+          <li key={c.name} className="flex items-center gap-3 py-2.5">
+            <CategoryTile icon={categories.find((k) => k.name === c.name && k.type === 'receita')?.icon} size={32} />
+            <span className="min-w-0 flex-1 truncate text-base">{c.name}</span>
+            <span className="shrink-0 text-base tabular-nums">
+              <Money value={c.amount} className="font-medium" />
+              <span className="ml-2 inline-block w-9 text-right text-sm normal-nums text-p-ink-2">{Math.round(c.pct)}%</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+// ───────────── Fixos, parcelas e variáveis ─────────────
+
+export function Composition({ sum }: { sum: MonthSummary }) {
+  const parts = [
+    { key: 'fixos', label: 'Fixos', value: sum.expensesFixed, swatch: 'bg-p-brand' },
+    { key: 'parcelas', label: 'Parcelas', value: sum.expensesInstallments, swatch: 'bg-p-info' },
+    { key: 'variaveis', label: 'Variáveis', value: sum.expensesVariable, swatch: 'bg-p-field' },
+  ]
+  const total = parts.reduce((s, p) => s + p.value, 0)
+  const committed = sum.expensesFixed + sum.expensesInstallments
+  const pctOfIncome = sum.income > 0 ? Math.round((committed / sum.income) * 100) : null
+  return (
+    <div>
+      <div
+        className="flex h-4 gap-0.5 overflow-hidden rounded-pill"
+        role="img"
+        aria-label={parts.map((p) => `${p.label} ${formatBRL(p.value)}`).join(', ')}
+      >
+        {parts
+          .filter((p) => p.value > 0)
+          .map((p) => (
+            <span key={p.key} className={cn('h-full', p.swatch)} style={{ width: `${(p.value / total) * 100}%`, minWidth: 6 }} />
+          ))}
+      </div>
+      <dl className="mt-4 flex flex-col gap-2.5 text-base">
+        {parts.map((p) => (
+          <div key={p.key} className="flex items-center justify-between gap-3">
+            <dt className="flex items-center gap-2">
+              <span className={cn('h-3 w-3 shrink-0 rounded-sm', p.swatch)} aria-hidden />
+              {p.label}
+            </dt>
+            <dd className="tabular-nums">
+              <Money value={p.value} className="font-medium" />
+              <span className="ml-2 inline-block w-9 text-right text-sm normal-nums text-p-ink-2">{total > 0 ? Math.round((p.value / total) * 100) : 0}%</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {pctOfIncome !== null && committed > 0 && (
+        <p className="mt-4 border-t border-p-line pt-3 text-base text-p-ink-2">
+          <strong className="font-semibold text-p-ink">{pctOfIncome}%</strong> do que você recebeu já está comprometido com fixos e parcelas.
+        </p>
+      )}
+    </div>
+  )
+}
+
+// ───────────── O que não entrou na conta ─────────────
+
+const NATURE_TEXT: Record<string, { icon: typeof ArrowsLeftRight; text: string }> = {
+  transferencia: { icon: ArrowsLeftRight, text: 'em transferências entre suas contas' },
+  fatura: { icon: CreditCard, text: 'em pagamento de fatura: as compras do cartão já estão contadas' },
+  investimento: { icon: PiggyBank, text: 'em investimentos, entre aplicações e resgates' },
+  ignorada: { icon: EyeSlash, text: 'em lançamentos que você mandou ignorar' },
+}
+
+export function ExcludedBlock({ month, sum, isCurrent }: { month: string; sum: MonthSummary; isCurrent: boolean }) {
+  const rows: Array<{ key: string; icon: typeof ArrowsLeftRight; amount: number; text: string }> = []
+  for (const b of sum.excluded) {
+    const t = NATURE_TEXT[b.nature]
+    if (t && b.total > 0) rows.push({ key: b.nature, icon: t.icon, amount: b.total, text: t.text })
+  }
+  if (sum.refunds > 0) rows.push({ key: 'estorno', icon: ArrowUDownLeft, amount: sum.refunds, text: 'em estornos, já abatidos dos gastos' })
+  if (sum.scheduled.amount > 0)
+    rows.push({
+      key: 'agendado',
+      icon: CalendarBlank,
+      amount: sum.scheduled.amount,
+      text: `agendados para ${isCurrent ? 'este mês' : monthName(month)}: só contam como gasto quando forem pagos`,
+    })
+  if (rows.length === 0) return null
+  return (
+    <ul className="flex flex-col gap-3 pt-1">
+      {rows.map((r) => (
+        <li key={r.key} className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl bg-p-surface-2 text-p-ink">
+            <r.icon size={18} aria-hidden />
+          </span>
+          <p className="min-w-0 flex-1 pt-1 text-base text-p-ink-2">
+            <Money value={r.amount} className="font-semibold text-p-ink" /> {r.text}
+          </p>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function hasExcluded(sum: MonthSummary): boolean {
+  return sum.refunds > 0 || sum.scheduled.amount > 0 || sum.excluded.some((b) => b.total > 0 && NATURE_TEXT[b.nature])
+}
+
+// ───────────── Vale olhar ─────────────
+
+export function InsightList({ items }: { items: Insight[] }) {
+  return (
+    <ul className="flex flex-col gap-4 pt-1">
+      {items.map((a) => (
+        <li key={a.id} className="flex gap-3">
+          <span className={a.tone === 'atencao' ? 'text-p-warn' : a.tone === 'bom' ? 'text-p-in' : 'text-p-info'}>
+            {a.tone === 'atencao' ? <Warning size={22} weight="fill" aria-hidden /> : a.tone === 'bom' ? <CheckCircle size={22} weight="fill" aria-hidden /> : <Info size={22} weight="fill" aria-hidden />}
+          </span>
+          <div className="min-w-0">
+            <p className="text-base font-semibold">{a.title}</p>
+            <p className="text-base text-p-ink-2">{a.text}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// ───────────── Maiores gastos ─────────────
+
+export function TopExpenses({ items, onOpen }: { items: Transaction[]; onOpen: (id: string) => void }) {
+  return (
+    <ul className="p-divide -mx-2">
+      {items.map((t) => (
+        <li key={t.id}>
+          <button type="button" onClick={() => onOpen(t.id)} className="flex min-h-[56px] w-full items-center gap-3 rounded-ctl px-2 py-2 text-left transition-colors hover:bg-p-surface-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-base font-medium">{t.description}</span>
+              <span className="flex gap-3 text-sm text-p-ink-2">
+                <span>{shortDate(t.date)}</span>
+                <span className="truncate">{t.category}</span>
+              </span>
+            </span>
+            <Money value={t.amount} className="shrink-0 text-base font-medium" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}

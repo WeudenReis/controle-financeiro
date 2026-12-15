@@ -1,0 +1,73 @@
+import { CaretUp } from '@phosphor-icons/react/dist/ssr'
+import { daysInMonth } from '@/lib/domain/dates'
+import type { MonthSummary } from '@/lib/domain/types'
+import { Money } from '@/components/ui/money'
+import { monthName } from '@/lib/client/format'
+import { formatBRL } from '@/lib/domain/money'
+import { cn } from '@/lib/utils'
+
+// A barra do mês (design.md): a sobra em serifa grande, a faixa gastou/recebeu com o marcador de hoje
+// e uma frase. Gastou mais que recebeu: a faixa passa da borda em --p-out.
+// `today` só marca o dia quando o mês mostrado é o mês de hoje.
+export function MonthBar({ month, summary, today, note }: { month: string; summary: MonthSummary; today: string; note?: string }) {
+  const { income, expenses, leftover } = summary
+  const over = expenses > income
+  const scale = Math.max(income, expenses, 0.01)
+  const incomeFrac = income / scale
+  const keptFrac = Math.min(expenses, income) / scale
+  const overFrac = over ? (expenses - income) / scale : 0
+
+  const isCurrent = today.slice(0, 7) === month
+  const dim = daysInMonth(month)
+  const day = Number(today.slice(8, 10))
+  const markerPct = isCurrent && income > 0 ? (day / dim) * incomeFrac * 100 : null
+  const align = markerPct === null ? 'center' : markerPct < 14 ? 'start' : markerPct > 86 ? 'end' : 'center'
+
+  const verb = leftover >= 0 ? 'Sobrou' : 'Faltaram'
+  const phrase =
+    income > 0
+      ? `gastou ${formatBRL(expenses)} de ${formatBRL(income)} recebidos`
+      : expenses > 0
+        ? `gastou ${formatBRL(expenses)} e ainda não recebeu nada`
+        : 'ainda sem movimento neste mês'
+
+  return (
+    <section className="p-card p-4 lg:p-6" aria-label={`Resumo de ${monthName(month)}`}>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="text-lg text-p-ink-2">{verb}</span>
+        <Money value={Math.abs(leftover)} tone={leftover < 0 ? 'out' : 'none'} className="p-money-l" />
+        <span className="text-lg text-p-ink-2">em {monthName(month)}</span>
+      </div>
+
+      <div className="mt-6">
+        <div className="relative">
+          <div
+            role="img"
+            aria-label={`${phrase}${isCurrent ? `, hoje é dia ${day} de ${dim}` : ''}`}
+            className="flex h-3.5 overflow-hidden rounded-pill bg-p-surface-2"
+          >
+            <div className="h-full bg-p-brand" style={{ width: `${keptFrac * 100}%` }} />
+            {over && <div className="h-full bg-p-out" style={{ width: `${overFrac * 100}%` }} />}
+          </div>
+          {markerPct !== null && (
+            <span aria-hidden className="absolute -bottom-1 -top-1 w-[3px] -translate-x-1/2 rounded-pill bg-p-ink ring-2 ring-p-surface" style={{ left: `${markerPct}%` }} />
+          )}
+        </div>
+        {markerPct !== null && (
+          <div className="relative mt-3 h-5" aria-hidden>
+            <span
+              className={cn('absolute top-0 flex items-center gap-0.5 whitespace-nowrap text-sm text-p-ink-2', align === 'center' && '-translate-x-1/2', align === 'end' && '-translate-x-full')}
+              style={{ left: `${markerPct}%` }}
+            >
+              <CaretUp size={12} weight="fill" />
+              hoje, dia {day}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <p className={cn('text-base text-p-ink-2', markerPct === null ? 'mt-3' : 'mt-1')}>{phrase.charAt(0).toUpperCase() + phrase.slice(1)}</p>
+      {note && <p className="mt-1 text-base text-p-ink-2">{note}</p>}
+    </section>
+  )
+}
