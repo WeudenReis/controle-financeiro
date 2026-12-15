@@ -1,12 +1,11 @@
-import { PageShell } from '@/components/layout/page-shell'
-import { EmptyState } from '@/components/ui/empty-state'
+import { Suspense } from 'react'
+import { AnalysisView } from './analysis-view'
 
-export default function Page() {
+export default function AnalysisPage() {
+  // useSearchParams (o mês fica na URL) pede uma fronteira de Suspense
   return (
-    <PageShell title="Análise">
-      <div className="p-card">
-        <EmptyState icon="ChartLineUp" title="Em construção" text="Esta tela está sendo feita e chega em breve." />
-      </div>
-    </PageShell>
+    <Suspense fallback={null}>
+      <AnalysisView />
+    </Suspense>
   )
 }
