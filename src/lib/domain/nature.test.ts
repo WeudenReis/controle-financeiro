@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyNature, countsAsExpense, countsAsIncome, type NatureInput } from './nature'
+import { categoryFromDescription, classifyNature, countsAsExpense, countsAsIncome, type NatureInput } from './nature'
 
 const base: NatureInput = { description: 'X', type: 'despesa', accountType: 'BANK', hasCreditAccount: true }
 const c = (p: Partial<NatureInput>) => classifyNature({ ...base, ...p })
@@ -42,5 +42,37 @@ describe('classifyNature', () => {
     expect(countsAsExpense({ nature: 'comum', type: 'despesa', status: 'pendente' })).toBe(true)
     expect(countsAsExpense({ nature: 'comum', type: 'despesa', status: 'agendado' })).toBe(false)
     expect(countsAsExpense({ nature: 'fatura', type: 'despesa', status: 'pago' })).toBe(false)
+  })
+})
+
+describe('textos reais do cartão e das faturas', () => {
+  const nu = { hasCreditAccount: true, creditBanks: ['Nubank'] }
+  const cartao = (description: string, type: 'receita' | 'despesa') => classifyNature({ description, type, accountType: 'CREDIT', ...nu })
+  const conta = (description: string, type: 'receita' | 'despesa', pluggyCategory?: string) =>
+    classifyNature({ description, type, accountType: 'BANK', pluggyCategory, ...nu })
+
+  it('rotativo, atraso e parcelamento da fatura são a mesma dívida mudando de nome', () => {
+    for (const d of ['Saldo em rotativo', 'Saldo em atraso', 'Parcelamento de Fatura']) expect(cartao(d, 'despesa')).toBe('fatura')
+    for (const d of ['Crédito de rotativo', 'Crédito de atraso', 'Crédito de parcelamento', 'Encerramento de dívida']) expect(cartao(d, 'receita')).toBe('fatura')
+  })
+  it('juros, multa e IOF são gasto, na categoria própria', () => {
+    for (const d of ['Juros de rotativo', 'Multa de atraso', 'IOF de atraso', 'Juros de atraso de pagamento de pix']) {
+      expect(cartao(d, 'despesa')).toBe('comum')
+      expect(categoryFromDescription(d, 'despesa')).toBe('Juros e multas')
+    }
+  })
+  it('estorno de compra continua estorno', () => {
+    expect(cartao('Estorno de "Loja Qualquer"', 'receita')).toBe('estorno')
+  })
+  it('fatura do cartão conectado não conta; de outro cartão conta, seja qual for a categoria da Pluggy', () => {
+    expect(conta('PIX - ENVIADO 14/12 10:00 NU PAGAMENTOS S/A', 'despesa', 'Investments')).toBe('fatura')
+    expect(conta('Pagamento de fatura', 'despesa')).toBe('fatura')
+    for (const cat of ['Credit card payment', 'Investments', 'Transfers']) {
+      expect(conta('PAG BOLETO      ADM CARTAO DE CRED LOJA AZUL LTDA', 'despesa', cat)).toBe('comum')
+    }
+    expect(categoryFromDescription('PAG BOLETO ADM CARTAO DE CRED LOJA AZUL LTDA', 'despesa')).toBe('Cartão de crédito')
+  })
+  it('Pix rejeitado que voltou não é renda', () => {
+    expect(conta('PIX - REJEITADO 10/12 Erro. Tempo excedido', 'receita', 'Transfer - PIX')).toBe('estorno')
   })
 })

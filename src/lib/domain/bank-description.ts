@@ -2,10 +2,15 @@
 // aqui só com nomes inventados):
 //   Banco do Brasil: "Pix - Enviado 14/12 12:44 MARIA APARECIDA S", "Pix - Recebido 13/12 20:12 00011122233344 Jo"
 //   Nubank:          "Transferência enviada pelo Pix|Maria Aparecida", "Transferência Recebida|JOAO P SILVA"
+import { diffDays } from './dates'
 import { fold } from './normalize'
 
 const PIX_BB = /^pix\s*-\s*(enviado|recebido)\s*(?:\d{1,2}\/\d{1,2})?\s*(?:\d{1,2}:\d{2})?\s*(.*)$/i
 const TRANSF_NU = /^transfer[êe]ncia\s+(enviada|recebida)(\s+pelo\s+pix)?\s*\|\s*(.*)$/i
+// Banco do Brasil: "TRANSF RECEBIDA 05/12 EMPRESA LTDA", "Transferência recebida 05/12 08:00 EMPRESA LTDA"
+const TRANSF_BB = /^transf(?:er[êe]ncia)?\.?\s+(enviada|recebida)()\s*(?:\d{1,2}\/\d{1,2})?\s*(?:\d{1,2}:\d{2})?\s+([^|]+)$/i
+const BOLETO = /^(?:pag|pagamento)(?:\s+de)?\s+boleto\s+(.+)$/i
+const SIGLAS = new Set(['ltda', 's/a', 'sa', 'me', 'epp', 'eireli'])
 const PARTICULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e'])
 
 interface Parsed {
@@ -18,7 +23,7 @@ interface Parsed {
 function parse(raw: string): Parsed | null {
   const text = String(raw ?? '').replace(/\s+/g, ' ').trim()
   const bb = PIX_BB.exec(text)
-  const nu = bb ? null : TRANSF_NU.exec(text)
+  const nu = bb ? null : TRANSF_NU.exec(text) || TRANSF_BB.exec(text)
   if (!bb && !nu) return null
   let rest = (bb ? bb[2] : nu![3]) || ''
   // documento de quem mandou (o BB completa com zeros à esquerda e corta o nome)
@@ -36,7 +41,7 @@ function titleCase(s: string): string {
   return s
     .toLocaleLowerCase('pt-BR')
     .split(' ')
-    .map((w, i) => (i > 0 && PARTICULAS.has(w) ? w : w.charAt(0).toLocaleUpperCase('pt-BR') + w.slice(1)))
+    .map((w, i) => (SIGLAS.has(w) ? w.toUpperCase() : i > 0 && PARTICULAS.has(w) ? w : w.charAt(0).toLocaleUpperCase('pt-BR') + w.slice(1)))
     .join(' ')
 }
 
@@ -44,7 +49,11 @@ function titleCase(s: string): string {
 // De documento só aparece o final (é dado de outra pessoa).
 export function cleanBankDescription(raw: string): string {
   const p = parse(raw)
-  if (!p) return String(raw ?? '').replace(/\s+/g, ' ').trim()
+  if (!p) {
+    const text = String(raw ?? '').replace(/\s+/g, ' ').trim()
+    const boleto = BOLETO.exec(text)
+    return boleto ? `Boleto ${titleCase(boleto[1])}` : text
+  }
   const who = p.name.length >= 3 ? titleCase(p.name) : p.document ? `documento final ${p.document.slice(-4)}` : ''
   const kind = p.pix ? 'Pix' : 'Transferência'
   if (!who) return `${kind} ${p.pix ? (p.out ? 'enviado' : 'recebido') : p.out ? 'enviada' : 'recebida'}`
@@ -71,6 +80,33 @@ function sameName(candidate: string, owner: string): boolean {
     pos = i + 1
   }
   return true
+}
+
+// No cartão, o "Pix no crédito" aparece só com o nome de quem recebeu
+export function isOwnName(description: string, owner: OwnerIdentity): boolean {
+  return owner.names.some((n) => sameName(description, n))
+}
+
+interface FundedLike {
+  description: string
+  type: 'receita' | 'despesa'
+  amount_cents: number
+  date: string
+}
+
+// "Pix no crédito" do Nubank gera três linhas: a compra no cartão (com a taxa), o valor entrando na
+// conta e o Pix saindo. O gasto é a compra no cartão; a saída da conta não pode contar de novo.
+// Devolve os lançamentos de saída que foram pagos com o cartão.
+export function creditFundedOutflows<T extends FundedLike>(txs: T[]): Set<T> {
+  const used = new Set<T>()
+  for (const t of txs) {
+    if (t.type !== 'receita' || !/^VALOR ADICIONADO .*CARTAO DE CREDITO/.test(fold(t.description))) continue
+    const out = txs
+      .filter((x) => x.type === 'despesa' && x.amount_cents === t.amount_cents && !used.has(x) && Math.abs(diffDays(x.date, t.date)) <= 1)
+      .sort((a, b) => Math.abs(diffDays(a.date, t.date)) - Math.abs(diffDays(b.date, t.date)))[0]
+    if (out) used.add(out)
+  }
+  return used
 }
 
 // Dinheiro indo de uma conta do dono para outra conta do dono

@@ -249,6 +249,7 @@ export function criarPluggySimulado(opcoes = {}) {
     loginError: new Set(),   // itemIds com consentimento vencido
     semPendentes: false,     // true = os pendentes "somem" (viraram outra coisa no banco)
     extras: [],              // transações acrescentadas por teste
+    reconectado: null,       // { de, para }: banco reconectado com itemId e ids novos (o antigo fica vencido)
     chamadas: {},            // contagem por rota
   }
   let dados = gerarDados(estado.hoje)
@@ -265,8 +266,16 @@ export function criarPluggySimulado(opcoes = {}) {
     try { return JSON.parse(Buffer.concat(partes).toString('utf8')) } catch { return {} }
   }
 
+  // traduz os ids de um banco reconectado para os originais (os novos terminam em "-novo")
+  const origem = (id) => (estado.reconectado && id === estado.reconectado.para ? estado.reconectado.de : id)
+  const contasDe = (id) => {
+    const lista = CONTAS[origem(id)] || []
+    return origem(id) === id ? lista : lista.map((a) => ({ ...a, id: `${a.id}-novo` }))
+  }
+
   function item(id) {
-    if (!CONTAS[id]) return null
+    if (!CONTAS[origem(id)]) return null
+    if (estado.reconectado?.de === id) estado.loginError.add(id)
     return {
       id,
       status: estado.loginError.has(id) ? 'LOGIN_ERROR' : 'UPDATED',
@@ -278,7 +287,7 @@ export function criarPluggySimulado(opcoes = {}) {
   }
 
   function conta(a, itemId) {
-    const base = { ...a, itemId, balance: dados.saldos[a.id] ?? 0, currencyCode: 'BRL', owner: 'TITULAR SIMULADO' }
+    const base = { ...a, itemId, balance: dados.saldos[a.id.replace(/-novo$/, '')] ?? 0, currencyCode: 'BRL', owner: 'TITULAR SIMULADO' }
     if (a.type === 'CREDIT') {
       base.creditData = { brand: 'MASTERCARD', level: 'GOLD', creditLimit: 8000, availableCreditLimit: c2(8000 - base.balance), balanceCloseDate: null, balanceDueDate: null }
       base.bankData = null
@@ -301,11 +310,12 @@ export function criarPluggySimulado(opcoes = {}) {
       if (url.pathname === '/_controle') {
         if (req.method === 'POST') {
           const c = await lerCorpo(req)
-          if (c.reset) { estado.loginError.clear(); estado.semPendentes = false; estado.extras = []; estado.chamadas = {}; dados = gerarDados(estado.hoje) }
+          if (c.reset) { estado.loginError.clear(); estado.semPendentes = false; estado.reconectado = null; estado.extras = []; estado.chamadas = {}; dados = gerarDados(estado.hoje) }
           if (c.hoje) { estado.hoje = c.hoje; dados = gerarDados(estado.hoje) }
           if (Array.isArray(c.loginError)) estado.loginError = new Set(c.loginError)
           if (typeof c.semPendentes === 'boolean') estado.semPendentes = c.semPendentes
           if (typeof c.tamanhoPagina === 'number') estado.tamanhoPagina = c.tamanhoPagina
+          if (c.reconectado) estado.reconectado = c.reconectado
           if (Array.isArray(c.extras)) estado.extras.push(...c.extras)
         }
         return json(res, 200, { hoje: estado.hoje, loginError: [...estado.loginError], semPendentes: estado.semPendentes, extras: estado.extras.length, chamadas: estado.chamadas, total: dados.txs.length })
@@ -332,7 +342,7 @@ export function criarPluggySimulado(opcoes = {}) {
 
       if (url.pathname === '/accounts') {
         const itemId = url.searchParams.get('itemId')
-        const lista = (CONTAS[itemId] || []).map((a) => conta(a, itemId))
+        const lista = contasDe(itemId).map((a) => conta(a, itemId))
         return json(res, 200, { total: lista.length, totalPages: 1, page: 1, results: lista })
       }
 
@@ -341,7 +351,9 @@ export function criarPluggySimulado(opcoes = {}) {
         if (!accountId) return json(res, 400, { code: 400, message: 'accountId is required' })
         const de = url.searchParams.get('dateFrom')
         const ate = url.searchParams.get('dateTo')
-        let lista = [...dados.txs, ...estado.extras].filter((t) => t.accountId === accountId)
+        const real = accountId.replace(/-novo$/, '')
+        let lista = [...dados.txs, ...estado.extras].filter((t) => t.accountId === real)
+        if (real !== accountId) lista = lista.map((t) => ({ ...t, id: `${t.id}-novo`, accountId }))
         if (estado.semPendentes) lista = lista.filter((t) => t.status !== 'PENDING')
         if (de) lista = lista.filter((t) => t.date.slice(0, 10) >= de.slice(0, 10))
         if (ate) lista = lista.filter((t) => t.date.slice(0, 10) <= ate.slice(0, 10))

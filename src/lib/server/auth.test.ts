@@ -111,7 +111,10 @@ describe('middleware', () => {
     const a = await middleware(req('/api/snapshot'))
     expect(a.status).toBe(401)
     expect(((await a.json()) as { error: string }).error).toBeTruthy()
-    const t = await signSession(SECRET)
+    // assinada só com o segredo (sem a senha) não vale: trocar a senha derruba as sessões
+    expect((await middleware(req('/api/snapshot', await signSession(SECRET)))).status).toBe(401)
+    const cfg = getAuthConfig()
+    const t = await signSession(cfg.mode === 'protected' ? cfg.secret : '')
     expect((await middleware(req('/api/snapshot', t))).headers.get('x-middleware-next')).toBe('1')
     expect((await middleware(req('/dashboard', t))).headers.get('x-middleware-next')).toBe('1')
     expect((await middleware(req('/api/snapshot', t + 'x'))).status).toBe(401)

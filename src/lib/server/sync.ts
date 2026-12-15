@@ -2,13 +2,14 @@
 // Uma "rodada" passa por todos os bancos registrados em bank_items: atualiza contas e saldos,
 // busca só os lançamentos recentes de cada conta, classifica, aplica as regras do dono e grava.
 // Cada rodada fica em sync_runs e, se algo mudou, vira UMA entrada no registro de atividade.
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm'
 import type { SyncSummary, Transaction, TransactionNature, TransactionStatus, TransactionType } from '@/types/finance'
-import { cleanBankDescription, isOwnTransfer, type OwnerIdentity } from '@/lib/domain/bank-description'
-import { addDays, pluggyDateToBR, todayBR } from '@/lib/domain/dates'
+import { cleanBankDescription, creditFundedOutflows, isOwnName, isOwnTransfer, type OwnerIdentity } from '@/lib/domain/bank-description'
+import { diffDays, pluggyDateToBR, todayBR } from '@/lib/domain/dates'
 import { toCents } from '@/lib/domain/money'
-import { classifyNature } from '@/lib/domain/nature'
+import { categoryFromDescription, classifyNature } from '@/lib/domain/nature'
 import { mapPluggyCategory } from '@/lib/domain/pluggy-categories'
+import { normalizeDescription } from '@/lib/domain/normalize'
 import { findManualMatch } from '@/lib/domain/reconcile'
 import { applyRules } from '@/lib/domain/rules'
 import { recordChange } from './changes'
@@ -27,7 +28,7 @@ import {
   type PluggyAccount,
   type PluggyTransaction,
 } from './pluggy'
-import { registerEnvBanks } from './repo/banks'
+import { registerEnvBanks, removeBank } from './repo/banks'
 import { listRules } from './repo/rules'
 import { toTransaction } from './repo/transactions'
 
@@ -46,8 +47,6 @@ export interface RunSyncOptions {
 const MIN_INTERVAL_MS = 6 * 60 * 60 * 1000
 // uma rodada "em andamento" com menos que isso bloqueia outra; mais velha é considerada morta
 const LOCK_MS = 5 * 60 * 1000
-// os lançamentos entram "atrasados" no banco: relê 15 dias antes do último importado
-const OVERLAP_DAYS = 15
 const CHUNK = 500
 // número qualquer, fixo, para o advisory lock do Postgres
 const LOCK_KEY = 727_401
@@ -92,6 +91,7 @@ export function mapStatus(status: string | null | undefined, date: string, today
 export interface MapContext {
   accountType: 'BANK' | 'CREDIT'
   hasCreditAccount: boolean
+  creditBanks: string[]
   categoryMap: Map<string, string>
   rules: Parameters<typeof applyRules>[1]
   today: string
@@ -111,16 +111,18 @@ export function mapPluggyTransaction(tx: PluggyTransaction, ctx: MapContext): Ma
   // 1º a categoria padrão do app que corresponde à da Pluggy; sem correspondência, a tradução
   // em português que a Pluggy dá; por último o texto original
   const translated = tx.categoryId ? ctx.categoryMap.get(String(tx.categoryId)) : undefined
-  let category = mapPluggyCategory(tx.category, type) || translated || (tx.category || '').trim() || 'Outros'
+  let category = categoryFromDescription(raw, type) || mapPluggyCategory(tx.category, type) || translated || (tx.category || '').trim() || 'Outros'
   let nature = classifyNature({
-    description,
+    description: raw,
     type,
     accountType: ctx.accountType,
     pluggyCategory: tx.category ?? null,
     pluggyCategoryId: tx.categoryId ?? null,
     hasCreditAccount: ctx.hasCreditAccount,
+    creditBanks: ctx.creditBanks,
   })
   if (nature === 'comum' && ctx.accountType === 'BANK' && isOwnTransfer(raw, ctx.owner)) nature = 'transferencia'
+  if (nature === 'comum' && ctx.accountType === 'CREDIT' && isOwnName(raw, ctx.owner)) nature = 'transferencia'
   // a regra do dono (criada em "aplicar aos parecidos") vence a categoria do banco
   const rule = applyRules({ description, merchant, type }, ctx.rules)
   if (rule.category) category = rule.category
@@ -183,6 +185,8 @@ interface Counters {
   removed: number
   reconciled: number
   accountsChanged: boolean
+  // conexões antigas que saíram porque o banco foi reconectado com outro id
+  replacedItems?: Set<string>
 }
 
 interface Outcome extends Counters {
@@ -305,6 +309,7 @@ async function importAll(db: Db, opts: RunSyncOptions, now: Date): Promise<Outco
   const ready: ReadyBank[] = []
   const owner: OwnerIdentity = { names: [], documents: [] }
   for (const bank of banks) {
+    if (out.replacedItems?.has(bank.item_id)) continue
     try {
       // Conexões do Meu Pluggy se atualizam sozinhas a cada 24 h e recusam o pedido de atualização
       if (opts.refresh && bank.connector_name !== 'MeuPluggy') {
@@ -326,26 +331,26 @@ async function importAll(db: Db, opts: RunSyncOptions, now: Date): Promise<Outco
       }
       const accs = await syncAccounts(db, bank, list, out)
       ready.push({ bank, accounts: accs })
+      // se este banco adotou contas de outro já lido nesta rodada, o antigo sai da fila
+      const mine = new Set(accs.map(a => a.id))
+      for (let i = ready.length - 2; i >= 0; i--) if (ready[i].accounts.some(a => mine.has(a.id))) ready.splice(i, 1)
     } catch (err) {
       await fail(bank, err)
     }
   }
   if (ready.length === 0) return out
 
-  const [credit] = await db.select({ id: accounts.id }).from(accounts).where(eq(accounts.type, 'CREDIT')).limit(1)
-  const hasCreditAccount = Boolean(credit)
-  const allAccIds = ready.flatMap(r => r.accounts.map(a => a.id))
-  const latest = await latestImportedDates(db, allAccIds, today)
+  const cards = await db.select({ bank: accounts.bank_name }).from(accounts).where(eq(accounts.type, 'CREDIT'))
+  const creditBanks = Array.from(new Set(cards.map(c => c.bank)))
+  const hasCreditAccount = creditBanks.length > 0
   const pool: { manuals: Transaction[] | null } = { manuals: null }
 
   // Fase 2: lançamentos, conta por conta
   for (const { bank, accounts: accs } of ready) {
     try {
       for (const acc of accs) {
-        const last = latest.get(acc.id)
         const r = await importAccount(db, acc, {
-          dateFrom: last ? addDays(last, -OVERLAP_DAYS) : undefined,
-          ctx: { accountType: acc.type, hasCreditAccount, categoryMap, rules, today, owner },
+          ctx: { accountType: acc.type, hasCreditAccount, creditBanks, categoryMap, rules, today, owner },
           pool,
         })
         out.imported += r.imported
@@ -369,17 +374,50 @@ async function importAll(db: Db, opts: RunSyncOptions, now: Date): Promise<Outco
 }
 
 // Grava contas novas ou alteradas (nome, saldo, limite). Devolve as linhas de TODAS as contas do banco.
+function accountName(a: PluggyAccount): string {
+  return (a.name || a.marketingName || 'Conta').trim().slice(0, 120)
+}
+
 async function syncAccounts(db: Db, bank: BankRow, list: PluggyAccount[], out: Counters): Promise<AccountRow[]> {
   if (list.length === 0) return []
   const existing = await db.select().from(accounts).where(inArray(accounts.external_id, list.map(a => String(a.id))))
   const byExt = new Map(existing.map(a => [a.external_id, a]))
+  // Banco reconectado pode voltar com ids novos para as MESMAS contas. A conta antiga (mesmo tipo e
+  // número) é adotada, e os lançamentos dela casam com os que chegarem. Sem isso, tudo entraria em dobro.
+  const fresh = list.filter(a => !byExt.has(String(a.id)) && a.number)
+  if (fresh.length > 0) {
+    const others = await db.select().from(accounts).where(and(ne(accounts.item_id, bank.item_id), inArray(accounts.number, fresh.map(a => String(a.number)))))
+    const left = new Set<string>()
+    for (const a of fresh) {
+      const type = a.type === 'CREDIT' ? 'CREDIT' : 'BANK'
+      const old = others.find(x => x.number === a.number && x.type === type && x.subtype === (a.subtype ?? null) && (type === 'BANK' || x.name === accountName(a)))
+      if (!old) continue
+      await db.update(accounts).set({ external_id: String(a.id), item_id: bank.item_id }).where(eq(accounts.id, old.id))
+      byExt.set(String(a.id), { ...old, external_id: String(a.id), item_id: bank.item_id })
+      // pelo widget o nome chega como "MeuPluggy": continua valendo o nome que o banco já tinha
+      if (bank.name !== old.bank_name) {
+        bank.name = old.bank_name
+        await db.update(bankItems).set({ name: old.bank_name }).where(eq(bankItems.item_id, bank.item_id))
+      }
+      left.add(old.item_id)
+      out.accountsChanged = true
+    }
+    for (const itemId of Array.from(left)) {
+      const rest = await db.select({ id: accounts.id }).from(accounts).where(eq(accounts.item_id, itemId)).limit(1)
+      // a conexão antiga ficou sem conta nenhuma: sai, e não volta sozinha pela configuração
+      if (rest.length === 0) {
+        await removeBank(db, itemId, false)
+        ;(out.replacedItems ??= new Set()).add(itemId)
+      }
+    }
+  }
   const toWrite: (typeof accounts.$inferInsert)[] = []
   for (const a of list) {
     const wanted = {
       item_id: bank.item_id,
       external_id: String(a.id),
       bank_name: bank.name,
-      name: (a.name || a.marketingName || 'Conta').trim().slice(0, 120),
+      name: accountName(a),
       type: a.type === 'CREDIT' ? ('CREDIT' as const) : ('BANK' as const),
       subtype: a.subtype ?? null,
       number: a.number ?? null,
@@ -422,34 +460,54 @@ async function syncAccounts(db: Db, bank: BankRow, list: PluggyAccount[], out: C
   return db.select().from(accounts).where(inArray(accounts.external_id, list.map(a => String(a.id))))
 }
 
-// Data do lançamento importado mais recente de cada conta. Ignora data futura (agendado):
-// senão a janela de busca pularia tudo o que ainda vai chegar.
-async function latestImportedDates(db: Db, accountIds: string[], today: string): Promise<Map<string, string>> {
-  const map = new Map<string, string>()
-  if (accountIds.length === 0) return map
-  const rows = await db
-    .select({ account_id: transactions.account_id, last: max(transactions.date) })
-    .from(transactions)
-    .where(and(inArray(transactions.account_id, accountIds), isNotNull(transactions.external_id), lte(transactions.date, today)))
-    .groupBy(transactions.account_id)
-  for (const r of rows) if (r.account_id && r.last) map.set(r.account_id, r.last)
-  return map
-}
-
 interface AccountImport {
-  dateFrom?: string
   ctx: MapContext
   pool: { manuals: Transaction[] | null }
 }
 
+// Lançamento que o banco deixou de mandar e que pode ser o mesmo que chegou agora com outro id.
+// A Pluggy apaga e recria lançamentos (a fatura fecha, o pendente efetiva, o banco é reconectado)
+// sem ligar o id velho ao novo: o casamento é por tipo, valor, data próxima e texto.
+const REKEY_DAYS = 5
+
+function findRecreated(m: MappedTransaction, orphans: TxRow[]): TxRow | null {
+  const key = normalizeDescription(m.description, m.merchant)
+  let best: TxRow | null = null
+  let bestScore = Infinity
+  for (const o of orphans) {
+    if (o.type !== m.type || o.amount_cents !== m.amount_cents) continue
+    if ((o.installment_number ?? null) !== (m.installment_number ?? null)) continue
+    const days = Math.abs(diffDays(o.date, m.date))
+    if (days > REKEY_DAYS) continue
+    const sameText = o.description === m.description || normalizeDescription(o.description, o.merchant) === key
+    // o texto do manual é do dono, e o do pendente costuma mudar quando efetiva
+    if (!sameText && o.source !== 'manual' && (o.status === 'pago' || days > 3)) continue
+    const score = days + (sameText ? 0 : 10)
+    if (score < bestScore) {
+      best = o
+      bestScore = score
+    }
+  }
+  return best
+}
+
+// Busca tudo o que a Pluggy tem da conta (até 12 meses, páginas de 500): buscar só "os últimos dias"
+// perde o lançamento que chega atrasado com data antiga, e a importação roda poucas vezes por dia.
 async function importAccount(db: Db, acc: AccountRow, o: AccountImport): Promise<Omit<Counters, 'accountsChanged'>> {
-  const raw = await listTransactions(acc.external_id, { dateFrom: o.dateFrom })
+  const raw = await listTransactions(acc.external_id)
   // o mesmo id pode vir duas vezes (páginas que se sobrepõem): vale o último
   const mapped = new Map<string, MappedTransaction>()
   for (const t of raw) {
     const m = mapPluggyTransaction(t, o.ctx)
     if (m) mapped.set(m.external_id, m)
   }
+  if (o.ctx.accountType === 'BANK' && o.ctx.hasCreditAccount) {
+    creditFundedOutflows(Array.from(mapped.values())).forEach(m => {
+      if (m.nature === 'comum') m.nature = 'transferencia'
+    })
+  }
+  // resposta vazia nunca apaga o que já temos
+  if (mapped.size === 0) return { imported: 0, updated: 0, removed: 0, reconciled: 0 }
 
   // lançamentos que já temos, em lotes (nada de uma consulta por lançamento)
   const existing = new Map<string, TxRow>()
@@ -458,22 +516,36 @@ async function importAccount(db: Db, acc: AccountRow, o: AccountImport): Promise
     for (const r of rows) if (r.external_id) existing.set(r.external_id, r)
   }
 
+  // data crescente: o mais antigo casa com o primeiro que chegar
+  const ordered = Array.from(mapped.values()).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+
+  // os que são desta conta, estão no período que a Pluggy devolveu e não vieram mais
+  const known = await db
+    .select()
+    .from(transactions)
+    .where(and(eq(transactions.account_id, acc.id), isNotNull(transactions.external_id), gte(transactions.date, ordered[0].date)))
+  let orphans = known.filter(r => r.external_id && !mapped.has(r.external_id))
+
   const inserts: TxInsert[] = []
   const updates: { id: string; set: Partial<TxInsert> }[] = []
   const merges: { id: string; set: Partial<TxInsert> }[] = []
-  const needsPool = Array.from(mapped.keys()).some(k => !existing.has(k))
+  const needsPool = ordered.some(m => !existing.has(m.external_id))
   if (needsPool && o.pool.manuals === null) {
     const rows = await db.select().from(transactions).where(and(eq(transactions.source, 'manual'), isNull(transactions.external_id)))
     o.pool.manuals = rows.map(toTransaction)
   }
 
-  // data crescente: o manual de data mais antiga casa com o primeiro que chegar
-  const ordered = Array.from(mapped.values()).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
   for (const m of ordered) {
     const ex = existing.get(m.external_id)
     if (ex) {
       const set = diffExisting(ex, m, acc.id)
       if (set) updates.push({ id: ex.id, set })
+      continue
+    }
+    const recreated = findRecreated(m, orphans)
+    if (recreated) {
+      orphans = orphans.filter(x => x.id !== recreated.id)
+      updates.push({ id: recreated.id, set: { ...diffExisting(recreated, m, acc.id), external_id: m.external_id, updated_at: new Date() } })
       continue
     }
     const manuals = o.pool.manuals ?? []
@@ -511,6 +583,14 @@ async function importAccount(db: Db, acc: AccountRow, o: AccountImport): Promise
     })
   }
 
+  // O que sobrou sumiu do banco de verdade. Se sumiu gente demais de uma vez, a resposta veio
+  // incompleta: não apaga nada e tenta de novo na próxima rodada.
+  const suspicious = orphans.length > 20 && orphans.length > known.length / 4
+  if (suspicious) console.error(`Importação: ${orphans.length} de ${known.length} lançamentos sumiram de uma conta; nada foi apagado.`)
+  const gone = suspicious ? [] : orphans.filter(r => r.source === 'pluggy').map(r => r.id)
+  // o manual é do dono: só perde o vínculo com o banco
+  const unlink = suspicious ? [] : orphans.filter(r => r.source === 'manual').map(r => r.id)
+
   return db.transaction(async tx => {
     const t = tx as unknown as Db
     let imported = 0
@@ -520,25 +600,10 @@ async function importAccount(db: Db, acc: AccountRow, o: AccountImport): Promise
     }
     for (const u of updates) await t.update(transactions).set(u.set).where(eq(transactions.id, u.id))
     for (const u of merges) await t.update(transactions).set(u.set).where(eq(transactions.id, u.id))
-
-    // pendente/agendado que a Pluggy não trouxe mais (dentro da janela buscada) não existe mais.
-    // Margem de 1 dia na borda: o filtro da Pluggy conta o dia em UTC, nós em Brasília.
-    const windowStart = o.dateFrom ? addDays(o.dateFrom, 1) : undefined
-    const open = await t
-      .select({ id: transactions.id, external_id: transactions.external_id })
-      .from(transactions)
-      .where(
-        and(
-          eq(transactions.account_id, acc.id),
-          eq(transactions.source, 'pluggy'),
-          inArray(transactions.status, ['pendente', 'agendado']),
-          isNotNull(transactions.external_id),
-          windowStart ? gte(transactions.date, windowStart) : undefined,
-        ),
-      )
-    const gone = open.filter(r => r.external_id && !mapped.has(r.external_id)).map(r => r.id)
     for (const part of chunks(gone)) await t.delete(transactions).where(inArray(transactions.id, part))
-
+    for (const part of chunks(unlink)) {
+      await t.update(transactions).set({ external_id: null, account_id: null, status: 'pago', updated_at: new Date() }).where(inArray(transactions.id, part))
+    }
     return { imported, updated: updates.length, removed: gone.length, reconciled: merges.length }
   })
 }

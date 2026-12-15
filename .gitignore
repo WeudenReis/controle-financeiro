@@ -4,8 +4,8 @@ node_modules/
 .env
 dist/
 build/
-.env.local
-.env*.local
+.env*
+!.env.example
 .next/
 
 # dados locais e saídas de teste

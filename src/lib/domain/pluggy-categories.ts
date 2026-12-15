@@ -101,8 +101,13 @@ const EXPENSE: Record<string, string> = {
   'account fees': 'Impostos e taxas',
   'wire transfer fees and atm fees': 'Impostos e taxas',
   'credit card fees': 'Impostos e taxas',
-  'late payment and overdraft costs': 'Impostos e taxas',
-  'interests charged': 'Impostos e taxas',
+  'late payment and overdraft costs': 'Juros e multas',
+  'interests charged': 'Juros e multas',
+  // serviços e crédito
+  services: 'Serviços',
+  'loans and financing': 'Empréstimos',
+  loans: 'Empréstimos',
+  financing: 'Empréstimos',
 }
 
 const INCOME: Record<string, string> = {

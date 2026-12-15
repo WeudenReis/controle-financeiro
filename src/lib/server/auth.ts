@@ -26,7 +26,8 @@ export function getAuthConfig(env: Env = process.env): AuthConfig {
     return { mode: 'open' }
   }
   if (secret.length < MIN_SECRET_LENGTH) return { mode: 'locked', reason: LOCKED_MESSAGE }
-  return { mode: 'protected', password, secret }
+  // a senha entra na chave de assinatura: trocar a senha derruba todas as sessões abertas
+  return { mode: 'protected', password, secret: `${secret}\n${password}` }
 }
 
 const enc = new TextEncoder()
@@ -52,6 +53,15 @@ function fromBase64Url(s: string): Uint8Array | null {
 
 function hmacKey(secret: string, usage: 'sign' | 'verify'): Promise<CryptoKey> {
   return crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [usage])
+}
+
+// Lê um cookie do cabeçalho (nas rotas, que recebem o Request comum)
+export function cookieValue(headers: Headers, name: string): string | null {
+  for (const part of (headers.get('cookie') || '').split(';')) {
+    const i = part.indexOf('=')
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim()
+  }
+  return null
 }
 
 export interface SessionPayload {

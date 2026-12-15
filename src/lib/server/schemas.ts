@@ -6,11 +6,13 @@ const MAX_REAIS = 20_000_000 // 2 bilhões de centavos cabem em integer do Postg
 const text = (label: string, max: number) =>
   z.string({ error: `Informe ${label}.` }).trim().min(1, { error: `Informe ${label}.` }).max(max, { error: `${label} é longo demais (máximo ${max} caracteres).` })
 
-export const dateSchema = z.iso.date({ error: 'Data inválida: use o formato AAAA-MM-DD.' })
+export const dateSchema = z.iso
+  .date({ error: 'Data inválida: use o formato AAAA-MM-DD.' })
+  .refine(d => d >= '1990-01-01' && d <= '2100-12-31', { error: 'Data fora do intervalo aceito.' })
 const positiveMoney = z
   .number({ error: 'Informe um valor numérico.' })
   .finite({ error: 'Informe um valor numérico.' })
-  .positive({ error: 'O valor precisa ser maior que zero.' })
+  .min(0.01, { error: 'O valor precisa ser maior que zero.' })
   .max(MAX_REAIS, { error: 'Valor alto demais.' })
 const type = z.enum(['receita', 'despesa'], { error: 'Tipo inválido: use receita ou despesa.' })
 const status = z.enum(['pago', 'pendente', 'agendado'], { error: 'Status inválido.' })

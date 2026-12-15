@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { SESSION_COOKIE, SESSION_MAX_AGE_S, clientIp, getAuthConfig, safeEqual, signSession } from '@/lib/server/auth'
-import { getAttemptStatus, recordAttempt, waitMessage } from '@/lib/server/auth-attempts'
+import { attemptLogin, waitMessage } from '@/lib/server/auth-attempts'
 import { deviceFromRequest, recordChange } from '@/lib/server/changes'
 import { api, jsonError, readBody } from '@/lib/server/http'
 
@@ -25,19 +25,17 @@ export const POST = api(async (req, { db }) => {
   if (cfg.mode === 'open') return NextResponse.json({ ok: true })
 
   const ip = clientIp(req.headers)
-  const before = await getAttemptStatus(db, ip)
-  if (before.blocked) return limitReached(before.retryAfterS)
-
   const { password } = await readBody(req, bodySchema)
-  if (!(await safeEqual(password, cfg.password))) {
-    await recordAttempt(db, ip, false)
-    // a 5ª senha errada já fecha a porta
-    const after = await getAttemptStatus(db, ip)
-    if (after.blocked) return limitReached(after.retryAfterS)
-    return jsonError(401, 'Senha incorreta.')
+  const attempt = await attemptLogin(db, ip, () => safeEqual(password, cfg.password))
+  if (attempt.result === 'blocked') {
+    // o dono precisa ver que alguém tentou entrar (uma linha por bloqueio, não por tentativa)
+    if (attempt.justBlocked) {
+      await recordChange(db, { action: 'bloqueou', entity: 'session', summary: '5 senhas erradas seguidas: entrada travada por 15 minutos', device: deviceFromRequest(req) })
+    }
+    return limitReached(attempt.retryAfterS)
   }
+  if (attempt.result === 'wrong') return jsonError(401, 'Senha incorreta.')
 
-  await recordAttempt(db, ip, true)
   await recordChange(db, { action: 'entrou', entity: 'session', summary: 'Entrada no app', device: deviceFromRequest(req) })
   const res = NextResponse.json({ ok: true })
   res.cookies.set(SESSION_COOKIE, await signSession(cfg.secret), {

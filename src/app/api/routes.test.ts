@@ -309,7 +309,7 @@ describe('entrar e sair', () => {
     expect(r.status).toBe(503)
   })
 
-  it('senha certa grava cookie e registra entrada; errada não registra; 5ª errada dá 429', async () => {
+  it('senha certa grava cookie e registra entrada; errada não registra; a 5ª dá 429 e registra o bloqueio uma vez', async () => {
     protectedEnv()
     vi.stubEnv('NODE_ENV', 'development')
     const ip = { 'x-forwarded-for': '7.7.7.7, 10.0.0.1' }
@@ -335,7 +335,8 @@ describe('entrar e sair', () => {
     expect(fifth.headers.get('retry-after')).toBe('900')
     // mesmo com a senha certa, fica bloqueado
     expect((await gatePOST(req('POST', '/api/gate', { password: 'senha-certa' }, bad), none)).status).toBe(429)
-    expect(await getRev(db)).toBe(before)
+    expect(await getRev(db)).toBe(before + 1)
+    expect(await lastSummary()).toMatchObject({ entity: 'session', action: 'bloqueou' })
     // outro IP continua entrando
     expect((await gatePOST(req('POST', '/api/gate', { password: 'senha-certa' }, { 'x-forwarded-for': '9.9.9.9' }), none)).status).toBe(200)
   })
@@ -343,7 +344,9 @@ describe('entrar e sair', () => {
   it('sair apaga o cookie e registra', async () => {
     protectedEnv()
     vi.stubEnv('NODE_ENV', 'development')
-    const r = await oneBump(() => logoutPOST(req('POST', '/api/gate/logout'), none))
+    const entrada = await gatePOST(req('POST', '/api/gate', { password: 'senha-certa' }, { 'x-forwarded-for': '6.6.6.6' }), none)
+    const cookie = (entrada.headers.get('set-cookie') ?? '').split(';')[0]
+    const r = await oneBump(() => logoutPOST(req('POST', '/api/gate/logout', undefined, { cookie }), none))
     expect(r.headers.get('set-cookie')).toContain('Max-Age=0')
     expect(await lastSummary()).toMatchObject({ entity: 'session', action: 'saiu' })
   })

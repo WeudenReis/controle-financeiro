@@ -1,14 +1,16 @@
 import { NextResponse } from 'next/server'
-import { SESSION_COOKIE, getAuthConfig } from '@/lib/server/auth'
+import { SESSION_COOKIE, cookieValue, getAuthConfig, verifySession } from '@/lib/server/auth'
 import { deviceFromRequest, recordChange } from '@/lib/server/changes'
 import { api } from '@/lib/server/http'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-// Apaga o cookie de sessão (e anota a saída quando há senha configurada).
+// Apaga o cookie de sessão. Só anota a saída se havia sessão de verdade: a rota é pública, e
+// chamadas anônimas não podem encher o registro nem acordar os aparelhos do dono.
 export const POST = api(async (req, { db }) => {
-  if (getAuthConfig().mode === 'protected') {
+  const cfg = getAuthConfig()
+  if (cfg.mode === 'protected' && (await verifySession(cookieValue(req.headers, SESSION_COOKIE), cfg.secret))) {
     await recordChange(db, { action: 'saiu', entity: 'session', summary: 'Saída do app', device: deviceFromRequest(req) })
   }
   const res = NextResponse.json({ ok: true })

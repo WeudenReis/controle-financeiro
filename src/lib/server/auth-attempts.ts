@@ -1,11 +1,16 @@
 // Limite de tentativas de senha por IP, gravado no banco (tabela login_attempts).
 // Separado de auth.ts porque aquele roda no edge (middleware) e este precisa do banco.
-import { and, count, eq, gte, lt, asc } from 'drizzle-orm'
+import { and, count, eq, gte, lt, asc, sql } from 'drizzle-orm'
 import type { Db } from './db/client'
 import { loginAttempts } from './db/schema'
 
 export const MAX_FAILURES = 5
 export const WINDOW_MS = 15 * 60 * 1000
+
+// Teto somando todos os endereços: trocar de IP não dá tentativas infinitas
+export const MAX_FAILURES_GLOBAL = 60
+// número qualquer, fixo, para o advisory lock
+const GATE_LOCK = 727_402
 
 export interface AttemptStatus {
   blocked: boolean
@@ -31,6 +36,40 @@ export async function recordAttempt(db: Db, ip: string, success: boolean, now: D
   await db.insert(loginAttempts).values({ ip, success, at: now })
   // faxina: o que tem mais de um dia não serve mais
   await db.delete(loginAttempts).where(lt(loginAttempts.at, new Date(now.getTime() - 24 * 60 * 60 * 1000)))
+}
+
+async function getGlobalStatus(db: Db, now: Date): Promise<AttemptStatus> {
+  const since = new Date(now.getTime() - WINDOW_MS)
+  const [row] = await db
+    .select({ n: count() })
+    .from(loginAttempts)
+    .where(and(eq(loginAttempts.success, false), gte(loginAttempts.at, since)))
+  return (row?.n ?? 0) >= MAX_FAILURES_GLOBAL ? { blocked: true, retryAfterS: WINDOW_MS / 1000 } : { blocked: false, retryAfterS: 0 }
+}
+
+export type GateResult =
+  | { result: 'ok' }
+  | { result: 'wrong' }
+  // justBlocked = foi esta tentativa que fechou a porta
+  | { result: 'blocked'; retryAfterS: number; justBlocked: boolean }
+
+// Uma tentativa por vez (fila no banco): sem isso, uma rajada em paralelo passa toda pela
+// conferência do limite antes de a primeira falha ser registrada.
+export async function attemptLogin(db: Db, ip: string, check: () => Promise<boolean>): Promise<GateResult> {
+  return db.transaction(async tx => {
+    const t = tx as unknown as Db
+    await t.execute(sql`select pg_advisory_xact_lock(${GATE_LOCK})`)
+    const now = new Date()
+    const own = await getAttemptStatus(t, ip, now)
+    const status = own.blocked ? own : await getGlobalStatus(t, now)
+    if (status.blocked) return { result: 'blocked', retryAfterS: status.retryAfterS, justBlocked: false }
+    const ok = await check()
+    await recordAttempt(t, ip, ok, now)
+    if (ok) return { result: 'ok' }
+    // a 5ª senha errada já fecha a porta
+    const after = await getAttemptStatus(t, ip, now)
+    return after.blocked ? { result: 'blocked', retryAfterS: after.retryAfterS, justBlocked: true } : { result: 'wrong' }
+  })
 }
 
 export async function countRecentFailures(db: Db, ip: string, now: Date = new Date()): Promise<number> {

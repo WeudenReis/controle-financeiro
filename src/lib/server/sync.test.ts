@@ -5,6 +5,7 @@ import { normalizeDescription } from '@/lib/domain/normalize'
 import { createTestDb, type Db } from './db/client'
 import { accounts, activityLog, bankItems, categoryRules, syncRuns, transactions } from './db/schema'
 import { getRev } from './changes'
+import { registerBank } from './repo/banks'
 import { runSync } from './sync'
 import { HttpError } from './http'
 
@@ -133,7 +134,7 @@ describe('classificação', () => {
     const rows = await all()
     const nat = (desc: string) => new Set(rows.filter(r => r.description.startsWith(desc)).map(r => r.nature))
     expect(nat('PIX ENVIADO MESMA TITULARIDADE')).toEqual(new Set(['transferencia']))
-    expect(nat('TRANSFERENCIA RECEBIDA PIX MESMA TITULARIDADE')).toEqual(new Set(['transferencia']))
+    expect(nat('Transferência de Pix Mesma Titularidade')).toEqual(new Set(['transferencia']))
     expect(nat('APLICACAO CDB')).toEqual(new Set(['investimento']))
     expect(nat('PAGAMENTO DE FATURA')).toEqual(new Set(['fatura']))
     expect(nat('ESTORNO AMAZON')).toEqual(new Set(['estorno']))
@@ -249,7 +250,72 @@ describe('lançamentos que já existem', () => {
     expect(await getRev(db)).toBe(rev + 1)
   })
 
-  it('só busca a janela recente: depois da primeira vez, lançamento velho novo não entra', async () => {
+  it('lançamento recriado pela Pluggy com outro id não entra em dobro e mantém o que o dono escolheu', async () => {
+    await ctx.control({ extras: [raw({ id: 'c1', description: 'LOJA DA ESQUINA', amount: -50 })] })
+    await runSync(db, force)
+    await db.update(transactions).set({ category: 'Lazer', category_locked: true, notes: 'presente' }).where(eq(transactions.external_id, 'c1'))
+    const antes = (await all()).length
+    const e = (ctx.sim.estado.extras as Array<Record<string, unknown>>)[0]
+    const d = new Date(`${ctx.sim.estado.hoje}T12:00:00Z`)
+    d.setUTCDate(d.getUTCDate() - 2)
+    Object.assign(e, { id: 'c1-novo', date: `${d.toISOString().slice(0, 10)}T00:00:00.000Z` })
+    expect(await runSync(db, force)).toMatchObject({ imported: 0, removed: 0, updated: 1 })
+    expect((await all()).length).toBe(antes)
+    expect((await all()).filter(r => r.description === 'LOJA DA ESQUINA')).toMatchObject([{ external_id: 'c1-novo', category: 'Lazer', notes: 'presente' }])
+  })
+
+  it('manual unido a um pendente que efetiva com outro id continua um só; se o banco desiste, volta a ser só do dono', async () => {
+    await db.insert(transactions).values({ description: 'Feira', amount_cents: 10000, type: 'despesa', category: 'Mercado', date: ctx.sim.estado.hoje, status: 'pago', nature: 'comum', source: 'manual' })
+    await ctx.control({ extras: [raw({ id: 'pend-1', description: 'COMPRA PENDENTE', amount: -100, status: 'PENDING' })] })
+    expect((await runSync(db, force)).reconciled).toBe(1)
+    const e = (ctx.sim.estado.extras as Array<Record<string, unknown>>)[0]
+    Object.assign(e, { id: 'post-1', description: 'FEIRA LIVRE', status: 'POSTED' })
+    expect((await runSync(db, force)).imported).toBe(0)
+    const feira = async () => (await all()).filter(r => r.amount_cents === 10000)
+    expect(await feira()).toMatchObject([{ external_id: 'post-1', source: 'manual', description: 'Feira', status: 'pago' }])
+    ;(ctx.sim.estado.extras as unknown[]).length = 0
+    await runSync(db, force)
+    expect(await feira()).toMatchObject([{ external_id: null, account_id: null, source: 'manual', status: 'pago' }])
+  })
+
+  it('duas compras iguais no mesmo dia continuam duas, mesmo recriadas', async () => {
+    await ctx.control({ extras: [raw({ id: 'g1', description: 'CAFE', amount: -7 }), raw({ id: 'g2', description: 'CAFE', amount: -7 })] })
+    await runSync(db, force)
+    for (const e of ctx.sim.estado.extras as Array<Record<string, unknown>>) e.id = `${e.id}-novo`
+    await runSync(db, force)
+    expect((await all()).filter(r => r.description === 'CAFE').map(r => r.external_id).sort()).toEqual(['g1-novo', 'g2-novo'])
+  })
+
+  it('banco reconectado com itemId e ids novos não duplica contas nem lançamentos, e o antigo sai', async () => {
+    await runSync(db, force)
+    const antes = await all()
+    await ctx.control({ reconectado: { de: 'item-itau', para: 'item-itau-2' } })
+    await registerBank(db, { itemId: 'item-itau-2', name: 'MeuPluggy' })
+    const s = await runSync(db, { trigger: 'manual', force: true, itemId: 'item-itau-2' })
+    expect(s).toMatchObject({ imported: 0, removed: 0, errors: [], reconnect: [] })
+    const depois = await all()
+    expect(depois.length).toBe(antes.length)
+    expect(depois.map(r => r.id).sort()).toEqual(antes.map(r => r.id).sort())
+    expect((await db.select().from(accounts)).length).toBe(3)
+    const bancos = await db.select().from(bankItems)
+    expect(bancos.map(b => `${b.item_id}|${b.name}`).sort()).toEqual(['item-itau-2|Itaú', 'item-nubank|Nubank'])
+    // a rodada seguinte (com o antigo ainda na configuração) não traz nada de volta
+    expect(await runSync(db, force)).toMatchObject({ imported: 0, removed: 0, reconnect: [] })
+  })
+
+  it('resposta incompleta da Pluggy não apaga o histórico', async () => {
+    await runSync(db, force)
+    const antes = (await all()).length
+    const txs = ctx.sim.transacoes as unknown as Array<{ accountId: string }>
+    const tirados = txs.filter(t => t.accountId === 'acc-itau-cc').slice(-30)
+    for (const t of tirados) t.accountId = 'sumiu'
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect((await runSync(db, force)).removed).toBe(0)
+    expect((await all()).length).toBe(antes)
+    expect(spy).toHaveBeenCalled()
+  })
+
+  it('lançamento que chega atrasado, com data antiga, também entra', async () => {
     await runSync(db, force)
     const velha = '2026-07-20'
     const recente = ctx.sim.estado.hoje
@@ -260,9 +326,8 @@ describe('lançamentos que já existem', () => {
       ],
     })
     const s = await runSync(db, force)
-    expect(s.imported).toBe(1)
-    expect((await db.select().from(transactions).where(eq(transactions.external_id, 'x-recente'))).length).toBe(1)
-    expect((await db.select().from(transactions).where(eq(transactions.external_id, 'x-velha'))).length).toBe(0)
+    expect(s.imported).toBe(2)
+    expect((await db.select().from(transactions).where(eq(transactions.external_id, 'x-velha'))).length).toBe(1)
   })
 
   it('agendado no futuro não empurra a janela de busca para frente', async () => {

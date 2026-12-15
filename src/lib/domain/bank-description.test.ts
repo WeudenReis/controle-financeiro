@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanBankDescription as clean, isOwnTransfer } from './bank-description'
+import { cleanBankDescription as clean, creditFundedOutflows, isOwnName, isOwnTransfer } from './bank-description'
 import { normalizeDescription as key } from './normalize'
 
 // nomes e documentos inventados
@@ -16,6 +16,12 @@ describe('cleanBankDescription', () => {
     expect(clean('Transferência enviada pelo Pix|MERCADINHO DO BAIRRO')).toBe('Pix para Mercadinho do Bairro')
     expect(clean('Transferência enviada|DIVINA DE SOUZA M')).toBe('Transferência para Divina de Souza M')
     expect(clean('Transferência Recebida|JOAO P SILVA')).toBe('Transferência de Joao P Silva')
+  })
+  it('transferência de empresa e boleto no Banco do Brasil', () => {
+    expect(clean('TRANSF RECEBIDA 05/12 EMPRESA MODELO LTDA')).toBe('Transferência de Empresa Modelo LTDA')
+    expect(clean('Transferência recebida 05/12 08:10 EMPRESA MODELO LTDA')).toBe('Transferência de Empresa Modelo LTDA')
+    expect(clean('PAG BOLETO      ADM CARTAO DE CRED LOJA AZUL LTDA')).toBe('Boleto Adm Cartao de Cred Loja Azul LTDA')
+    expect(key(clean('PAG BOLETO      LOJA AZUL LTDA'))).toBe(key(clean('Pagamento de Boleto LOJA AZUL LTDA')))
   })
   it('não mexe no que não conhece', () => {
     expect(clean('Resgate RDB')).toBe('Resgate RDB')
@@ -51,5 +57,29 @@ describe('chave de agrupamento com os textos limpos', () => {
   it('documentos diferentes não se misturam', () => {
     expect(key('Pix de documento final 7788')).toBe('DOCUMENTO FINAL 7788')
     expect(key('Pix de documento final 1234')).not.toBe(key('Pix de documento final 7788'))
+  })
+})
+
+describe('Pix no crédito', () => {
+  const t = (description: string, type: 'receita' | 'despesa', amount_cents: number, date: string) => ({ description, type, amount_cents, date })
+  const add = 'Valor adicionado na conta por cartão de crédito | Valor adicionado para Pix no Crédito'
+
+  it('a saída da conta paga com o cartão é marcada, uma para cada entrada', () => {
+    const txs = [
+      t(add, 'receita', 5000, '2026-08-15'),
+      t('Pix para Mercado Azul', 'despesa', 5000, '2026-08-15'),
+      t('Pix para Mercado Azul', 'despesa', 5000, '2026-08-16'),
+      t('Pix para Outra Pessoa', 'despesa', 4000, '2026-08-15'),
+      t(add, 'receita', 900, '2026-08-20'),
+      t('Pix para Alguém', 'despesa', 900, '2026-08-25'),
+    ]
+    expect(Array.from(creditFundedOutflows(txs))).toEqual([txs[1]])
+  })
+  it('entrada comum não marca nada', () => {
+    expect(creditFundedOutflows([t('Pix de Maria', 'receita', 5000, '2026-08-15'), t('Pix para Loja', 'despesa', 5000, '2026-08-15')]).size).toBe(0)
+  })
+  it('compra no cartão com o nome do próprio dono é transferência', () => {
+    expect(isOwnName('TEODORO DOS ANJOS RIBEIRO SALGADO', owner)).toBe(true)
+    expect(isOwnName('Mercado Teodoro', owner)).toBe(false)
   })
 })

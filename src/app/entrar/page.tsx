@@ -27,8 +27,8 @@ function GateForm() {
         throw new Error(d.error || 'Senha incorreta.')
       }
       // só caminho dentro do app (evita redirecionar para outro site)
-      const wanted = searchParams.get('next') || ''
-      window.location.href = wanted.startsWith('/') && !wanted.startsWith('//') ? wanted : '/dashboard'
+      const target = new URL(searchParams.get('next') || '/dashboard', window.location.origin)
+      window.location.href = target.origin === window.location.origin ? target.pathname + target.search : '/dashboard'
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível entrar. Tente de novo.')
       setLoading(false)

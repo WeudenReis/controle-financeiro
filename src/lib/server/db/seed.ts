@@ -21,6 +21,9 @@ export const DEFAULT_EXPENSE_CATEGORIES: Array<[string, string]> = [
   ['Pix e transferências', 'ArrowsLeftRight'],
   ['Cartão de crédito', 'CreditCard'],
   ['Impostos e taxas', 'Receipt'],
+  ['Juros e multas', 'Percent'],
+  ['Serviços', 'Wrench'],
+  ['Empréstimos', 'Bank'],
   ['Outros', 'DotsThreeCircle'],
 ]
 

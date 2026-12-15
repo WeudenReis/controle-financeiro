@@ -1,6 +1,7 @@
 // Ajudantes das rotas da API: resposta de erro padrão, conferência de Origin e leitura do corpo.
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { SESSION_COOKIE, cookieValue, getAuthConfig, isPublicPath, verifySession } from './auth'
 import { getDb, type Db } from './db/client'
 
 export class HttpError extends Error {
@@ -76,13 +77,22 @@ export interface ApiContext<P> {
   db: Db
 }
 
+// Segunda barreira: o middleware já exige a sessão, mas um desvio dele não pode abrir o extrato.
+async function sessionError(req: Request): Promise<Response | null> {
+  const cfg = getAuthConfig()
+  if (cfg.mode === 'open' || isPublicPath(new URL(req.url).pathname)) return null
+  if (cfg.mode === 'locked') return jsonError(503, cfg.reason)
+  if (await verifySession(cookieValue(req.headers, SESSION_COOKIE), cfg.secret)) return null
+  return jsonError(401, 'Sessão inválida ou vencida. Entre de novo.')
+}
+
 // Envolve o handler de uma rota: confere Origin (só nas que alteram dados), abre o banco,
 // resolve os parâmetros e converte erros em { error } com o status certo.
 export function api<P = Record<string, never>>(
   handler: (req: Request, ctx: ApiContext<P>) => Promise<Response>,
 ) {
   return async (req: Request, ctx: { params: Promise<P> }): Promise<Response> => {
-    const blocked = originError(req)
+    const blocked = originError(req) ?? (await sessionError(req))
     if (blocked) return blocked
     try {
       const db = await getDb()

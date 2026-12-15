@@ -1,6 +1,6 @@
 import { getRev } from '@/lib/server/changes'
 import { api } from '@/lib/server/http'
-import { subscribe } from '@/lib/server/realtime'
+import { getRealtimeConfig, subscribe } from '@/lib/server/realtime'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -10,6 +10,10 @@ const PING_MS = 25_000
 // Canal local de tempo real (SSE). Manda "event: rev" com {"rev":N} ao conectar e a cada mudança.
 // O aviso nunca leva dado financeiro: o navegador recarrega o snapshot por conta própria.
 export const GET = api(async (req, { db }) => {
+  // Publicado, o aviso vem pelo Supabase. Segurar uma função aberta por aba seria caro e inútil:
+  // 204 manda o navegador parar de tentar, e a conferência de /api/rev a cada 30 s continua valendo.
+  if (process.env.NODE_ENV === 'production' || getRealtimeConfig()) return new Response(null, { status: 204 })
+
   const encoder = new TextEncoder()
   let cleanup: () => void = () => {}
 

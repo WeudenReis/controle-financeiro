@@ -9,6 +9,8 @@ export interface NatureInput {
   pluggyCategory?: string | null
   pluggyCategoryId?: string | null
   hasCreditAccount: boolean
+  // bancos que têm cartão conectado (ex.: ["Nubank"]): só a fatura DELES deixa de contar como gasto
+  creditBanks?: string[]
 }
 
 // Categorias da Pluggy (docs.pluggy.ai, "Transaction categorization").
@@ -32,9 +34,42 @@ const DESC_FATURA_RECEBIDA = /PAGAMENTO RECEBIDO|PAGAMENTO (?:DE |DA )?FATURA|PG
 const DESC_INVESTIMENTO =
   /\b(?:CDB|LCI|LCA|RDB|POUPANCA|TESOURO|APLICACAO|APLIC|RESGATE|COFRINHO|CAIXINHA|PORQUINHO|FUNDOS?|RENDA FIXA|INVESTIMENTO|INVEST)\b/
 
+// Dívida do cartão mudando de nome (rotativo, atraso, parcelamento da fatura): as compras já foram
+// contadas uma vez. Os juros, multas e IOF vêm em linhas próprias e continuam contando como gasto.
+const DESC_DIVIDA_ROLADA = /^(?:SALDO EM (?:ROTATIVO|ATRASO)|CREDITO DE (?:ROTATIVO|ATRASO|PARCELAMENTO)|PARCELAMENTO DE FATURA|ENCERRAMENTO DE DIVIDA)\b/
+const DESC_ADM_CARTAO = /ADM(?:INISTRADORA)?\.? (?:DE )?CARTAO|CARTAO DE CRED/
+const DESC_DEVOLVIDO = /REJEITAD|DEVOLUCAO|DEVOLVID|ESTORN/
+const DESC_ENCARGO = /^(?:JUROS|MULTA|IOF|ENCARGOS?)\b/
+
+function bankAliases(bank: string): string[] {
+  const b = fold(bank).trim()
+  return b === 'NUBANK' ? ['NUBANK', 'NU PAGAMENTOS'] : b ? [b] : []
+}
+
+const GENERICO =
+  /\b(?:PAGAMENTOS?|PAGTO|PGTO|PAG|DE|DA|DO|FATURA|FAT|CARTAO|CRED|CREDITO|BOLETO|DEBITO|AUTOMATICO|EM|PIX|ENVIADO|TITULO|COBRANCA|MASTERCARD|VISA|ELO|LTDA|SA|S|A)\b/g
+
+// A fatura paga é de um cartão que NÃO está conectado? Aí o pagamento é o próprio gasto.
+function isOtherCardBill(desc: string, creditBanks: string[]): boolean {
+  if (creditBanks.some((b) => bankAliases(b).some((a) => desc.includes(a)))) return false
+  const named = desc.replace(/[^A-Z ]+/g, ' ').replace(GENERICO, ' ').replace(/\s+/g, ' ').trim()
+  return named.length >= 3
+}
+
+// Categoria que o texto do lançamento já entrega, melhor que a sugerida pela Pluggy (ou null).
+export function categoryFromDescription(description: string, type: TransactionType): string | null {
+  const desc = fold(description)
+  if (type !== 'despesa') return null
+  if (DESC_ENCARGO.test(desc)) return 'Juros e multas'
+  if (DESC_FATURA.test(desc) || DESC_ADM_CARTAO.test(desc)) return 'Cartão de crédito'
+  return null
+}
+
 export function classifyNature(input: NatureInput): TransactionNature {
   const desc = fold(input.description)
   const cat = fold(input.pluggyCategory ?? '')
+
+  if (input.accountType === 'CREDIT' && DESC_DIVIDA_ROLADA.test(desc)) return 'fatura'
 
   // Conta de cartão: crédito é pagamento da fatura ou estorno, nunca renda
   if (input.accountType === 'CREDIT' && input.type === 'receita') {
@@ -43,9 +78,19 @@ export function classifyNature(input: NatureInput): TransactionNature {
 
   if (CAT_MESMA_TITULARIDADE.test(cat) || DESC_MESMA_TITULARIDADE.test(desc)) return 'transferencia'
 
-  if (input.type === 'despesa' && (CAT_CARTAO.test(cat) || DESC_FATURA.test(desc))) {
-    // Só deixa de ser gasto se as compras do cartão já estão sendo contadas
-    return input.hasCreditAccount ? 'fatura' : 'comum'
+  // Pix que voltou ou compra devolvida na conta: abate do gasto, não é renda
+  if (input.accountType === 'BANK' && input.type === 'receita' && DESC_DEVOLVIDO.test(desc)) return 'estorno'
+
+  const creditBanks = input.creditBanks ?? []
+  const toCardIssuer = creditBanks.some((b) => bankAliases(b).some((a) => desc.includes(a)))
+  if (
+    input.accountType !== 'CREDIT' &&
+    input.type === 'despesa' &&
+    (CAT_CARTAO.test(cat) || DESC_FATURA.test(desc) || DESC_ADM_CARTAO.test(desc) || toCardIssuer)
+  ) {
+    // Só deixa de ser gasto se as compras DESSE cartão já estão sendo contadas
+    if (!input.hasCreditAccount) return 'comum'
+    return isOtherCardBill(desc, creditBanks) ? 'comum' : 'fatura'
   }
 
   if (!CAT_PROVENTO.test(cat) && (CAT_INVESTIMENTO.test(cat) || DESC_INVESTIMENTO.test(desc))) {
