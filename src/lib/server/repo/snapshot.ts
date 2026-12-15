@@ -1,0 +1,94 @@
+import { desc, isNotNull } from 'drizzle-orm'
+import type { Account, BankItem, Snapshot } from '@/types/finance'
+import { fromCents } from '@/lib/domain/money'
+import type { Db } from '../db/client'
+import { accounts, bankItems, syncRuns } from '../db/schema'
+import { getRev } from '../changes'
+import { getRealtimeConfig } from '../realtime'
+import { listBoards } from './boards'
+import { listBudgets } from './budgets'
+import { listCategories } from './categories'
+import { listGoals } from './goals'
+import { listRecurrenceOverrides } from './recurrences'
+import { listRules } from './rules'
+import { getSettings } from './settings'
+import { listRecentTransactions } from './transactions'
+
+export async function listAccounts(db: Db): Promise<Account[]> {
+  const rows = await db.select().from(accounts).orderBy(accounts.bank_name, accounts.name)
+  return rows.map(r => ({
+    id: r.id,
+    item_id: r.item_id,
+    external_id: r.external_id,
+    bank_name: r.bank_name,
+    name: r.name,
+    type: r.type,
+    subtype: r.subtype,
+    number: r.number,
+    balance: fromCents(r.balance_cents),
+    credit_limit: r.credit_limit_cents === null ? null : fromCents(r.credit_limit_cents),
+    updated_at: r.updated_at.toISOString(),
+  }))
+}
+
+export async function listBanks(db: Db): Promise<BankItem[]> {
+  const rows = await db.select().from(bankItems).orderBy(bankItems.created_at)
+  return rows.map(r => ({
+    item_id: r.item_id,
+    name: r.name,
+    connector_name: r.connector_name,
+    status: r.status,
+    last_sync_at: r.last_sync_at ? r.last_sync_at.toISOString() : null,
+    last_error: r.last_error,
+    created_at: r.created_at.toISOString(),
+  }))
+}
+
+// fim da última importação boa (terminou e sem erro)
+export async function lastSyncAt(db: Db): Promise<string | null> {
+  const rows = await db
+    .select({ finished_at: syncRuns.finished_at, error: syncRuns.error })
+    .from(syncRuns)
+    .where(isNotNull(syncRuns.finished_at))
+    .orderBy(desc(syncRuns.finished_at))
+  const ok = rows.find(r => !r.error && r.finished_at)
+  return ok?.finished_at ? ok.finished_at.toISOString() : null
+}
+
+export function isPluggyConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean((env.PLUGGY_CLIENT_ID || '').trim() && (env.PLUGGY_CLIENT_SECRET || '').trim())
+}
+
+export async function buildSnapshot(db: Db): Promise<Snapshot> {
+  const [transactions, accs, banks, categories, rules, overrides, goals, budgets, settings, boards, last, rev] = await Promise.all([
+    listRecentTransactions(db),
+    listAccounts(db),
+    listBanks(db),
+    listCategories(db),
+    listRules(db),
+    listRecurrenceOverrides(db),
+    listGoals(db),
+    listBudgets(db),
+    getSettings(db),
+    listBoards(db),
+    lastSyncAt(db),
+    getRev(db),
+  ])
+  return {
+    transactions,
+    accounts: accs,
+    banks,
+    categories,
+    rules,
+    recurrence_overrides: overrides,
+    goals,
+    budgets,
+    settings,
+    boards,
+    last_sync_at: last,
+    pluggy_configured: isPluggyConfigured(),
+    rev,
+    realtime: getRealtimeConfig(),
+    server_time: new Date().toISOString(),
+  }
+}
