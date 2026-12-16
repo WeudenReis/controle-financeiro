@@ -6,10 +6,11 @@ import { monthName } from '@/lib/client/format'
 import { formatBRL } from '@/lib/domain/money'
 import { cn } from '@/lib/utils'
 
-// A barra do mês (design.md): a sobra em serifa grande, a faixa saiu/recebeu com o marcador de hoje
+// No Início o número grande é o dinheiro que existe hoje (`have`), com os lugares logo abaixo; na Análise, a
+// diferença do mês. Nos dois, a faixa saiu/recebeu com o marcador de hoje
 // e uma frase. Saiu mais que entrou: a faixa passa da borda em --p-out.
 // `today` só marca o dia quando o mês mostrado é o mês de hoje.
-export function MonthBar({ month, summary, today, note, children }: { month: string; summary: MonthSummary; today: string; note?: string; children?: React.ReactNode }) {
+export function MonthBar({ month, summary, today, note, have, children }: { month: string; summary: MonthSummary; today: string; note?: string; have?: number; children?: React.ReactNode }) {
   const { received, paid, invoicePaid, leftover } = summary
   const over = paid > received
   const scale = Math.max(received, paid, 0.01)
@@ -23,7 +24,6 @@ export function MonthBar({ month, summary, today, note, children }: { month: str
   const markerPct = isCurrent && received > 0 ? (day / dim) * incomeFrac * 100 : null
   const align = markerPct === null ? 'center' : markerPct < 14 ? 'start' : markerPct > 86 ? 'end' : 'center'
 
-  const verb = leftover >= 0 ? 'Sobrou' : 'Faltaram'
   const invoice = invoicePaid > 0 ? `, com ${formatBRL(invoicePaid)} de fatura` : ''
   const phrase =
     received > 0
@@ -34,13 +34,26 @@ export function MonthBar({ month, summary, today, note, children }: { month: str
 
   return (
     <section className="p-card p-4 lg:p-6" aria-label={`Resumo de ${monthName(month)}`}>
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="text-lg text-p-ink-2">{verb}</span>
-        <Money value={Math.abs(leftover)} tone={leftover < 0 ? 'out' : 'none'} className="p-money-l" />
-        <span className="text-lg text-p-ink-2">em {monthName(month)}</span>
-      </div>
+      {have !== undefined ? (
+        <>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="text-lg text-p-ink-2">Você tem</span>
+            <Money value={have} tone={have < 0 ? 'out' : 'none'} className="p-money-l" />
+          </div>
+          {children}
+          <h2 className="mt-5 border-t border-p-line pt-4 text-base font-semibold first-letter:uppercase">{monthName(month)}</h2>
+        </>
+      ) : (
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="text-lg text-p-ink-2">{leftover >= 0 ? 'Entraram' : 'Saíram'}</span>
+          <Money value={Math.abs(leftover)} tone={leftover < 0 ? 'out' : 'none'} className="p-money-l" />
+          <span className="text-lg text-p-ink-2">
+            a mais do que {leftover >= 0 ? 'saíram' : 'entraram'} em {monthName(month)}
+          </span>
+        </div>
+      )}
 
-      <div className="mt-6">
+      <div className={have !== undefined ? 'mt-3' : 'mt-6'}>
         <div className="relative">
           <div
             role="img"
@@ -69,7 +82,6 @@ export function MonthBar({ month, summary, today, note, children }: { month: str
 
       <p className={cn('text-base text-p-ink-2', markerPct === null ? 'mt-3' : 'mt-1')}>{phrase.charAt(0).toUpperCase() + phrase.slice(1)}</p>
       {note && <p className="mt-1 text-base text-p-ink-2">{note}</p>}
-      {children}
     </section>
   )
 }

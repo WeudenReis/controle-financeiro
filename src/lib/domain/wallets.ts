@@ -115,19 +115,6 @@ export function moneyPlaces(s: { accounts: Account[]; banks: BankItem[]; wallets
   return { places: cheios, total: fromCents(cheios.reduce((sum, p) => sum + toCents(p.amount), 0)) }
 }
 
-// Quanto já havia nesses lugares antes do mês: o total de hoje menos tudo o que entrou e saiu deles no mês.
-// Guardar e resgatar não muda o total (a caixinha está nele). Junto com a sobra, explica o saldo.
-export function moneyBefore(s: { accounts: Account[]; transactions: Transaction[] }, total: number, month: string): number {
-  const contas = new Set(s.accounts.filter((a) => a.type === 'BANK').map((a) => a.id))
-  let net = 0
-  for (const t of s.transactions) {
-    if (!t.date.startsWith(month) || t.status === 'agendado' || t.nature === 'investimento') continue
-    if (!t.wallet_id && !(t.account_id && contas.has(t.account_id))) continue
-    net += t.type === 'receita' ? toCents(t.amount) : -toCents(t.amount)
-  }
-  return fromCents(toCents(total) - net)
-}
-
 // Fatura em aberto dos cartões: dinheiro que ainda vai sair
 export function openInvoices(accounts: Account[]): number {
   return fromCents(accounts.filter((a) => a.type === 'CREDIT').reduce((sum, a) => sum + Math.max(0, toCents(a.balance)), 0))
