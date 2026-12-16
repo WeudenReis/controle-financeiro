@@ -36,6 +36,9 @@ export interface PluggyItem {
   status: string
   executionStatus: string | null
   connectorName: string | null
+  // quando a Pluggy leu o banco e quando vai ler de novo
+  readAt: string | null
+  nextReadAt: string | null
 }
 
 // Erro com mensagem em português. needsReconnection = o consentimento venceu ou o banco
@@ -161,6 +164,13 @@ interface RawItem {
   status?: string
   executionStatus?: string | null
   connector?: { name?: string | null } | null
+  lastUpdatedAt?: string | null
+  nextAutoSyncAt?: string | null
+}
+
+function isoOrNull(v: string | null | undefined): string | null {
+  const t = v ? Date.parse(v) : NaN
+  return Number.isFinite(t) ? new Date(t).toISOString() : null
 }
 
 export async function getItem(itemId: string): Promise<PluggyItem> {
@@ -170,6 +180,8 @@ export async function getItem(itemId: string): Promise<PluggyItem> {
     status: it.status || 'UNKNOWN',
     executionStatus: it.executionStatus ?? null,
     connectorName: it.connector?.name ?? null,
+    readAt: isoOrNull(it.lastUpdatedAt),
+    nextReadAt: isoOrNull(it.nextAutoSyncAt),
   }
 }
 

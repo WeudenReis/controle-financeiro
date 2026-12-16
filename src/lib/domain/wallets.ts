@@ -1,6 +1,7 @@
 // Quando lembrar o dono de registrar a carteira (Caju): a comissão da semana e o saldo desatualizado.
 // Função pura: recebe lançamentos e carteiras, devolve o que mostrar no Início.
 import type { Account, BankItem, Transaction, Wallet } from '@/types/finance'
+import { accountsNow } from './bank-reads'
 import { addDays, diffDays } from './dates'
 import { fromCents, toCents } from './money'
 
@@ -102,9 +103,9 @@ export interface MoneyPlace {
 
 // Onde está o dinheiro hoje: contas, o guardado nos bancos (caixinhas) e as carteiras. Do maior para o menor.
 // Cartão de crédito não entra: é dívida, não dinheiro.
-export function moneyPlaces(s: { accounts: Account[]; banks: BankItem[]; wallets: Wallet[] }): { places: MoneyPlace[]; total: number } {
+export function moneyPlaces(s: { accounts: Account[]; banks: BankItem[]; wallets: Wallet[]; transactions: Transaction[] }): { places: MoneyPlace[]; total: number } {
   const places: MoneyPlace[] = []
-  const contas = s.accounts.filter((a) => a.type === 'BANK')
+  const contas = accountsNow(s.accounts, s.banks, s.transactions).filter((a) => a.type === 'BANK')
   for (const a of contas) {
     const many = contas.filter((x) => x.item_id === a.item_id).length > 1
     places.push({ id: a.id, label: many ? `${a.bank_name}, ${a.name}` : a.bank_name, kind: 'conta', amount: a.balance })

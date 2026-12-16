@@ -251,6 +251,8 @@ export function criarPluggySimulado(opcoes = {}) {
     extras: [],              // transações acrescentadas por teste
     reconectado: null,       // { de, para }: banco reconectado com itemId e ids novos (o antigo fica vencido)
     chamadas: {},            // contagem por rota
+    lido: null,              // hora (ISO) da última leitura do banco; null = agora mesmo
+    saldos: {},              // saldo trocado por teste, por conta
   }
   let dados = gerarDados(estado.hoje)
 
@@ -282,12 +284,13 @@ export function criarPluggySimulado(opcoes = {}) {
       executionStatus: estado.loginError.has(id) ? 'INVALID_CREDENTIALS' : 'SUCCESS',
       connector: { id: 200, name: 'MeuPluggy' },
       createdAt: '2026-07-01T12:00:00.000Z',
-      lastUpdatedAt: new Date().toISOString(),
+      lastUpdatedAt: estado.lido ?? new Date().toISOString(),
+      nextAutoSyncAt: new Date(Date.parse(estado.lido ?? new Date().toISOString()) + 24 * 3600_000).toISOString(),
     }
   }
 
   function conta(a, itemId) {
-    const base = { ...a, itemId, balance: dados.saldos[a.id.replace(/-novo$/, '')] ?? 0, currencyCode: 'BRL', owner: 'TITULAR SIMULADO' }
+    const base = { ...a, itemId, balance: estado.saldos[a.id] ?? dados.saldos[a.id.replace(/-novo$/, '')] ?? 0, currencyCode: 'BRL', owner: 'TITULAR SIMULADO' }
     if (a.type === 'CREDIT') {
       base.creditData = { brand: 'MASTERCARD', level: 'GOLD', creditLimit: 8000, availableCreditLimit: c2(8000 - base.balance), balanceCloseDate: null, balanceDueDate: null }
       base.bankData = null
@@ -310,11 +313,13 @@ export function criarPluggySimulado(opcoes = {}) {
       if (url.pathname === '/_controle') {
         if (req.method === 'POST') {
           const c = await lerCorpo(req)
-          if (c.reset) { estado.loginError.clear(); estado.semPendentes = false; estado.reconectado = null; estado.extras = []; estado.chamadas = {}; dados = gerarDados(estado.hoje) }
+          if (c.reset) { estado.loginError.clear(); estado.semPendentes = false; estado.reconectado = null; estado.extras = []; estado.chamadas = {}; estado.lido = null; estado.saldos = {}; dados = gerarDados(estado.hoje) }
           if (c.hoje) { estado.hoje = c.hoje; dados = gerarDados(estado.hoje) }
           if (Array.isArray(c.loginError)) estado.loginError = new Set(c.loginError)
           if (typeof c.semPendentes === 'boolean') estado.semPendentes = c.semPendentes
           if (typeof c.tamanhoPagina === 'number') estado.tamanhoPagina = c.tamanhoPagina
+          if (typeof c.lido === 'string') estado.lido = c.lido
+          if (c.saldos) Object.assign(estado.saldos, c.saldos)
           if (c.reconectado) estado.reconectado = c.reconectado
           if (Array.isArray(c.extras)) estado.extras.push(...c.extras)
         }

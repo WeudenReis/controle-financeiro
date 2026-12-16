@@ -107,11 +107,12 @@ describe('o que entrou na carteira', () => {
 describe('onde está o dinheiro', () => {
   const conta = (id: string, item_id: string, bank_name: string, balance: number, type: 'BANK' | 'CREDIT' = 'BANK') => ({ id, item_id, external_id: id, bank_name, name: 'Conta', type, subtype: null, number: null, balance, credit_limit: null, updated_at: '' })
   it('contas, caixinha e carteira, do maior para o menor; cartão e zerado ficam fora', () => {
-    const banco = (item_id: string, name: string, invested: number | null) => ({ item_id, name, connector_name: null, status: 'ok' as const, last_sync_at: null, last_error: null, invested, created_at: '' })
+    const banco = (item_id: string, name: string, invested: number | null) => ({ item_id, name, connector_name: null, status: 'ok' as const, last_sync_at: null, read_at: '2026-12-15T22:20:00.000Z', next_read_at: null, last_error: null, invested, created_at: '' })
     const r = moneyPlaces({
       accounts: [conta('a', 'nu', 'Nubank', 0), conta('b', 'bb', 'Banco do Brasil', 50.1), conta('c', 'nu', 'Nubank', 900, 'CREDIT')],
       banks: [banco('nu', 'Nubank', 100.2), banco('bb', 'Banco do Brasil', null)],
       wallets: [{ ...caju, balance: 20 }],
+      transactions: [],
     })
     expect(r.places.map((p) => [p.label, p.amount])).toEqual([['Caixinha do Nubank', 100.2], ['Banco do Brasil', 50.1], ['Caju', 20]])
     expect(r.total).toBe(170.3)

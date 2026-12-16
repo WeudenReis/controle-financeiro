@@ -63,13 +63,15 @@ export interface TransactionInput {
   notes?: string | null
   is_recurring?: boolean
   wallet_id?: string | null
+  // conta do banco onde entrou ou saiu; conta no saldo até o banco trazer o lançamento
+  account_id?: string | null
 }
 
 // Campos que podem ser alterados depois
 export type TransactionPatch = Partial<
   Pick<
     Transaction,
-    'description' | 'amount' | 'type' | 'category' | 'date' | 'status' | 'notes' | 'nature' | 'is_recurring' | 'wallet_id'
+    'description' | 'amount' | 'type' | 'category' | 'date' | 'status' | 'notes' | 'nature' | 'is_recurring' | 'wallet_id' | 'account_id'
   >
 >
 
@@ -121,6 +123,9 @@ export interface BankItem {
   connector_name: string | null
   status: BankStatus
   last_sync_at: string | null
+  // última vez que a Pluggy leu o banco e quando vai ler de novo (null = ainda não se sabe)
+  read_at: string | null
+  next_read_at: string | null
   last_error: string | null
   // Dinheiro guardado neste banco (caixinhas, RDB, CDB), com o rendimento. null = o banco não informa.
   invested: number | null

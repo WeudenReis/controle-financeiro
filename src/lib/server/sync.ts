@@ -5,6 +5,7 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm'
 import type { SyncSummary, Transaction, TransactionNature, TransactionStatus, TransactionType } from '@/types/finance'
 import { cleanBankDescription, creditFundedOutflows, isOwnName, isOwnTransfer, type OwnerIdentity } from '@/lib/domain/bank-description'
+import { isReadDue, READ_GRACE_MS, READ_INTERVAL_MS, READ_RETRY_MS } from '@/lib/domain/bank-reads'
 import { diffDays, pluggyDateToBR, todayBR } from '@/lib/domain/dates'
 import { toCents } from '@/lib/domain/money'
 import { categoryFromDescription, classifyNature } from '@/lib/domain/nature'
@@ -30,7 +31,7 @@ import {
   type PluggyAccount,
   type PluggyTransaction,
 } from './pluggy'
-import { registerEnvBanks, removeBank } from './repo/banks'
+import { getBankReads, registerEnvBanks, removeBank, saveBankReads, type BankRead } from './repo/banks'
 import { listRules } from './repo/rules'
 import { toTransaction } from './repo/transactions'
 
@@ -181,6 +182,21 @@ async function lastGoodRunAt(db: Db): Promise<Date | null> {
   return row?.finished_at ?? null
 }
 
+// A Pluggy já leu algum banco de novo desde a última importação? Se a leitura atrasar, tenta a cada 10 min.
+async function newReadWaiting(db: Db, now: Date): Promise<boolean> {
+  const [reads, banks, [last]] = await Promise.all([
+    getBankReads(db),
+    db.select({ id: bankItems.item_id }).from(bankItems).where(eq(bankItems.status, 'ok')),
+    db.select({ at: syncRuns.started_at }).from(syncRuns).orderBy(desc(syncRuns.started_at)).limit(1),
+  ])
+  return banks.some(b => {
+    const next = reads[b.id]?.next_read_at
+    if (!next || !isReadDue(next, now.getTime())) return false
+    const triedAt = last?.at.getTime() ?? 0
+    return triedAt < Date.parse(next) + READ_GRACE_MS || now.getTime() - triedAt >= READ_RETRY_MS
+  })
+}
+
 // ── a rodada ────────────────────────────────────────────────────────────────
 
 interface Counters {
@@ -212,7 +228,7 @@ export async function runSync(db: Db, opts: RunSyncOptions): Promise<SyncSummary
 
   if (!force) {
     const last = await lastGoodRunAt(db)
-    if (last && now.getTime() - last.getTime() < MIN_INTERVAL_MS) return emptySummary(true, now)
+    if (last && now.getTime() - last.getTime() < MIN_INTERVAL_MS && !(await newReadWaiting(db, now))) return emptySummary(true, now)
   }
   const runId = await acquireRun(db, opts.trigger, now)
   if (!runId) return emptySummary(true, now)
@@ -312,6 +328,7 @@ async function importAll(db: Db, opts: RunSyncOptions, now: Date): Promise<Outco
   // Fase 1: contas e saldos de todos os bancos (a classificação precisa saber se existe cartão)
   const ready: ReadyBank[] = []
   const owner: OwnerIdentity = { names: [], documents: [] }
+  const reads: Record<string, BankRead> = {}
   for (const bank of banks) {
     if (out.replacedItems?.has(bank.item_id)) continue
     try {
@@ -329,6 +346,9 @@ async function importAll(db: Db, opts: RunSyncOptions, now: Date): Promise<Outco
         await db.update(bankItems).set({ connector_name: item.connectorName }).where(eq(bankItems.item_id, bank.item_id))
       }
       const list = await listAccounts(bank.item_id)
+      if (item.readAt) {
+        reads[bank.item_id] = { read_at: item.readAt, next_read_at: item.nextReadAt ?? new Date(Date.parse(item.readAt) + READ_INTERVAL_MS).toISOString() }
+      }
       for (const a of list) {
         if (a.owner?.trim()) owner.names.push(a.owner.trim())
         if (a.taxNumber?.trim()) owner.documents.push(a.taxNumber.trim())
@@ -354,6 +374,8 @@ async function importAll(db: Db, opts: RunSyncOptions, now: Date): Promise<Outco
     }
   }
   if (ready.length === 0) return out
+  // só a hora de quem teve o saldo gravado: é ela que diz o que o saldo já inclui
+  await saveBankReads(db, reads)
 
   const cards = await db.select({ bank: accounts.bank_name }).from(accounts).where(eq(accounts.type, 'CREDIT'))
   const creditBanks = Array.from(new Set(cards.map(c => c.bank)))
@@ -564,7 +586,7 @@ async function importAccount(db: Db, acc: AccountRow, o: AccountImport): Promise
       continue
     }
     const manuals = o.pool.manuals ?? []
-    const match = findManualMatch({ type: m.type, amount: m.amount_cents / 100, date: m.date }, manuals)
+    const match = findManualMatch({ type: m.type, amount: m.amount_cents / 100, date: m.date, account_id: acc.id }, manuals)
     if (match) {
       o.pool.manuals = manuals.filter(x => x.id !== match.id)
       const set: Partial<TxInsert> = {
@@ -576,7 +598,9 @@ async function importAccount(db: Db, acc: AccountRow, o: AccountImport): Promise
         installment_total: m.installment_total,
         updated_at: new Date(),
       }
-      if (!match.nature_locked) set.nature = m.nature
+      // quem disse em que conta entrou já disse o que é (salário em dinheiro depositado não vira transferência)
+      if (match.account_id) set.nature_locked = true
+      else if (!match.nature_locked) set.nature = m.nature
       if (!match.merchant && m.merchant) set.merchant = m.merchant
       merges.push({ id: match.id, set })
       continue

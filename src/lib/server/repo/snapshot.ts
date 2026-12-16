@@ -6,6 +6,7 @@ import { accounts, bankItems, syncRuns } from '../db/schema'
 import { getRev } from '../changes'
 import { getRealtimeConfig } from '../realtime'
 import { listBoards } from './boards'
+import { getBankReads } from './banks'
 import { listBudgets } from './budgets'
 import { listCategories } from './categories'
 import { listGoals } from './goals'
@@ -33,13 +34,15 @@ export async function listAccounts(db: Db): Promise<Account[]> {
 }
 
 export async function listBanks(db: Db): Promise<BankItem[]> {
-  const rows = await db.select().from(bankItems).orderBy(bankItems.created_at)
+  const [rows, reads] = await Promise.all([db.select().from(bankItems).orderBy(bankItems.created_at), getBankReads(db)])
   return rows.map(r => ({
     item_id: r.item_id,
     name: r.name,
     connector_name: r.connector_name,
     status: r.status,
     last_sync_at: r.last_sync_at ? r.last_sync_at.toISOString() : null,
+    read_at: reads[r.item_id]?.read_at ?? null,
+    next_read_at: reads[r.item_id]?.next_read_at ?? null,
     last_error: r.last_error,
     invested: r.invested_cents === null ? null : fromCents(r.invested_cents),
     created_at: r.created_at.toISOString(),

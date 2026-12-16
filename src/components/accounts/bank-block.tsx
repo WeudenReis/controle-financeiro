@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui/icon'
 import { Money } from '@/components/ui/money'
 import { bankBrand } from '@/lib/bank-brands'
 import { fullDateTime, timeAgo } from '@/lib/client/relative-time'
+import { whenLabel } from '@/lib/domain/bank-reads'
 import { formatBRL } from '@/lib/domain/money'
 import { cn } from '@/lib/utils'
 
@@ -80,8 +81,10 @@ interface BankBlockProps {
 export function BankBlock({ bank, accounts, now, busy, onReconnect, onOptions }: BankBlockProps) {
   const st = STATUS[bank.status]
   const needsAction = bank.status === 'reconnect'
-  // em dia não precisa de aviso: a data só aparece quando passou de um dia sem atualizar
-  const stale = !bank.last_sync_at || now - Date.parse(bank.last_sync_at) > 26 * 3600_000
+  // em dia: só quando atualiza de novo. Passou de um dia sem dado novo: há quanto tempo está parado.
+  const seen = bank.read_at ?? bank.last_sync_at
+  const stale = !seen || now - Date.parse(seen) > 26 * 3600_000
+  const next = !stale && bank.status === 'ok' && bank.next_read_at && Date.parse(bank.next_read_at) > now ? bank.next_read_at : null
   return (
     <section aria-label={bank.name} className="p-card p-4 lg:p-5">
       <div className="flex items-center gap-3">
@@ -92,10 +95,11 @@ export function BankBlock({ bank, accounts, now, busy, onReconnect, onOptions }:
             {bank.status !== 'ok' && <Badge tone={st.tone}>{st.label}</Badge>}
           </div>
           {stale && (
-            <p className="mt-0.5 text-sm text-p-ink-2" title={bank.last_sync_at ? fullDateTime(bank.last_sync_at) : undefined}>
-              {bank.last_sync_at ? `Atualizado ${timeAgo(bank.last_sync_at, now)}` : 'Ainda não atualizado'}
+            <p className="mt-0.5 text-sm text-p-ink-2" title={seen ? fullDateTime(seen) : undefined}>
+              {seen ? `Atualizado ${timeAgo(seen, now)}` : 'Ainda não atualizado'}
             </p>
           )}
+          {next && <p className="mt-0.5 text-sm text-p-ink-2">Atualiza {whenLabel(next, now)}</p>}
           {bank.status === 'error' && bank.last_error && (
             <p className="mt-1 truncate text-sm text-p-out" title={bank.last_error}>
               {bank.last_error}

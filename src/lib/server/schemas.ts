@@ -30,7 +30,8 @@ export const transactionInputSchema = z.object({
   notes: notes.optional(),
   is_recurring: z.boolean().optional(),
   wallet_id: z.uuid({ error: 'Carteira inválida.' }).nullable().optional(),
-})
+  account_id: z.uuid({ error: 'Conta inválida.' }).nullable().optional(),
+}).refine(v => !(v.wallet_id && v.account_id), { error: 'Escolha uma conta ou uma carteira, não as duas.' })
 
 export const transactionPatchSchema = z
   .object({
@@ -44,9 +45,11 @@ export const transactionPatchSchema = z
     nature,
     is_recurring: z.boolean(),
     wallet_id: z.uuid({ error: 'Carteira inválida.' }).nullable(),
+    account_id: z.uuid({ error: 'Conta inválida.' }).nullable(),
   })
   .partial()
   .refine(v => Object.values(v).some(x => x !== undefined), { error: 'Nada para alterar.' })
+  .refine(v => !(v.wallet_id && v.account_id), { error: 'Escolha uma conta ou uma carteira, não as duas.' })
 
 export const categorizeSchema = z
   .object({
