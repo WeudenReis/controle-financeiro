@@ -25,6 +25,8 @@ const csp = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // versão publicada: o app aberto compara com a do servidor e se atualiza sozinho
+  env: { NEXT_PUBLIC_BUILD: process.env.VERCEL_GIT_COMMIT_SHA || process.env.POUPI_BUILD || '' },
   // pasta de build configurável (o ambiente simulado roda ao lado do real com outra pasta)
   distDir: process.env.NEXT_DIST_DIR || '.next',
   // PGlite é WASM: o Next não deve empacotá-lo, só carregá-lo do node_modules

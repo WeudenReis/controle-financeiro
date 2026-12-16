@@ -37,6 +37,24 @@ export function useSyncState(): SyncState {
   )
 }
 
+// App aberto há dias continua na versão antiga. Saiu versão nova: recarrega, mas nunca no meio de um
+// preenchimento, e só uma vez por versão (se o servidor oscilar entre duas, não vira ciclo).
+const RELOADED_KEY = 'poupi-versao'
+function reloadIfNewBuild(remote: string | undefined) {
+  const mine = process.env.NEXT_PUBLIC_BUILD
+  if (!mine || !remote || remote === mine) return
+  const el = document.activeElement
+  const typing = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement
+  if (typing || document.querySelector('[role="dialog"]')) return
+  try {
+    if (sessionStorage.getItem(RELOADED_KEY) === remote) return
+    sessionStorage.setItem(RELOADED_KEY, remote)
+  } catch {
+    return
+  }
+  window.location.reload()
+}
+
 const POLL_MS = 30_000
 const BACKOFF_START_MS = 1000
 const BACKOFF_MAX_MS = 30_000
@@ -86,8 +104,9 @@ export function useRealtime(): SyncState {
         return
       }
       try {
-        const { rev } = await api.rev.get()
+        const { rev, build } = await api.rev.get()
         if (stopped) return
+        reloadIfNewBuild(build)
         setState('online')
         refreshIfNewer.current(rev)
       } catch {

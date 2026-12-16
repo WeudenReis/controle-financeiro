@@ -100,11 +100,11 @@ export function Composition({ sum }: { sum: MonthSummary }) {
   )
 }
 
-// ───────────── O que não entrou na conta ─────────────
+// ───────────── Fora dos gastos ─────────────
 
 const NATURE_TEXT: Record<string, { icon: typeof ArrowsLeftRight; text: string }> = {
   transferencia: { icon: ArrowsLeftRight, text: 'entre suas contas' },
-  fatura: { icon: CreditCard, text: 'de fatura, já contada nas compras' },
+  fatura: { icon: CreditCard, text: 'de fatura: as compras já contaram' },
   investimento: { icon: PiggyBank, text: 'guardados ou resgatados' },
   ignorada: { icon: EyeSlash, text: 'que você mandou ignorar' },
 }
@@ -113,6 +113,11 @@ export function ExcludedBlock({ month, sum, isCurrent }: { month: string; sum: M
   const rows: Array<{ key: string; icon: typeof ArrowsLeftRight; amount: number; text: string }> = []
   for (const b of sum.excluded) {
     const t = NATURE_TEXT[b.nature]
+    // a fatura aparece na conta e no cartão: vale só o que foi pago
+    if (b.nature === 'fatura') {
+      if (sum.invoicePaid > 0) rows.push({ key: b.nature, icon: t.icon, amount: sum.invoicePaid, text: t.text })
+      continue
+    }
     if (t && b.total > 0) rows.push({ key: b.nature, icon: t.icon, amount: b.total, text: t.text })
   }
   if (sum.refunds > 0) rows.push({ key: 'estorno', icon: ArrowUDownLeft, amount: sum.refunds, text: 'em estornos, já abatidos' })
@@ -141,7 +146,7 @@ export function ExcludedBlock({ month, sum, isCurrent }: { month: string; sum: M
 }
 
 export function hasExcluded(sum: MonthSummary): boolean {
-  return sum.refunds > 0 || sum.scheduled.amount > 0 || sum.excluded.some((b) => b.total > 0 && NATURE_TEXT[b.nature])
+  return sum.refunds > 0 || sum.scheduled.amount > 0 || sum.excluded.some((b) => (b.nature === 'fatura' ? sum.invoicePaid : b.total) > 0 && NATURE_TEXT[b.nature])
 }
 
 // ───────────── Vale olhar ─────────────

@@ -23,8 +23,14 @@ export interface MonthSummary {
   month: string
   income: number
   expenses: number
+  // dinheiro que entrou e saiu de verdade (contas, carteiras, em mãos): compra no cartão só sai quando a fatura é paga
+  received: number
+  paid: number
+  // fatura de cartão paga no mês; está em paid, mas não em expenses (a compra já contou no mês dela)
+  invoicePaid: number
+  // received - paid: precisa bater com o que mudou no saldo
   leftover: number
-  // % da renda que sobrou; null sem renda
+  // % do recebido que sobrou; null sem recebimento
   savingsRate: number | null
   incomeRecurring: number
   incomeExtra: number
@@ -49,6 +55,8 @@ export interface MonthPoint {
   month: string
   income: number
   expenses: number
+  received: number
+  paid: number
   leftover: number
 }
 

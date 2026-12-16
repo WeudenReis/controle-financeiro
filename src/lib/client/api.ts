@@ -116,7 +116,7 @@ export const api = {
     create: (wallet_id: string) => post<{ code: string; shortcut: ShortcutInfo }>('/api/shortcut', { wallet_id }),
     remove: () => del('/api/shortcut'),
   },
-  rev: { get: () => get<{ rev: number }>('/api/rev') },
+  rev: { get: () => get<{ rev: number; build?: string }>('/api/rev') },
   activity: {
     list: (opts: { limit?: number; before?: string; page?: number; q?: string; from?: string | null; to?: string | null; entities?: string[] } = {}) => {
       const q = new URLSearchParams()

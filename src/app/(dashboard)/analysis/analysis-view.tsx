@@ -162,7 +162,7 @@ export function AnalysisView() {
 
 
           {showExcluded && (
-            <Card title="O que não entrou na conta" className="order-8 lg:order-none">
+            <Card title="Fora dos gastos" className="order-8 lg:order-none">
               <ExcludedBlock month={month} sum={sum} isCurrent={isCurrent} />
             </Card>
           )}

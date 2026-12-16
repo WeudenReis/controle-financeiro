@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildFixture, FIXTURE_TODAY, makeTx } from './fixtures'
 import { detectRecurrences, recurringTransactionIds } from './recurrence'
-import { monthHistory, monthSummary, savingsCapacity } from './summary'
+import { cardIds, monthHistory, monthSummary, savingsCapacity } from './summary'
 
 const T = FIXTURE_TODAY
 
@@ -25,10 +25,11 @@ describe('monthSummary (contas pequenas à mão)', () => {
   it('só natureza comum conta; estorno abate; agendado não conta', () => {
     expect(s.income).toBe(3500)
     expect(s.expenses).toBe(1450.3) // 1000 + 200 + 300,10 + 0,20 - 50
-    expect(s.leftover).toBe(2049.7)
+    expect(s.leftover).toBe(1149.7) // 3500 - 1450,30 - 900 da fatura paga
+    expect(s).toMatchObject({ received: 3500, paid: 2350.3, invoicePaid: 900 })
     expect(s.refunds).toBe(50)
     expect(s.scheduled).toEqual({ amount: 80, count: 1 })
-    expect(s.savingsRate).toBe(58.6)
+    expect(s.savingsRate).toBe(32.8)
   })
   it('separa renda recorrente e extra, fixo, parcelado e variável', () => {
     expect(s.incomeRecurring).toBe(3000)
@@ -108,7 +109,7 @@ describe('monthHistory e savingsCapacity', () => {
   it('lista do mais antigo ao mais novo, com meses zerados', () => {
     const h = monthHistory(txs, '2027-01', 3)
     expect(h.map((p) => p.month)).toEqual(['2026-11', '2026-12', '2027-01'])
-    expect(h[2]).toEqual({ month: '2027-01', income: 0, expenses: 0, leftover: 0 })
+    expect(h[2]).toEqual({ month: '2027-01', income: 0, expenses: 0, received: 0, paid: 0, leftover: 0 })
     expect(monthHistory(txs, '2026-12', 12)).toHaveLength(12)
     expect(monthHistory(txs, '2026-12', 12)[0].income).toBe(0)
   })
@@ -123,5 +124,31 @@ describe('monthHistory e savingsCapacity', () => {
     expect(savingsCapacity(gasto, T)).toBe(0)
     expect(savingsCapacity([], T)).toBe(0)
     expect(savingsCapacity([makeTx({ description: 's', amount: 900, type: 'receita', date: '2026-12-05' })], T)).toBe(0)
+  })
+})
+
+describe('sobra é dinheiro de verdade', () => {
+  const cards = cardIds([{ id: 'conta', type: 'BANK' }, { id: 'cartao', type: 'CREDIT' }])
+  const txs = [
+    makeTx({ description: 'Salário', amount: 2000, type: 'receita', date: '2026-12-04', account_id: 'conta' }),
+    makeTx({ description: 'Escola', amount: 500, type: 'despesa', date: '2026-12-04', account_id: 'conta' }),
+    makeTx({ description: 'Pagamento da fatura', amount: 190, type: 'despesa', date: '2026-12-04', nature: 'fatura', account_id: 'conta' }),
+    makeTx({ description: 'Pagamento recebido', amount: 190, type: 'receita', date: '2026-12-04', nature: 'fatura', account_id: 'cartao' }),
+    makeTx({ description: 'Parcelamento de fatura', amount: 84, type: 'despesa', date: '2026-12-09', nature: 'fatura', account_id: 'cartao' }),
+    makeTx({ description: 'Juros', amount: 50, type: 'despesa', date: '2026-12-04', account_id: 'cartao' }),
+    makeTx({ description: 'Gastos no cartão de benefício', amount: 60, type: 'despesa', date: '2026-12-10', wallet_id: 'w1', account_id: null }),
+  ]
+  it('fatura paga sai da sobra; compra e juros no cartão só saem quando a fatura é paga', () => {
+    const s = monthSummary(txs, '2026-12', new Set(), T, cards)
+    expect(s.expenses).toBe(610) // 500 + 50 + 60, sem contar a fatura de novo
+    expect(s).toMatchObject({ received: 2000, paid: 750, invoicePaid: 190, leftover: 1250 })
+    expect(monthHistory(txs, '2026-12', 1, cards)[0]).toMatchObject({ received: 2000, paid: 750, leftover: 1250 })
+  })
+  it('a capacidade de guardar usa a mesma sobra', () => {
+    expect(savingsCapacity(txs, '2027-01-10', 3, cards)).toBe(1250)
+  })
+  it('estorno maior que o que saiu vira dinheiro que entrou', () => {
+    const s = monthSummary([makeTx({ description: 'e', amount: 50, type: 'receita', date: '2026-12-04', nature: 'estorno', account_id: 'conta' })], '2026-12', new Set(), T, cards)
+    expect(s).toMatchObject({ received: 50, paid: 0, leftover: 50 })
   })
 })

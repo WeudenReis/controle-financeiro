@@ -6,29 +6,30 @@ import { monthName } from '@/lib/client/format'
 import { formatBRL } from '@/lib/domain/money'
 import { cn } from '@/lib/utils'
 
-// A barra do mês (design.md): a sobra em serifa grande, a faixa gastou/recebeu com o marcador de hoje
-// e uma frase. Gastou mais que recebeu: a faixa passa da borda em --p-out.
+// A barra do mês (design.md): a sobra em serifa grande, a faixa saiu/recebeu com o marcador de hoje
+// e uma frase. Saiu mais que entrou: a faixa passa da borda em --p-out.
 // `today` só marca o dia quando o mês mostrado é o mês de hoje.
 export function MonthBar({ month, summary, today, note, children }: { month: string; summary: MonthSummary; today: string; note?: string; children?: React.ReactNode }) {
-  const { income, expenses, leftover } = summary
-  const over = expenses > income
-  const scale = Math.max(income, expenses, 0.01)
-  const incomeFrac = income / scale
-  const keptFrac = Math.min(expenses, income) / scale
-  const overFrac = over ? (expenses - income) / scale : 0
+  const { received, paid, invoicePaid, leftover } = summary
+  const over = paid > received
+  const scale = Math.max(received, paid, 0.01)
+  const incomeFrac = received / scale
+  const keptFrac = Math.min(paid, received) / scale
+  const overFrac = over ? (paid - received) / scale : 0
 
   const isCurrent = today.slice(0, 7) === month
   const dim = daysInMonth(month)
   const day = Number(today.slice(8, 10))
-  const markerPct = isCurrent && income > 0 ? (day / dim) * incomeFrac * 100 : null
+  const markerPct = isCurrent && received > 0 ? (day / dim) * incomeFrac * 100 : null
   const align = markerPct === null ? 'center' : markerPct < 14 ? 'start' : markerPct > 86 ? 'end' : 'center'
 
   const verb = leftover >= 0 ? 'Sobrou' : 'Faltaram'
+  const invoice = invoicePaid > 0 ? `, com ${formatBRL(invoicePaid)} de fatura` : ''
   const phrase =
-    income > 0
-      ? `gastou ${formatBRL(expenses)} de ${formatBRL(income)} recebidos`
-      : expenses > 0
-        ? `gastou ${formatBRL(expenses)} e ainda não recebeu nada`
+    received > 0
+      ? `saíram ${formatBRL(paid)} de ${formatBRL(received)} recebidos${invoice}`
+      : paid > 0
+        ? `saíram ${formatBRL(paid)}${invoice} e ainda não recebeu nada`
         : 'ainda sem movimento neste mês'
 
   return (

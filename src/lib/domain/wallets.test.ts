@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Wallet } from '@/types/finance'
 import { makeTx } from './fixtures'
-import { incomeTemplate, missingIncomeWeeks, moneyPlaces, planCheckin, walletReminders, weekStart } from './wallets'
+import { incomeTemplate, missingIncomeWeeks, moneyBefore, moneyPlaces, openInvoices, planCheckin, walletReminders, weekStart } from './wallets'
 
 // 2026-12-15 é terça-feira; a semana começa na segunda, 2026-12-14
 const TODAY = '2026-12-15'
@@ -105,8 +105,8 @@ describe('o que entrou na carteira', () => {
 })
 
 describe('onde está o dinheiro', () => {
+  const conta = (id: string, item_id: string, bank_name: string, balance: number, type: 'BANK' | 'CREDIT' = 'BANK') => ({ id, item_id, external_id: id, bank_name, name: 'Conta', type, subtype: null, number: null, balance, credit_limit: null, updated_at: '' })
   it('contas, caixinha e carteira, do maior para o menor; cartão e zerado ficam fora', () => {
-    const conta = (id: string, item_id: string, bank_name: string, balance: number, type: 'BANK' | 'CREDIT' = 'BANK') => ({ id, item_id, external_id: id, bank_name, name: 'Conta', type, subtype: null, number: null, balance, credit_limit: null, updated_at: '' })
     const banco = (item_id: string, name: string, invested: number | null) => ({ item_id, name, connector_name: null, status: 'ok' as const, last_sync_at: null, last_error: null, invested, created_at: '' })
     const r = moneyPlaces({
       accounts: [conta('a', 'nu', 'Nubank', 0), conta('b', 'bb', 'Banco do Brasil', 50.1), conta('c', 'nu', 'Nubank', 900, 'CREDIT')],
@@ -115,5 +115,19 @@ describe('onde está o dinheiro', () => {
     })
     expect(r.places.map((p) => [p.label, p.amount])).toEqual([['Caixinha do Nubank', 100.2], ['Banco do Brasil', 50.1], ['Caju', 20]])
     expect(r.total).toBe(170.3)
+  })
+  it('o que já tinha antes do mês mais a sobra dá o saldo de hoje', () => {
+    const accounts = [conta('a', 'bb', 'Banco do Brasil', 130), conta('c', 'nu', 'Nubank', 270, 'CREDIT')]
+    const transactions = [
+      makeTx({ description: 'Salário', amount: 500, type: 'receita', date: '2026-12-04', account_id: 'a' }),
+      makeTx({ description: 'Fatura', amount: 190, type: 'despesa', date: '2026-12-04', nature: 'fatura', account_id: 'a' }),
+      makeTx({ description: 'Mercado', amount: 200, type: 'despesa', date: '2026-12-05', account_id: 'a' }),
+      makeTx({ description: 'Compra no cartão', amount: 99, type: 'despesa', date: '2026-12-05', account_id: 'c' }),
+      makeTx({ description: 'Aplicação', amount: 10, type: 'despesa', date: '2026-12-05', nature: 'investimento', account_id: 'a' }),
+      makeTx({ description: 'Mês passado', amount: 70, type: 'despesa', date: '2026-11-05', account_id: 'a' }),
+    ]
+    // 130 na conta + 50 na caixinha = 180; no mês entraram 500 e saíram 390
+    expect(moneyBefore({ accounts, transactions }, 180, '2026-12')).toBe(70)
+    expect(openInvoices(accounts)).toBe(270)
   })
 })
