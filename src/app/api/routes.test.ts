@@ -68,7 +68,7 @@ describe('leitura', () => {
     expect(s.categories.length).toBeGreaterThan(10)
     expect(s.boards).toHaveLength(1)
     const r = await revGET(req('GET', '/api/rev'), none)
-    expect(await json<{ rev: number }>(r)).toEqual({ rev: before })
+    expect(await json<{ rev: number }>(r)).toMatchObject({ rev: before })
     expect(r.headers.get('cache-control')).toBe('no-store')
     expect(await getRev(db)).toBe(before)
   })

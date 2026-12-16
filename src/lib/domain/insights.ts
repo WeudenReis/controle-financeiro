@@ -13,6 +13,8 @@ export interface InsightInput {
   goals: Goal[]
   month: string
   today?: string
+  // contas de cartão de crédito (cardIds)
+  cards?: ReadonlySet<string>
 }
 
 interface Candidate extends Insight {
@@ -30,8 +32,8 @@ function shortMonth(m: string): string {
 
 export function buildInsights(input: InsightInput): Insight[] {
   const today = input.today ?? todayBR()
-  const { txs, recurrences, goals, month } = input
-  const summary = monthSummary(txs, month, recurringTransactionIds(recurrences), today)
+  const { txs, recurrences, goals, month, cards } = input
+  const summary = monthSummary(txs, month, recurringTransactionIds(recurrences), today, cards)
   if (summary.transactionsCount === 0) return []
 
   const isCurrent = month === monthKey(today)
@@ -86,14 +88,14 @@ export function buildInsights(input: InsightInput): Insight[] {
   }
 
   // 4. Sobra do mês contra a média
-  const prevPoints = monthHistory(txs, addMonths(month, -1), 6).filter((p) => p.income > 0 || p.expenses > 0).slice(-3)
+  const prevPoints = monthHistory(txs, addMonths(month, -1), 6, cards).filter((p) => p.income > 0 || p.expenses > 0).slice(-3)
   if (summary.income > 0 || summary.expenses > 0) {
     if (summary.leftover < 0) {
       push({
         id: 'sobra-negativa',
         tone: 'atencao',
         rank: 9,
-        title: isCurrent ? 'Gastos acima do que entrou' : 'Mês no vermelho',
+        title: isCurrent ? 'Saiu mais do que entrou' : 'Mês no vermelho',
         text: `${formatBRL(-summary.leftover)} a mais do que recebeu.`,
         amount: -summary.leftover,
       })
@@ -155,7 +157,7 @@ export function buildInsights(input: InsightInput): Insight[] {
   }
 
   // 7. Metas
-  const capacity = savingsCapacity(txs, today)
+  const capacity = savingsCapacity(txs, today, 3, cards)
   const metas = goals
     .filter((g) => !g.archived_at && g.deadline)
     .map((g) => ({ g, p: goalProgress(g, capacity, today) }))

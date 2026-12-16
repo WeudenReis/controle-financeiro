@@ -29,7 +29,7 @@ import { monthKey, todayBR } from '@/lib/domain/dates'
 import { buildInsights } from '@/lib/domain/insights'
 import { goalProgress } from '@/lib/domain/goals'
 import { detectRecurrences, recurringTransactionIds, upcoming as upcomingOf } from '@/lib/domain/recurrence'
-import { monthHistory, monthSummary, savingsCapacity } from '@/lib/domain/summary'
+import { cardIds, monthHistory, monthSummary, savingsCapacity } from '@/lib/domain/summary'
 import type { GoalProgress, Insight, MonthPoint, MonthSummary, Recurrence, UpcomingCharge } from '@/lib/domain/types'
 import { toast } from '@/components/ui/toast'
 import { api, ApiError, type CardInput, type CardPatch, type GoalPatch, type WalletCheckin } from './api'
@@ -64,7 +64,8 @@ function derive(snap: Snapshot): Derived {
   const recurrences = detectRecurrences(txs, snap.recurrence_overrides, today)
   const recurringIds = recurringTransactionIds(recurrences)
   const month = monthKey(today)
-  const capacity = savingsCapacity(txs, today)
+  const cards = cardIds(snap.accounts)
+  const capacity = savingsCapacity(txs, today, 3, cards)
   const summaries = new Map<string, MonthSummary>()
   const upcomings = new Map<number, UpcomingCharge[]>()
   const progress = new Map<string, GoalProgress>()
@@ -76,14 +77,14 @@ function derive(snap: Snapshot): Derived {
     month,
     recurrences,
     recurringIds,
-    history: monthHistory(txs, month, 6),
+    history: monthHistory(txs, month, 6, cards),
     capacity,
-    insights: buildInsights({ txs, recurrences, goals: snap.goals, month, today }),
+    insights: buildInsights({ txs, recurrences, goals: snap.goals, month, today, cards }),
     historyFor(months, endMonth = month) {
       const k = `${endMonth}|${months}`
       let h = histories.get(k)
       if (!h) {
-        h = monthHistory(txs, endMonth, months)
+        h = monthHistory(txs, endMonth, months, cards)
         histories.set(k, h)
       }
       return h
@@ -91,7 +92,7 @@ function derive(snap: Snapshot): Derived {
     insightsFor(m) {
       let i = monthInsights.get(m)
       if (!i) {
-        i = buildInsights({ txs, recurrences, goals: snap.goals, month: m, today })
+        i = buildInsights({ txs, recurrences, goals: snap.goals, month: m, today, cards })
         monthInsights.set(m, i)
       }
       return i
@@ -99,7 +100,7 @@ function derive(snap: Snapshot): Derived {
     summary(m) {
       let s = summaries.get(m)
       if (!s) {
-        s = monthSummary(txs, m, recurringIds, today)
+        s = monthSummary(txs, m, recurringIds, today, cards)
         summaries.set(m, s)
       }
       return s

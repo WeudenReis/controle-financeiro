@@ -69,14 +69,14 @@ function Tip({ active, payload }: TipProps) {
             <span className="h-2.5 w-2.5 rounded-sm bg-p-in" aria-hidden />
             Recebido
           </dt>
-          <dd className="tabular-nums">{formatBRL(p.income)}</dd>
+          <dd className="tabular-nums">{formatBRL(p.received)}</dd>
         </div>
         <div className="flex items-center justify-between gap-4">
           <dt className="flex items-center gap-2 text-p-ink-2">
             <span className="h-2.5 w-2.5 rounded-sm bg-p-out" aria-hidden />
-            Gasto
+            Saiu
           </dt>
-          <dd className="tabular-nums">{formatBRL(p.expenses)}</dd>
+          <dd className="tabular-nums">{formatBRL(p.paid)}</dd>
         </div>
         <div className="mt-1 flex items-center justify-between gap-4 border-t border-p-line pt-2">
           <dt className="text-p-ink-2">{p.leftover >= 0 ? 'Sobrou' : 'Faltou'}</dt>
@@ -97,7 +97,7 @@ export function EvolutionChart({ points, selected, onSelect }: Props) {
   const first = shown[0]
   const last = shown[shown.length - 1]
   const label = `Gráfico de barras com o recebido e o gasto de ${monthTitle(first.month)} a ${monthTitle(last.month)}.${
-    sel ? ` Em ${monthTitle(sel.month)}, recebido ${formatBRL(sel.income)} e gasto ${formatBRL(sel.expenses)}.` : ''
+    sel ? ` Em ${monthTitle(sel.month)}, recebido ${formatBRL(sel.received)} e saiu ${formatBRL(sel.paid)}.` : ''
   } Os valores de cada mês estão na tabela a seguir.`
 
   return (
@@ -109,7 +109,7 @@ export function EvolutionChart({ points, selected, onSelect }: Props) {
         </li>
         <li className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-sm bg-p-out" />
-          Gasto
+          Saiu
         </li>
       </ul>
       <div role="img" aria-label={label} className="h-[240px] w-full lg:h-[280px]">
@@ -134,18 +134,18 @@ export function EvolutionChart({ points, selected, onSelect }: Props) {
               tick={{ fontSize: 12, fill: 'var(--p-ink-2)' }}
             />
             <Tooltip content={<Tip />} cursor={{ fill: 'var(--p-surface-2)' }} isAnimationActive={false} />
-            <Bar dataKey="income" name="Recebido" fill="var(--p-in)" radius={[4, 4, 0, 0]} isAnimationActive={false} style={{ cursor: 'pointer' }} />
-            <Bar dataKey="expenses" name="Gasto" fill="var(--p-out)" radius={[4, 4, 0, 0]} isAnimationActive={false} style={{ cursor: 'pointer' }} />
+            <Bar dataKey="received" name="Recebido" fill="var(--p-in)" radius={[4, 4, 0, 0]} isAnimationActive={false} style={{ cursor: 'pointer' }} />
+            <Bar dataKey="paid" name="Saiu" fill="var(--p-out)" radius={[4, 4, 0, 0]} isAnimationActive={false} style={{ cursor: 'pointer' }} />
           </BarChart>
         </ResponsiveContainer>
       </div>
       <table className="sr-only">
-        <caption>Recebido, gasto e sobra por mês</caption>
+        <caption>Recebido, o que saiu e sobra por mês</caption>
         <thead>
           <tr>
             <th scope="col">Mês</th>
             <th scope="col">Recebido</th>
-            <th scope="col">Gasto</th>
+            <th scope="col">Saiu</th>
             <th scope="col">Sobra</th>
           </tr>
         </thead>
@@ -153,8 +153,8 @@ export function EvolutionChart({ points, selected, onSelect }: Props) {
           {shown.map((p) => (
             <tr key={p.month}>
               <th scope="row">{monthTitle(p.month)}</th>
-              <td>{formatBRL(p.income)}</td>
-              <td>{formatBRL(p.expenses)}</td>
+              <td>{formatBRL(p.received)}</td>
+              <td>{formatBRL(p.paid)}</td>
               <td>{p.leftover < 0 ? '−' : ''}{formatBRL(Math.abs(p.leftover))}</td>
             </tr>
           ))}

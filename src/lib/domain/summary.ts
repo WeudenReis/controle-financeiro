@@ -1,5 +1,5 @@
 // Resumo do mês, histórico e capacidade de poupar. Contas em centavos.
-import type { Transaction } from '@/types/finance'
+import type { Account, Transaction } from '@/types/finance'
 import { addMonths, daysInMonth, monthKey, todayBR } from './dates'
 import { fromCents, toCents } from './money'
 import type { CategoryTotal, ExcludedBucket, MonthPoint, MonthSummary } from './types'
@@ -16,6 +16,37 @@ function groupByMonth(txs: Transaction[]): Map<string, Transaction[]> {
   }
   return map
 }
+
+// Só dinheiro (centavos): o que entrou e saiu das contas, das carteiras e das mãos. Lançamento de cartão
+// não mexe no saldo; a fatura paga mexe. É daqui que sai a sobra, para ela bater com o saldo de hoje.
+function cashOf(list: Transaction[], cards: ReadonlySet<string>): { received: number; paid: number; invoice: number } {
+  let received = 0
+  let paid = 0
+  let invoice = 0
+  for (const t of list) {
+    if (t.status === 'agendado' || (t.account_id && cards.has(t.account_id))) continue
+    const c = toCents(t.amount)
+    if (t.nature === 'comum') {
+      if (t.type === 'receita') received += c
+      else paid += c
+    } else if (t.nature === 'estorno') {
+      paid -= c
+    } else if (t.nature === 'fatura' && t.type === 'despesa') {
+      paid += c
+      invoice += c
+    }
+  }
+  // estorno maior que o gasto do mês (compra de outro mês) é dinheiro que entrou
+  if (paid < 0) return { received: received - paid, paid: 0, invoice }
+  return { received, paid, invoice }
+}
+
+// Contas de cartão de crédito: não guardam dinheiro
+export function cardIds(accounts: Pick<Account, 'id' | 'type'>[]): Set<string> {
+  return new Set(accounts.filter((a) => a.type === 'CREDIT').map((a) => a.id))
+}
+
+const NO_CARDS: ReadonlySet<string> = new Set()
 
 // Recebido e gasto (centavos) de um mês: só natureza comum, sem agendado; estorno abate
 function totalsOf(list: Transaction[]): { income: number; expenses: number; moved: boolean } {
@@ -55,6 +86,7 @@ export function monthSummary(
   month: string,
   recurringIds: Set<string> = new Set(),
   today: string = todayBR(),
+  cards: ReadonlySet<string> = NO_CARDS,
 ): MonthSummary {
   const list = txs.filter((t) => monthKey(t.date) === month)
 
@@ -113,6 +145,8 @@ export function monthSummary(
 
   const expenses = Math.max(0, gross - refunds)
   const variable = Math.max(0, expenses - fixed - installments)
+  const cash = cashOf(list, cards)
+  const leftover = cash.received - cash.paid
 
   // Média dos até 3 meses anteriores COM movimento
   const byMonth = groupByMonth(txs)
@@ -172,8 +206,11 @@ export function monthSummary(
     month,
     income: fromCents(income),
     expenses: fromCents(expenses),
-    leftover: fromCents(income - expenses),
-    savingsRate: income > 0 ? r1(((income - expenses) / income) * 100) : null,
+    received: fromCents(cash.received),
+    paid: fromCents(cash.paid),
+    invoicePaid: fromCents(cash.invoice),
+    leftover: fromCents(leftover),
+    savingsRate: cash.received > 0 ? r1((leftover / cash.received) * 100) : null,
     incomeRecurring: fromCents(incomeRecurring),
     incomeExtra: fromCents(income - incomeRecurring),
     expensesFixed: fromCents(fixed),
@@ -191,24 +228,28 @@ export function monthSummary(
 }
 
 // Do mês mais antigo ao mais novo, incluindo meses zerados
-export function monthHistory(txs: Transaction[], endMonth: string, months: number): MonthPoint[] {
+export function monthHistory(txs: Transaction[], endMonth: string, months: number, cards: ReadonlySet<string> = NO_CARDS): MonthPoint[] {
   const byMonth = groupByMonth(txs)
   const out: MonthPoint[] = []
   for (let i = months - 1; i >= 0; i--) {
     const m = addMonths(endMonth, -i)
-    const { income, expenses } = totalsOf(byMonth.get(m) ?? [])
+    const list = byMonth.get(m) ?? []
+    const { income, expenses } = totalsOf(list)
+    const cash = cashOf(list, cards)
     out.push({
       month: m,
       income: fromCents(income),
       expenses: fromCents(expenses),
-      leftover: fromCents(income - expenses),
+      received: fromCents(cash.received),
+      paid: fromCents(cash.paid),
+      leftover: fromCents(cash.received - cash.paid),
     })
   }
   return out
 }
 
 // Média da sobra dos últimos N meses FECHADOS com movimento (o mês corrente não entra)
-export function savingsCapacity(txs: Transaction[], today: string = todayBR(), months = 3): number {
+export function savingsCapacity(txs: Transaction[], today: string = todayBR(), months = 3, cards: ReadonlySet<string> = NO_CARDS): number {
   const byMonth = groupByMonth(txs)
   const all = Array.from(byMonth.keys()).sort()
   if (all.length === 0 || months <= 0) return 0
@@ -216,8 +257,10 @@ export function savingsCapacity(txs: Transaction[], today: string = todayBR(), m
   const leftovers: number[] = []
   let m = addMonths(monthKey(today), -1)
   while (m >= earliest && leftovers.length < months) {
-    const t = totalsOf(byMonth.get(m) ?? [])
-    if (t.moved && (t.income > 0 || t.expenses > 0)) leftovers.push(t.income - t.expenses)
+    const list = byMonth.get(m) ?? []
+    const t = totalsOf(list)
+    const cash = cashOf(list, cards)
+    if (t.moved && (t.income > 0 || t.expenses > 0)) leftovers.push(cash.received - cash.paid)
     m = addMonths(m, -1)
   }
   if (leftovers.length === 0) return 0
