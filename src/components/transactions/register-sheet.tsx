@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
 import { useSnapshot } from '@/lib/client/use-snapshot'
 import { todayBR } from '@/lib/domain/dates'
-import { WalletPicker } from '@/components/accounts/wallet-picker'
+import { NO_PLACE, PlacePicker, type Place } from '@/components/accounts/place-picker'
 import { CategoryGrid } from './category-grid'
 
 export type RegisterStart = 'choose' | TransactionType
@@ -82,7 +82,7 @@ function RegisterForm({ initialType, prefill, onClose }: { initialType: Transact
   const [cents, setCents] = useState(prefill?.amount ? Math.round(prefill.amount * 100) : 0)
   const [description, setDescription] = useState(prefill?.description ?? '')
   const [category, setCategory] = useState(prefill?.category ?? (initialType === 'receita' ? EXTRA_INCOME : ''))
-  const [walletId, setWalletId] = useState<string | null>(prefill?.walletId ?? null)
+  const [place, setPlace] = useState<Place>(prefill?.walletId ? { account_id: null, wallet_id: prefill.walletId } : NO_PLACE)
   const [date, setDate] = useState(todayBR())
   const [repeat, setRepeat] = useState(false)
   const [notes, setNotes] = useState('')
@@ -117,7 +117,7 @@ function RegisterForm({ initialType, prefill, onClose }: { initialType: Transact
       status: date > todayBR() ? 'agendado' : 'pago',
       notes: notes.trim() || null,
       is_recurring: repeat,
-      wallet_id: walletId,
+      ...place,
     }).then(
       () => toast.success(label),
       () => undefined, // a ação já mostrou o erro
@@ -134,7 +134,7 @@ function RegisterForm({ initialType, prefill, onClose }: { initialType: Transact
         {(p) => <MoneyInput {...p} large autoFocus cents={cents} onChange={setCents} />}
       </Field>
 
-      <WalletPicker wallets={data?.wallets ?? []} value={walletId} onChange={setWalletId} />
+      <PlacePicker accounts={data?.accounts ?? []} wallets={data?.wallets ?? []} value={place} onChange={setPlace} />
 
       <Field label="Descrição (opcional)">
         {(p) => <Input {...p} value={description} maxLength={200} onChange={(e) => setDescription(e.target.value)} placeholder={type === 'despesa' ? 'Ex.: Mercado do mês' : 'Ex.: Venda de um item'} autoComplete="off" />}

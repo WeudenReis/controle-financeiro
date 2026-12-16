@@ -4,7 +4,7 @@ import { formatBRL } from '@/lib/domain/money'
 import { api, readBody } from '@/lib/server/http'
 import { transactionInputSchema } from '@/lib/server/schemas'
 import { createTransaction } from '@/lib/server/repo/transactions'
-import { assertWallet } from '@/lib/server/repo/wallets'
+import { assertBankAccount, assertWallet } from '@/lib/server/repo/wallets'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -13,6 +13,7 @@ export const dynamic = 'force-dynamic'
 export const POST = api(async (req, { db }) => {
   const input = await readBody(req, transactionInputSchema)
   await assertWallet(db, input.wallet_id)
+  await assertBankAccount(db, input.account_id)
   const tx = await createTransaction(db, input)
   await recordChange(db, {
     action: 'criou',

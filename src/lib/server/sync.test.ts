@@ -5,7 +5,10 @@ import { normalizeDescription } from '@/lib/domain/normalize'
 import { createTestDb, type Db } from './db/client'
 import { accounts, activityLog, bankItems, categoryRules, syncRuns, transactions } from './db/schema'
 import { getRev } from './changes'
+import { accountsNow } from '@/lib/domain/bank-reads'
 import { registerBank } from './repo/banks'
+import { listAccounts, listBanks } from './repo/snapshot'
+import { createTransaction, listRecentTransactions } from './repo/transactions'
 import { runSync } from './sync'
 import { HttpError } from './http'
 
@@ -513,3 +516,58 @@ import { resetPluggyCache } from './pluggy'
 function resetCache() {
   resetPluggyCache()
 }
+
+describe('leitura do banco a cada 24 h', () => {
+  const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
+  const DAY = 24 * 60
+  const auto = { trigger: 'auto' } as const
+
+  it('guarda a hora da leitura e da próxima no snapshot', async () => {
+    const lido = ago(60)
+    await ctx.control({ lido })
+    await runSync(db, force)
+    const banks = await listBanks(db)
+    expect(banks.map(b => b.read_at)).toEqual([lido, lido])
+    expect(Date.parse(banks[0].next_read_at!) - Date.parse(lido)).toBe(DAY * 60_000)
+  })
+
+  it('passou da hora da leitura: a busca automática não espera as 6 h, e não repete à toa', async () => {
+    // importou há pouco, mas com a leitura de ontem
+    await ctx.control({ lido: ago(DAY + 5) })
+    await runSync(db, force)
+    await db.update(syncRuns).set({ started_at: new Date(Date.now() - 30 * 60_000), finished_at: new Date(Date.now() - 30 * 60_000) })
+    await ctx.control({ lido: ago(5) })
+    expect((await runSync(db, auto)).skipped).toBe(false)
+    expect((await runSync(db, auto)).skipped).toBe(true)
+  })
+
+  it('leitura atrasada: tenta de novo só depois de 10 minutos', async () => {
+    await ctx.control({ lido: ago(DAY + 60) })
+    await runSync(db, force)
+    expect((await runSync(db, auto)).skipped).toBe(true)
+    await db.update(syncRuns).set({ started_at: new Date(Date.now() - 11 * 60_000), finished_at: new Date(Date.now() - 11 * 60_000) })
+    expect((await runSync(db, auto)).skipped).toBe(false)
+  })
+
+  it('depósito registrado na conta se une ao do banco, continua salário e não dobra', async () => {
+    await ctx.control({ lido: ago(60) })
+    await runSync(db, force)
+    const [itau] = await db.select().from(accounts).where(eq(accounts.external_id, 'acc-itau-cc'))
+    const [nubank] = await db.select().from(accounts).where(eq(accounts.external_id, 'acc-nubank-conta'))
+    const input = { description: 'Salário em dinheiro', amount: 777.77, type: 'receita' as const, category: 'Salário', date: ctx.sim.estado.hoje }
+    const dep = await createTransaction(db, { ...input, account_id: itau.id })
+    const outra = await createTransaction(db, { ...input, account_id: nubank.id })
+    const now = async () => accountsNow(await listAccounts(db), await listBanks(db), await listRecentTransactions(db)).find(a => a.id === itau.id)!.balance
+    expect(await now()).toBe(13128.17)
+
+    await ctx.control({ lido: new Date().toISOString(), saldos: { 'acc-itau-cc': 13128.17 }, extras: [raw({ id: 'dep-1', amount: 777.77, type: 'CREDIT', description: 'TRANSFERENCIA TITULAR SIMULADO', category: 'Same person transfer', categoryId: '04000000' })] })
+    const s = await runSync(db, force)
+    expect(s).toMatchObject({ imported: 0, reconciled: 1 })
+    const [row] = await db.select().from(transactions).where(eq(transactions.id, dep.id))
+    expect(row).toMatchObject({ external_id: 'dep-1', category: 'Salário', nature: 'comum', account_id: itau.id })
+    // o da outra conta, com o mesmo valor, não é confundido
+    expect((await db.select().from(transactions).where(eq(transactions.id, outra.id)))[0].external_id).toBeNull()
+    expect(await now()).toBe(13128.17)
+    expect(await runSync(db, force)).toMatchObject({ imported: 0, updated: 0, reconciled: 0 })
+  })
+})

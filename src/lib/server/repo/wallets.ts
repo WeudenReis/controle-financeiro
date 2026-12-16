@@ -5,7 +5,7 @@ import { todayBR } from '@/lib/domain/dates'
 import { fromCents, toCents } from '@/lib/domain/money'
 import { planCheckin } from '@/lib/domain/wallets'
 import type { Db } from '../db/client'
-import { transactions, wallets } from '../db/schema'
+import { accounts, transactions, wallets } from '../db/schema'
 import { HttpError } from '../http'
 import { toTransaction } from './transactions'
 
@@ -116,6 +116,14 @@ export async function deleteWallet(db: Db, id: string): Promise<string | null> {
 }
 
 // Lançamento só pode apontar para carteira que existe (senão o Postgres responderia com erro interno).
+// Só conta corrente de banco recebe lançamento à mão: compra no cartão chega pela fatura
+export async function assertBankAccount(db: Db, id: string | null | undefined): Promise<void> {
+  if (!id) return
+  const [row] = await db.select({ type: accounts.type }).from(accounts).where(eq(accounts.id, id))
+  if (!row) throw new HttpError(400, 'Conta não encontrada.')
+  if (row.type !== 'BANK') throw new HttpError(400, 'Escolha uma conta, não um cartão.')
+}
+
 export async function assertWallet(db: Db, id: string | null | undefined): Promise<void> {
   if (!id) return
   const [row] = await db.select({ id: wallets.id }).from(wallets).where(eq(wallets.id, id))

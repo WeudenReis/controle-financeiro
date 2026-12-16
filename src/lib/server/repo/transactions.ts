@@ -67,6 +67,7 @@ export async function createTransaction(db: Db, input: TransactionInput): Promis
       notes: input.notes ?? null,
       is_recurring: input.is_recurring ?? false,
       wallet_id: input.wallet_id ?? null,
+      account_id: input.account_id ?? null,
     })
     .returning()
   return toTransaction(row)
@@ -92,6 +93,7 @@ export async function updateTransaction(db: Db, id: string, patch: TransactionPa
   }
   if (patch.is_recurring !== undefined) set.is_recurring = patch.is_recurring
   if (patch.wallet_id !== undefined) set.wallet_id = patch.wallet_id
+  if (patch.account_id !== undefined) set.account_id = patch.account_id
   const [row] = await db.update(transactions).set(set).where(eq(transactions.id, id)).returning()
   return row ? toTransaction(row) : null
 }

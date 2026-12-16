@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { mutate } from 'swr'
 import { ArrowsClockwise, Plus } from '@phosphor-icons/react'
-import type { BankItem, SyncSummary } from '@/types/finance'
+import type { BankItem, Snapshot, SyncSummary } from '@/types/finance'
 import { BankBlock } from '@/components/accounts/bank-block'
 import { WalletsBlock } from '@/components/accounts/wallets-block'
 import { BankOptionsSheet } from '@/components/accounts/bank-options-sheet'
@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
 import { api } from '@/lib/client/api'
 import { plural } from '@/lib/client/format'
+import { accountsNow, nextRead, whenLabel } from '@/lib/domain/bank-reads'
 import { useNow } from '@/lib/client/relative-time'
 import { SNAPSHOT_KEY, useSnapshot } from '@/lib/client/use-snapshot'
 
@@ -24,14 +25,19 @@ function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : 'Não foi possível concluir. Tente de novo.'
 }
 
-// Frase do aviso depois de buscar os bancos: "12 lançamentos novos", "Nada novo", "Reconecte: Nubank".
-export function syncMessage(s: SyncSummary): { text: string; problem: boolean } {
+// Frase do aviso depois de buscar os bancos: "12 lançamentos novos", "Reconecte: Nubank",
+// "Nada novo. O banco atualiza hoje às 19h20" (ninguém adianta a leitura do Meu Pluggy).
+export function syncMessage(s: SyncSummary, banks: BankItem[] = [], now = Date.now()): { text: string; problem: boolean } {
   const parts: string[] = []
   if (s.imported > 0) parts.push(`${s.imported} ${plural(s.imported, 'lançamento novo', 'lançamentos novos')}`)
   else if (s.updated > 0) parts.push(`${s.updated} ${plural(s.updated, 'lançamento atualizado', 'lançamentos atualizados')}`)
   if (s.reconnect.length > 0) parts.push(`Reconecte: ${s.reconnect.join(', ')}`)
   if (s.errors.length > 0) parts.push(s.errors[0])
-  if (parts.length === 0) parts.push('Nada novo')
+  if (parts.length === 0) {
+    const next = nextRead(banks, now)
+    parts.push('Nada novo')
+    if (next) parts.push(`O banco atualiza ${whenLabel(next, now)}`)
+  }
   return { text: parts.join('. '), problem: s.reconnect.length > 0 || s.errors.length > 0 }
 }
 
@@ -45,7 +51,7 @@ export function AccountsView() {
   const registering = useRef(false)
 
   const banks = data?.banks ?? []
-  const accounts = data?.accounts ?? []
+  const accounts = useMemo(() => (data ? accountsNow(data.accounts, data.banks, data.transactions) : []), [data])
 
   const totals = useMemo(() => {
     let bank = 0
@@ -66,8 +72,8 @@ export function AccountsView() {
     setBusy('sync')
     try {
       const summary = await api.openFinance.sync({ force: true })
-      await mutate(SNAPSHOT_KEY)
-      const m = syncMessage(summary)
+      const snap = await mutate<Snapshot>(SNAPSHOT_KEY)
+      const m = syncMessage(summary, snap?.banks)
       if (m.problem) toast.error(m.text)
       else toast.success(m.text)
     } catch (e) {

@@ -230,7 +230,7 @@ export const snapshotActions = {
             source: 'manual',
             notes: input.notes ?? null,
             merchant: null,
-            account_id: null,
+            account_id: input.account_id ?? null,
             wallet_id: input.wallet_id ?? null,
             external_id: null,
             installment_number: null,

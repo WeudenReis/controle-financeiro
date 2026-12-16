@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ActivityEntry, Board, Goal, Snapshot, Transaction } from '@/types/finance'
 import { createTestDb, setDbForTests, type Db } from '@/lib/server/db/client'
@@ -117,6 +118,26 @@ describe('lançamentos', () => {
     expect(r.status).toBe(409)
     expect((await json<{ error: string }>(r)).error).toMatch(/ignorada/)
     expect(await getRev(db)).toBe(before)
+  })
+
+  it('conta do banco: aceita conta, recusa cartão, conta com carteira e mudar a do que já veio do banco', async () => {
+    const { accounts, transactions } = await import('@/lib/server/db/schema')
+    const base = { item_id: 'i', bank_name: 'Banco', name: 'Conta' }
+    const [conta] = await db.insert(accounts).values({ ...base, external_id: 'rota-conta', type: 'BANK' }).returning()
+    const [cartao] = await db.insert(accounts).values({ ...base, external_id: 'rota-cartao', type: 'CREDIT' }).returning()
+    const input = { description: 'Depósito', amount: 10, type: 'receita', category: 'Salário', date: '2026-12-16' }
+    const post = (extra: object) => txPOST(req('POST', '/api/transactions', { ...input, ...extra }), none)
+    const r = await post({ account_id: conta.id })
+    expect(r.status).toBe(201)
+    const tx = await json<Transaction>(r)
+    expect(tx.account_id).toBe(conta.id)
+    expect((await post({ account_id: cartao.id })).status).toBe(400)
+    expect((await post({ account_id: '00000000-0000-4000-8000-000000000000' })).status).toBe(400)
+    expect((await post({ account_id: conta.id, wallet_id: conta.id })).status).toBe(400)
+
+    expect((await json<Transaction>(await txPATCH(req('PATCH', `/api/transactions/${tx.id}`, { account_id: null }), withId(tx.id)))).account_id).toBeNull()
+    await db.update(transactions).set({ external_id: 'rota-veio', account_id: conta.id }).where(eq(transactions.id, tx.id))
+    expect((await txPATCH(req('PATCH', `/api/transactions/${tx.id}`, { account_id: null }), withId(tx.id))).status).toBe(409)
   })
 
   it('validação: erros 400 em português, id ruim 404, corpo vazio 400', async () => {

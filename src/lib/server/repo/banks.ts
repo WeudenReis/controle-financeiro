@@ -7,6 +7,24 @@ import { accounts, appMeta, bankItems, transactions } from '../db/schema'
 // voltaria sozinho na próxima importação.
 const REMOVED_KEY = 'removed_bank_items'
 
+// Hora da última leitura de cada banco e da próxima, como a Pluggy informou na última importação.
+const READS_KEY = 'bank_reads'
+export interface BankRead {
+  read_at: string | null
+  next_read_at: string | null
+}
+
+export async function getBankReads(db: Db): Promise<Record<string, BankRead>> {
+  const [row] = await db.select({ value: appMeta.value }).from(appMeta).where(eq(appMeta.key, READS_KEY))
+  return row?.value && typeof row.value === 'object' && !Array.isArray(row.value) ? (row.value as Record<string, BankRead>) : {}
+}
+
+export async function saveBankReads(db: Db, reads: Record<string, BankRead>): Promise<void> {
+  if (Object.keys(reads).length === 0) return
+  const value = { ...(await getBankReads(db)), ...reads }
+  await db.insert(appMeta).values({ key: READS_KEY, value }).onConflictDoUpdate({ target: appMeta.key, set: { value } })
+}
+
 export interface BankRef {
   itemId: string
   name: string
