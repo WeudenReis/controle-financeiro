@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Wallet } from '@/types/finance'
 import { makeTx } from './fixtures'
-import { incomeTemplate, missingIncomeWeeks, moneyBefore, moneyPlaces, openInvoices, planCheckin, walletReminders, weekStart } from './wallets'
+import { incomeTemplate, missingIncomeWeeks, moneyPlaces, openInvoices, planCheckin, walletReminders, weekStart } from './wallets'
 
 // 2026-12-15 é terça-feira; a semana começa na segunda, 2026-12-14
 const TODAY = '2026-12-15'
@@ -116,18 +116,7 @@ describe('onde está o dinheiro', () => {
     expect(r.places.map((p) => [p.label, p.amount])).toEqual([['Caixinha do Nubank', 100.2], ['Banco do Brasil', 50.1], ['Caju', 20]])
     expect(r.total).toBe(170.3)
   })
-  it('o que já tinha antes do mês mais a sobra dá o saldo de hoje', () => {
-    const accounts = [conta('a', 'bb', 'Banco do Brasil', 130), conta('c', 'nu', 'Nubank', 270, 'CREDIT')]
-    const transactions = [
-      makeTx({ description: 'Salário', amount: 500, type: 'receita', date: '2026-12-04', account_id: 'a' }),
-      makeTx({ description: 'Fatura', amount: 190, type: 'despesa', date: '2026-12-04', nature: 'fatura', account_id: 'a' }),
-      makeTx({ description: 'Mercado', amount: 200, type: 'despesa', date: '2026-12-05', account_id: 'a' }),
-      makeTx({ description: 'Compra no cartão', amount: 99, type: 'despesa', date: '2026-12-05', account_id: 'c' }),
-      makeTx({ description: 'Aplicação', amount: 10, type: 'despesa', date: '2026-12-05', nature: 'investimento', account_id: 'a' }),
-      makeTx({ description: 'Mês passado', amount: 70, type: 'despesa', date: '2026-11-05', account_id: 'a' }),
-    ]
-    // 130 na conta + 50 na caixinha = 180; no mês entraram 500 e saíram 390
-    expect(moneyBefore({ accounts, transactions }, 180, '2026-12')).toBe(70)
-    expect(openInvoices(accounts)).toBe(270)
+  it('fatura aberta soma só os cartões', () => {
+    expect(openInvoices([conta('a', 'bb', 'Banco do Brasil', 130), conta('c', 'nu', 'Nubank', 270, 'CREDIT')])).toBe(270)
   })
 })

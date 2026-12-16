@@ -25,7 +25,7 @@ import { formatBRL } from '@/lib/domain/money'
 import { normalizeDescription } from '@/lib/domain/normalize'
 import { pendingParties } from '@/lib/domain/organize'
 import type { Insight } from '@/lib/domain/types'
-import { moneyBefore, moneyPlaces, openInvoices } from '@/lib/domain/wallets'
+import { moneyPlaces, openInvoices } from '@/lib/domain/wallets'
 
 const LATEST = 6
 const NEXT_DAYS = 14
@@ -139,8 +139,8 @@ export function DashboardView() {
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
         <div className="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-6">
           <div className="order-1 lg:order-none">
-            <MonthBar month={month} summary={sum} today={today}>
-              <MoneyPlaces places={money.places} total={money.total} before={moneyBefore(data, money.total, month)} month={month} invoices={openInvoices(data.accounts)} />
+            <MonthBar month={month} summary={sum} today={today} have={data.accounts.length + data.wallets.length > 0 ? money.total : undefined}>
+              <MoneyPlaces places={money.places} invoices={openInvoices(data.accounts)} />
             </MonthBar>
           </div>
 
