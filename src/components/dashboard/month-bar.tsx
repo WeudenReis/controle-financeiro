@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 // e uma frase. Saiu mais que entrou: a faixa passa da borda em --p-out.
 // `today` só marca o dia quando o mês mostrado é o mês de hoje.
 export function MonthBar({ month, summary, today, note, have, children }: { month: string; summary: MonthSummary; today: string; note?: string; have?: number; children?: React.ReactNode }) {
-  const { received, paid, invoicePaid, leftover } = summary
+  const { received, paid, invoicePaid, leftover, ownOut, ownIn } = summary
   const over = paid > received
   const scale = Math.max(received, paid, 0.01)
   const incomeFrac = received / scale
@@ -24,10 +24,15 @@ export function MonthBar({ month, summary, today, note, have, children }: { mont
   const markerPct = isCurrent && received > 0 ? (day / dim) * incomeFrac * 100 : null
   const align = markerPct === null ? 'center' : markerPct < 14 ? 'start' : markerPct > 86 ? 'end' : 'center'
 
-  const invoice = invoicePaid > 0 ? `, com ${formatBRL(invoicePaid)} de fatura` : ''
+  const extras = [
+    invoicePaid > 0 && `${formatBRL(invoicePaid)} de fatura`,
+    ownOut > 0 && `${formatBRL(ownOut)} para uma conta sua fora do Poupi`,
+  ].filter(Boolean)
+  const invoice = extras.length > 0 ? `, com ${extras.join(' e ')}` : ''
+  const fromOwn = ownIn > 0 ? `. ${formatBRL(ownIn)} vieram de uma conta sua fora do Poupi` : ''
   const phrase =
     received > 0
-      ? `saíram ${formatBRL(paid)} de ${formatBRL(received)} recebidos${invoice}`
+      ? `saíram ${formatBRL(paid)} de ${formatBRL(received)} recebidos${invoice}${fromOwn}`
       : paid > 0
         ? `saíram ${formatBRL(paid)}${invoice} e ainda não recebeu nada`
         : 'ainda sem movimento neste mês'
