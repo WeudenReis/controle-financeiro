@@ -2,6 +2,7 @@
 import type { Account, Transaction } from '@/types/finance'
 import { addMonths, daysInMonth, monthKey, todayBR } from './dates'
 import { fromCents, toCents } from './money'
+import { outsideTransferIds } from './own-transfers'
 import type { CategoryTotal, ExcludedBucket, MonthPoint, MonthSummary } from './types'
 
 const r1 = (n: number) => Math.round(n * 10) / 10
@@ -19,14 +20,28 @@ function groupByMonth(txs: Transaction[]): Map<string, Transaction[]> {
 
 // Só dinheiro (centavos): o que entrou e saiu das contas, das carteiras e das mãos. Lançamento de cartão
 // não mexe no saldo; a fatura paga mexe. É daqui que sai a sobra, para ela bater com o saldo de hoje.
-function cashOf(list: Transaction[], cards: ReadonlySet<string>): { received: number; paid: number; invoice: number } {
+// Pix para uma conta sua que o Poupi não vê também sai (e o que vem de lá entra): `own`.
+interface Cash {
+  received: number
+  paid: number
+  invoice: number
+  ownIn: number
+  ownOut: number
+}
+
+function cashOf(list: Transaction[], cards: ReadonlySet<string>, outside: ReadonlySet<string>): Cash {
   let received = 0
   let paid = 0
   let invoice = 0
+  let ownIn = 0
+  let ownOut = 0
   for (const t of list) {
     if (t.status === 'agendado' || (t.account_id && cards.has(t.account_id))) continue
     const c = toCents(t.amount)
-    if (t.nature === 'comum') {
+    if (outside.has(t.id)) {
+      if (t.type === 'receita') ownIn += c
+      else ownOut += c
+    } else if (t.nature === 'comum') {
       if (t.type === 'receita') received += c
       else paid += c
     } else if (t.nature === 'estorno') {
@@ -37,8 +52,11 @@ function cashOf(list: Transaction[], cards: ReadonlySet<string>): { received: nu
     }
   }
   // estorno maior que o gasto do mês (compra de outro mês) é dinheiro que entrou
-  if (paid < 0) return { received: received - paid, paid: 0, invoice }
-  return { received, paid, invoice }
+  if (paid < 0) {
+    received -= paid
+    paid = 0
+  }
+  return { received: received + ownIn, paid: paid + ownOut, invoice, ownIn, ownOut }
 }
 
 // Contas de cartão de crédito: não guardam dinheiro
@@ -145,7 +163,7 @@ export function monthSummary(
 
   const expenses = Math.max(0, gross - refunds)
   const variable = Math.max(0, expenses - fixed - installments)
-  const cash = cashOf(list, cards)
+  const cash = cashOf(list, cards, outsideTransferIds(txs, cards))
   const leftover = cash.received - cash.paid
 
   // Média dos até 3 meses anteriores COM movimento
@@ -209,6 +227,8 @@ export function monthSummary(
     received: fromCents(cash.received),
     paid: fromCents(cash.paid),
     invoicePaid: fromCents(cash.invoice),
+    ownIn: fromCents(cash.ownIn),
+    ownOut: fromCents(cash.ownOut),
     leftover: fromCents(leftover),
     savingsRate: cash.received > 0 ? r1((leftover / cash.received) * 100) : null,
     incomeRecurring: fromCents(incomeRecurring),
@@ -230,12 +250,13 @@ export function monthSummary(
 // Do mês mais antigo ao mais novo, incluindo meses zerados
 export function monthHistory(txs: Transaction[], endMonth: string, months: number, cards: ReadonlySet<string> = NO_CARDS): MonthPoint[] {
   const byMonth = groupByMonth(txs)
+  const outside = outsideTransferIds(txs, cards)
   const out: MonthPoint[] = []
   for (let i = months - 1; i >= 0; i--) {
     const m = addMonths(endMonth, -i)
     const list = byMonth.get(m) ?? []
     const { income, expenses } = totalsOf(list)
-    const cash = cashOf(list, cards)
+    const cash = cashOf(list, cards, outside)
     out.push({
       month: m,
       income: fromCents(income),
@@ -254,12 +275,13 @@ export function savingsCapacity(txs: Transaction[], today: string = todayBR(), m
   const all = Array.from(byMonth.keys()).sort()
   if (all.length === 0 || months <= 0) return 0
   const earliest = all[0]
+  const outside = outsideTransferIds(txs, cards)
   const leftovers: number[] = []
   let m = addMonths(monthKey(today), -1)
   while (m >= earliest && leftovers.length < months) {
     const list = byMonth.get(m) ?? []
     const t = totalsOf(list)
-    const cash = cashOf(list, cards)
+    const cash = cashOf(list, cards, outside)
     if (t.moved && (t.income > 0 || t.expenses > 0)) leftovers.push(cash.received - cash.paid)
     m = addMonths(m, -1)
   }

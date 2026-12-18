@@ -1,11 +1,13 @@
 'use client'
 
-import { ArrowUDownLeft, ArrowsLeftRight, CalendarBlank, CheckCircle, CreditCard, EyeSlash, Info, PiggyBank, Warning } from '@phosphor-icons/react'
+import Link from 'next/link'
+import { ArrowUDownLeft, ArrowsLeftRight, CalendarBlank, Car, CheckCircle, Coins, CreditCard, EyeSlash, Hamburger, Info, Percent, PiggyBank, Repeat, Warning } from '@phosphor-icons/react'
 import type { Category, Transaction } from '@/types/finance'
 import { CategoryTile } from '@/components/transactions/tx-parts'
 import { Money } from '@/components/ui/money'
 import { monthName, shortDate } from '@/lib/client/format'
 import { formatBRL } from '@/lib/domain/money'
+import type { PersonFlow, SavingTip, TipKind } from '@/lib/domain/spending'
 import type { Insight, MonthSummary } from '@/lib/domain/types'
 import { cn } from '@/lib/utils'
 
@@ -147,6 +149,77 @@ export function ExcludedBlock({ month, sum, isCurrent }: { month: string; sum: M
 
 export function hasExcluded(sum: MonthSummary): boolean {
   return sum.refunds > 0 || sum.scheduled.amount > 0 || sum.excluded.some((b) => (b.nature === 'fatura' ? sum.invoicePaid : b.total) > 0 && NATURE_TEXT[b.nature])
+}
+
+// ───────────── Onde dá para economizar ─────────────
+
+const TIP_ICON: Record<TipKind, typeof Coins> = {
+  juros: Percent,
+  parcelamento: CreditCard,
+  delivery: Hamburger,
+  corridas: Car,
+  pequenos: Coins,
+  assinaturas: Repeat,
+}
+
+export function SavingTips({ items }: { items: SavingTip[] }) {
+  return (
+    <ul className="p-divide">
+      {items.map((t) => {
+        const Icon = TIP_ICON[t.kind]
+        return (
+          <li key={`${t.kind}-${t.title}-${t.amount}`} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center text-p-ink">
+              <Icon size={22} weight="fill" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-semibold">{t.title}</p>
+              <p className="text-sm text-p-ink-2">{t.note}</p>
+            </div>
+            <Money value={t.amount} className="shrink-0 text-base font-semibold" />
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+// ───────────── Pix para pessoas ─────────────
+
+export function PeopleList({ items, max = 6 }: { items: PersonFlow[]; max?: number }) {
+  const shown = items.slice(0, max)
+  const rest = items.slice(max)
+  const restTotal = rest.reduce((s, p) => s + p.sent, 0)
+  return (
+    <div>
+      <ul className="p-divide">
+        {shown.map((p) => (
+          <li key={p.key} className="flex items-center gap-3 py-2.5 first:pt-0">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-base">{p.name}</p>
+              {(p.count > 1 || p.back > 0) && (
+                <p className="text-sm text-p-ink-2">
+                  {p.count > 1 && `${p.count} vezes`}
+                  {p.count > 1 && p.back > 0 && ', '}
+                  {p.back > 0 && `devolveu ${formatBRL(p.back)}`}
+                </p>
+              )}
+            </div>
+            <Money value={p.sent} className="shrink-0 text-base font-medium" />
+          </li>
+        ))}
+        {rest.length > 0 && (
+          <li className="flex items-center gap-3 py-2.5 text-p-ink-2">
+            <p className="min-w-0 flex-1 text-base">Outras {rest.length} pessoas</p>
+            <Money value={restTotal} className="shrink-0 text-base" />
+          </li>
+        )}
+      </ul>
+      <Link href="/organize" className="mt-3 inline-flex min-h-[44px] items-center text-base font-semibold text-p-ink underline underline-offset-4">
+        Dizer o que é cada um
+      </Link>
+    </div>
+  )
 }
 
 // ───────────── Vale olhar ─────────────

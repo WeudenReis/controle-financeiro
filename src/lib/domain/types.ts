@@ -28,6 +28,9 @@ export interface MonthSummary {
   paid: number
   // fatura de cartão paga no mês; está em paid, mas não em expenses (a compra já contou no mês dela)
   invoicePaid: number
+  // Pix que veio de / foi para uma conta sua que o Poupi não vê; já estão em received e paid
+  ownIn: number
+  ownOut: number
   // received - paid: precisa bater com o que mudou no saldo
   leftover: number
   // % do recebido que sobrou; null sem recebimento

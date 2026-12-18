@@ -8,7 +8,7 @@ import { Plus } from '@phosphor-icons/react'
 import { CategorySheet } from '@/components/analysis/category-sheet'
 import { CategorySpend } from '@/components/analysis/category-spend'
 import { MonthSwitch } from '@/components/analysis/month-switch'
-import { Composition, ExcludedBlock, IncomeBlock, InsightList, TopExpenses, hasExcluded } from '@/components/analysis/parts'
+import { Composition, ExcludedBlock, IncomeBlock, InsightList, PeopleList, SavingTips, TopExpenses, hasExcluded } from '@/components/analysis/parts'
 import { MonthBar } from '@/components/dashboard/month-bar'
 import { PageShell } from '@/components/layout/page-shell'
 import { useRegister } from '@/components/layout/register-provider'
@@ -21,6 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { monthName } from '@/lib/client/format'
 import { useSnapshot } from '@/lib/client/use-snapshot'
 import { monthKey } from '@/lib/domain/dates'
+import { peopleFlow, savingTips } from '@/lib/domain/spending'
 
 // O gráfico (recharts) pesa mais que o resto da tela junta: chega depois, sem segurar os números
 const EvolutionChart = dynamic(() => import('@/components/analysis/evolution-chart').then((m) => m.EvolutionChart), {
@@ -39,7 +40,7 @@ function parseMonth(raw: string | null, current: string): string {
 
 export function AnalysisView() {
   const snap = useSnapshot()
-  const { data, error, isLoading, summary, historyFor, insightsFor, today } = snap
+  const { data, error, isLoading, summary, historyFor, insightsFor, today, recurringIds } = snap
   const register = useRegister()
   const detail = useTransactionDetail()
   const router = useRouter()
@@ -133,6 +134,8 @@ export function AnalysisView() {
   // sobra positiva já está no número e na barra; só o estouro precisa de aviso
   const note = rate !== null && rate < 0 ? `Saiu ${Math.round(-rate)}% a mais do que entrou.` : undefined
   const showExcluded = hasExcluded(sum)
+  const tips = savingTips(data.transactions, month, recurringIds)
+  const people = peopleFlow(data.transactions, month)
   const hasSpend = sum.byCategory.length > 0
 
   return (
@@ -146,7 +149,7 @@ export function AnalysisView() {
             <MonthBar month={month} summary={sum} today={today} note={note} />
           </div>
 
-          <Card title="Gasto por categoria" className="order-2 lg:order-none">
+          <Card title="Gasto por categoria" className="order-3 lg:order-none">
             {hasSpend ? (
               <>
                 <CategorySpend items={sum.byCategory} categories={data.categories} budgets={data.budgets} onOpen={setOpenCategory} />
@@ -156,36 +159,48 @@ export function AnalysisView() {
             )}
           </Card>
 
-          <Card title="Evolução de 12 meses" className="order-5 lg:order-none">
+          {people.length > 0 && (
+            <Card title="Pix para pessoas" className="order-4 lg:order-none">
+              <PeopleList items={people} />
+            </Card>
+          )}
+
+          <Card title="Evolução de 12 meses" className="order-9 lg:order-none">
             <EvolutionChart points={history} selected={month} onSelect={goMonth} />
           </Card>
 
 
           {showExcluded && (
-            <Card title="Fora dos gastos" className="order-8 lg:order-none">
+            <Card title="Fora dos gastos" className="order-10 lg:order-none">
               <ExcludedBlock month={month} sum={sum} isCurrent={isCurrent} />
             </Card>
           )}
         </div>
 
         <div className="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-6">
-          <Card title={`Recebido em ${monthName(month)}`} className="order-3 lg:order-none">
+          {tips.length > 0 && (
+            <Card title="Onde dá para economizar" className="order-2 lg:order-none">
+              <SavingTips items={tips} />
+            </Card>
+          )}
+
+          <Card title={`Recebido em ${monthName(month)}`} className="order-5 lg:order-none">
             <IncomeBlock month={month} sum={sum} categories={data.categories} />
           </Card>
 
           {sum.expenses > 0 && (
-            <Card title="Fixos, parcelas e variáveis" className="order-4 lg:order-none">
+            <Card title="Fixos, parcelas e variáveis" className="order-6 lg:order-none">
               <Composition sum={sum} />
             </Card>
           )}
 
           {insights.length > 0 && (
-            <Card title="Vale olhar" className="order-6 lg:order-none">
+            <Card title="Vale olhar" className="order-7 lg:order-none">
               <InsightList items={insights} />
             </Card>
           )}
           {sum.topExpenses.length > 0 && (
-            <Card title="Maiores gastos do mês" className="order-7 lg:order-none">
+            <Card title="Maiores gastos do mês" className="order-8 lg:order-none">
               <TopExpenses items={sum.topExpenses} onOpen={detail.open} />
             </Card>
           )}
