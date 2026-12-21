@@ -100,7 +100,7 @@ export function BoardView() {
 
   return (
     <PageShell title="Quadro" action={action} actionOnMobile>
-      <div className="max-lg:mt-0">
+      <div>
         {board.columns.length === 0 ? (
           <div className="p-card">
             <EmptyState icon="Kanban" title="Este quadro não tem colunas" text="Crie a primeira coluna para começar a colocar cartões.">

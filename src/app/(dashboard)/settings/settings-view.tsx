@@ -39,7 +39,7 @@ export function SettingsView() {
   }
   return (
     <PageShell title="Ajustes">
-      <div className="grid items-start gap-4 max-lg:mt-4 lg:grid-cols-2 lg:gap-6">
+      <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
         <div className="flex flex-col gap-4 lg:gap-6">
           <ProfileCard settings={data.settings} />
           <AppearanceCard />

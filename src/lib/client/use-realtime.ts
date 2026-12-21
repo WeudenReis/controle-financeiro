@@ -44,7 +44,7 @@ function reloadIfNewBuild(remote: string | undefined) {
   const mine = process.env.NEXT_PUBLIC_BUILD
   if (!mine || !remote || remote === mine) return
   const el = document.activeElement
-  const typing = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement
+  const typing = (el instanceof HTMLElement && el.isContentEditable) || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement
   if (typing || document.querySelector('[role="dialog"]')) return
   try {
     if (sessionStorage.getItem(RELOADED_KEY) === remote) return
@@ -58,6 +58,19 @@ function reloadIfNewBuild(remote: string | undefined) {
 const POLL_MS = 30_000
 const BACKOFF_START_MS = 1000
 const BACKOFF_MAX_MS = 30_000
+
+// Uma nota mudou em algum aparelho: a tela de notas ouve este evento da janela.
+export const NOTE_EVENT = 'poupi:nota'
+export interface NoteEventDetail {
+  id: string
+  by: string | null
+}
+function announceNote(raw: unknown) {
+  if (!raw || typeof raw !== 'object') return
+  const { id, by } = raw as { id?: unknown; by?: unknown }
+  if (typeof id !== 'string') return
+  window.dispatchEvent(new CustomEvent<NoteEventDetail>(NOTE_EVENT, { detail: { id, by: typeof by === 'string' ? by : null } }))
+}
 
 interface BroadcastPayload {
   payload?: { rev?: unknown }
@@ -156,6 +169,7 @@ export function useRealtime(): SyncState {
             const rev = msg.payload?.rev
             if (typeof rev === 'number') refreshIfNewer.current(rev)
           })
+          .on('broadcast', { event: 'note' }, (msg: { payload?: unknown }) => announceNote(msg.payload))
           .subscribe((status) => {
             // O que mudou antes de o canal ficar pronto (abertura da tela, celular que voltou do bloqueio,
             // reconexão) não tem aviso: confere o rev na hora em que conecta.
@@ -188,6 +202,13 @@ export function useRealtime(): SyncState {
             if (typeof rev === 'number') refreshIfNewer.current(rev)
           } catch {
             // aviso malformado: a rede de segurança cobre
+          }
+        })
+        source.addEventListener('note', (ev) => {
+          try {
+            announceNote(JSON.parse((ev as MessageEvent<string>).data))
+          } catch {
+            // aviso malformado: a conferência da própria nota cobre
           }
         })
         source.addEventListener('error', () => {

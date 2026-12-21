@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils'
 
 const PAGE = 25
 
-type Filter = 'tudo' | 'lancamentos' | 'metas' | 'bancos' | 'quadro' | 'acesso' | 'ajustes'
+type Filter = 'tudo' | 'lancamentos' | 'metas' | 'bancos' | 'quadro' | 'notas' | 'acesso' | 'ajustes'
 
 const FILTERS: Array<{ value: Filter; label: string; entities: ActivityEntity[] }> = [
   { value: 'tudo', label: 'Tudo', entities: [] },
@@ -31,6 +31,7 @@ const FILTERS: Array<{ value: Filter; label: string; entities: ActivityEntity[] 
   { value: 'metas', label: 'Metas', entities: ['goal'] },
   { value: 'bancos', label: 'Bancos', entities: ['bank', 'sync', 'wallet'] },
   { value: 'quadro', label: 'Quadro', entities: ['board', 'card'] },
+  { value: 'notas', label: 'Notas', entities: ['note'] },
   { value: 'acesso', label: 'Acesso', entities: ['session'] },
   { value: 'ajustes', label: 'Ajustes', entities: ['settings', 'category', 'budget', 'rule', 'recurrence'] },
 ]
@@ -48,6 +49,7 @@ const ICON: Record<ActivityEntity, string> = {
   session: 'Key',
   board: 'Kanban',
   card: 'Kanban',
+  note: 'Note',
   wallet: 'Wallet',
 }
 
@@ -141,7 +143,7 @@ export function ActivityView() {
           />
         </div>
 
-        <div role="radiogroup" aria-label="Filtrar por tipo" className="flex flex-wrap gap-2">
+        <div role="radiogroup" aria-label="Filtrar por tipo" className="p-rolo flex gap-2 lg:flex-wrap">
           {FILTERS.map((f) => {
             const on = f.value === filter
             return (

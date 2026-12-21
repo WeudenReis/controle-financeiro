@@ -11,6 +11,11 @@ import type {
   Goal,
   GoalContribution,
   GoalInput,
+  LastNote,
+  NoteFolder,
+  NotesList,
+  NoteSummary,
+  NoteSyncResult,
   RecurrenceOverride,
   Settings,
   Wallet,
@@ -102,6 +107,14 @@ export interface WalletCheckin {
   income?: { description: string; category: string }
 }
 
+export interface NoteSyncInput {
+  by: string
+  have: string
+  update?: string
+  place?: { pos: number }
+  create?: { folder_id: string | null }
+}
+
 export const api = {
   snapshot: {
     // o texto de máquina do banco ("DEBITO AUTOMATICO VIVO FIBRA") vira texto de gente uma vez só, aqui
@@ -116,7 +129,17 @@ export const api = {
     create: (wallet_id: string) => post<{ code: string; shortcut: ShortcutInfo }>('/api/shortcut', { wallet_id }),
     remove: () => del('/api/shortcut'),
   },
-  rev: { get: () => get<{ rev: number; build?: string }>('/api/rev') },
+  rev: { get: () => get<{ rev: number; build?: string; note?: LastNote | null }>('/api/rev') },
+  notes: {
+    list: (q = '') => get<NotesList>(`/api/notes${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+    sync: (id: string, input: NoteSyncInput) => post<NoteSyncResult>(`/api/notes/${id}/sync`, input),
+    update: (id: string, p: { pinned?: boolean; folder_id?: string | null; deleted?: boolean }) => patch<NoteSummary>(`/api/notes/${id}`, p),
+    // blank: limpeza da nota em branco; o servidor recusa se ela tiver texto
+    remove: (id: string, blank = false) => del(`/api/notes/${id}${blank ? '?vazia=1' : ''}`),
+    createFolder: (name: string) => post<NoteFolder>('/api/note-folders', { name }),
+    renameFolder: (id: string, name: string) => patch<NoteFolder>(`/api/note-folders/${id}`, { name }),
+    removeFolder: (id: string) => del(`/api/note-folders/${id}`),
+  },
   activity: {
     list: (opts: { limit?: number; before?: string; page?: number; q?: string; from?: string | null; to?: string | null; entities?: string[] } = {}) => {
       const q = new URLSearchParams()

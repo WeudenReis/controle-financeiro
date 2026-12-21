@@ -6,11 +6,11 @@ import { monthName } from '@/lib/client/format'
 import { formatBRL } from '@/lib/domain/money'
 import { cn } from '@/lib/utils'
 
-// No Início o número grande é o dinheiro que existe hoje (`have`), com os lugares logo abaixo; na Análise, a
-// diferença do mês. Nos dois, a faixa saiu/recebeu com o marcador de hoje
+// No Início, em cima fica o dinheiro de hoje (`children`: guardado e na conta); na Análise, a diferença
+// do mês. Nos dois, a faixa saiu/recebeu com o marcador de hoje
 // e uma frase. Saiu mais que entrou: a faixa passa da borda em --p-out.
 // `today` só marca o dia quando o mês mostrado é o mês de hoje.
-export function MonthBar({ month, summary, today, note, have, children }: { month: string; summary: MonthSummary; today: string; note?: string; have?: number; children?: React.ReactNode }) {
+export function MonthBar({ month, summary, today, note, children }: { month: string; summary: MonthSummary; today: string; note?: string; children?: React.ReactNode }) {
   const { received, paid, invoicePaid, leftover, ownOut, ownIn } = summary
   const over = paid > received
   const scale = Math.max(received, paid, 0.01)
@@ -39,12 +39,8 @@ export function MonthBar({ month, summary, today, note, have, children }: { mont
 
   return (
     <section className="p-card p-4 lg:p-6" aria-label={`Resumo de ${monthName(month)}`}>
-      {have !== undefined ? (
+      {children ? (
         <>
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-lg text-p-ink-2">Você tem</span>
-            <Money value={have} tone={have < 0 ? 'out' : 'none'} className="p-money-l" />
-          </div>
           {children}
           <h2 className="mt-5 border-t border-p-line pt-4 text-base font-semibold first-letter:uppercase">{monthName(month)}</h2>
         </>
@@ -58,7 +54,7 @@ export function MonthBar({ month, summary, today, note, have, children }: { mont
         </div>
       )}
 
-      <div className={have !== undefined ? 'mt-3' : 'mt-6'}>
+      <div className={children ? 'mt-3' : 'mt-6'}>
         <div className="relative">
           <div
             role="img"
@@ -85,7 +81,7 @@ export function MonthBar({ month, summary, today, note, have, children }: { mont
         )}
       </div>
 
-      <p className={cn('text-base text-p-ink-2', markerPct === null ? 'mt-3' : 'mt-1')}>{phrase.charAt(0).toUpperCase() + phrase.slice(1)}</p>
+      <p className={cn('text-base text-p-ink-2', markerPct === null ? 'mt-3' : 'mt-1')}>{(phrase.charAt(0).toUpperCase() + phrase.slice(1)).replace(/R\$ /g, 'R$\u00a0')}</p>
       {note && <p className="mt-1 text-base text-p-ink-2">{note}</p>}
     </section>
   )

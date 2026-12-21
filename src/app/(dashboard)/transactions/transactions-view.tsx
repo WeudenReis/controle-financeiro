@@ -189,7 +189,7 @@ export function TransactionsView() {
 
         {/* filtros em pílula e totais */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div role="radiogroup" aria-label="Filtro" className="flex flex-wrap gap-2">
+          <div role="radiogroup" aria-label="Filtro" className="p-rolo flex gap-2 lg:flex-wrap">
             {FILTERS.map((f) => {
               const on = f.value === filter
               return (

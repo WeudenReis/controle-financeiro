@@ -212,3 +212,102 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ── Texto da nota ── */
+.nota {
+  outline: none;
+  font-size: 17px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.nota > * + * { margin-top: 0.35em; }
+/* a primeira linha é o título da nota */
+.nota > :first-child:is(p, h1, h2, h3) {
+  font-family: var(--font-serif-app), 'Instrument Serif', Georgia, serif;
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.15;
+  margin-bottom: 0.35em;
+}
+.nota :is(h1, h2, h3) { font-weight: 600; line-height: 1.3; margin-top: 0.9em; }
+.nota h1 { font-size: 23px; }
+.nota h2 { font-size: 20px; }
+.nota h3 { font-size: 18px; }
+.nota a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--p-field-line); }
+.nota ul:not([data-type='taskList']) { list-style: disc; padding-left: 1.5em; }
+.nota ol { list-style: decimal; padding-left: 1.6em; }
+.nota li > p { margin: 0.15em 0; }
+.nota blockquote { border-left: 3px solid var(--p-accent); padding-left: 14px; color: var(--p-ink-2); }
+.nota code, .nota pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.88em; background: var(--p-surface-2); border-radius: 6px; }
+.nota code { padding: 0.1em 0.35em; }
+.nota pre { padding: 12px 14px; white-space: pre-wrap; }
+.nota pre code { padding: 0; background: none; }
+.nota hr { border: 0; border-top: 1px solid var(--p-line); margin: 1.2em 0; }
+.nota ul[data-type='taskList'] { list-style: none; padding: 0; }
+.nota ul[data-type='taskList'] ul[data-type='taskList'] { padding-left: 32px; }
+.nota li[data-checked] { display: flex; align-items: flex-start; }
+.nota li[data-checked] > label { flex: none; display: flex; padding: 5px 10px 5px 0; cursor: pointer; }
+.nota li[data-checked] > div { flex: 1; min-width: 0; }
+.nota li[data-checked] input {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 2px solid var(--p-field-line);
+  border-radius: 999px;
+  background: var(--p-surface) center / 14px no-repeat;
+  cursor: pointer;
+}
+.nota li[data-checked='true'] > label input {
+  border-color: var(--p-in);
+  background-color: var(--p-in);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3.2L13 5'/%3E%3C/svg%3E");
+}
+.dark .nota li[data-checked='true'] > label input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2312211b' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3.2L13 5'/%3E%3C/svg%3E");
+}
+.nota li[data-checked='true'] > div > p { color: var(--p-ink-2); text-decoration: line-through; text-decoration-color: var(--p-field-line); }
+.nota .is-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--p-ink-2);
+  pointer-events: none;
+}
+/* onde a escrita parou, enquanto o texto está sem foco */
+.nota-marca {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin: 0 -1px;
+  vertical-align: text-bottom;
+  background: var(--p-brand);
+  animation: p-marca 1.1s steps(1) infinite;
+}
+@keyframes p-marca { 50% { opacity: 0; } }
+
+/* Abertura do app (components/opening): o P desce até a barrinha, ela enche e a cobertura sai por cima. */
+.abertura { display: none; }
+[data-abrindo] .abertura {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: #12211b;
+  pointer-events: none;
+  animation: abertura-sai 380ms cubic-bezier(0.7, 0, 0.3, 1) 1080ms both;
+}
+.abertura-p { fill: #cbb081; clip-path: inset(0); animation: abertura-p 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms both; }
+.abertura-trilho { fill: #2d473a; animation: p-fade 300ms ease-out 60ms both; }
+.abertura-barra { fill: #cbb081; transform-box: fill-box; transform-origin: left; animation: abertura-barra 620ms cubic-bezier(0.3, 0.7, 0.2, 1) 380ms both; }
+/* a letra está de cabeça para baixo no desenho da fonte: recortar "em cima" esconde o pé, e ela desce até a barrinha */
+@keyframes abertura-p { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+@keyframes abertura-barra { from { transform: scaleX(0); } to { transform: scaleX(0.62); } }
+@keyframes abertura-sai { to { transform: translateY(-100%); } }
+
+/* Fila de filtros no celular: uma linha só, que rola de lado até a borda da tela. */
+@media (max-width: 1023px) {
+  .p-rolo { overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; scrollbar-width: none; }
+  .p-rolo::-webkit-scrollbar { display: none; }
+}

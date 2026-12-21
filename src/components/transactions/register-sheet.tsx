@@ -1,7 +1,8 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight } from '@phosphor-icons/react'
+import { ArrowDownLeft, ArrowUpRight, NotePencil } from '@phosphor-icons/react'
 import type { TransactionType } from '@/types/finance'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -46,6 +47,7 @@ export function RegisterSheet({ open, start, prefill, onClose }: { open: boolean
 
 function RegisterBody({ start, prefill, onClose }: { start: RegisterStart; prefill?: RegisterPrefill; onClose: () => void }) {
   const [step, setStep] = useState<RegisterStart>(start)
+  const router = useRouter()
   if (step === 'choose') {
     return (
       <div className="grid gap-3 pb-[max(env(safe-area-inset-bottom),16px)]">
@@ -69,6 +71,17 @@ function RegisterBody({ start, prefill, onClose }: { start: RegisterStart; prefi
           <span>
             <span className="block text-lg font-semibold">Ganho extra</span>
           </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onClose()
+            router.push('/notes?nova=1', { scroll: false })
+          }}
+          className="flex min-h-[64px] items-center gap-4 rounded-card border border-p-field bg-p-surface px-5 text-left transition-colors hover:bg-p-surface-2"
+        >
+          <NotePencil size={32} weight="fill" aria-hidden />
+          <span className="text-lg font-semibold">Nota</span>
         </button>
       </div>
     )

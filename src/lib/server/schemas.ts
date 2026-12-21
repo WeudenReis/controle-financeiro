@@ -185,3 +185,29 @@ export const shortcutCreateSchema = z.object({ wallet_id: z.uuid({ error: 'Carte
 // vem do Atalho do iPhone: valor e lugar podem faltar ou chegar vazios
 const loose = z.union([z.string().max(300), z.number(), z.null()]).optional()
 export const shortcutPurchaseSchema = z.object({ codigo: z.string({ error: 'Falta o código.' }).trim().min(1, { error: 'Falta o código.' }).max(200), valor: loose, lugar: loose })
+
+// ── Notas ──
+const NOTE_B64_MAX = 2_800_000 // cerca de 2 MB de documento
+const b64 = z
+  .string({ error: 'Dados da nota inválidos.' })
+  .max(NOTE_B64_MAX, { error: 'A nota é grande demais.' })
+  .regex(/^[A-Za-z0-9+/]*={0,2}$/, { error: 'Dados da nota inválidos.' })
+const deviceId = z.string({ error: 'Aparelho inválido.' }).regex(/^[A-Za-z0-9-]{8,64}$/, { error: 'Aparelho inválido.' })
+
+export const noteSyncSchema = z.object({
+  by: deviceId,
+  // o que este aparelho já tem (vetor de estado do Yjs)
+  have: b64.max(100_000),
+  // o que ele escreveu e o servidor ainda não viu
+  update: b64.optional(),
+  place: z.object({ pos: z.number().int().min(0).max(10_000_000) }).optional(),
+  // só quem acabou de criar a nota pode fazê-la nascer; os demais recebem 404 se ela foi apagada de vez
+  create: z.object({ folder_id: z.uuid({ error: 'Pasta inválida.' }).nullable() }).optional(),
+})
+
+export const notePatchSchema = z
+  .object({ pinned: z.boolean(), folder_id: z.uuid({ error: 'Pasta inválida.' }).nullable(), deleted: z.boolean() })
+  .partial()
+  .refine(v => Object.keys(v).length > 0, { error: 'Nada para alterar.' })
+
+export const noteFolderSchema = z.object({ name: text('o nome da pasta', 60) })

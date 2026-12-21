@@ -20,9 +20,9 @@ export interface ActivityQuery {
 }
 
 // Sem acento e em minúsculas, dos dois lados (o unaccent do Postgres é extensão e nem sempre existe)
-const COM = 'áàâãäéèêëíìîïóòôõöúùûüç'
-const SEM = 'aaaaaeeeeiiiiooooouuuuc'
-const plain = (s: string) => s.toLowerCase().replace(/./g, c => (COM.includes(c) ? SEM[COM.indexOf(c)] : c))
+export const COM = 'áàâãäéèêëíìîïóòôõöúùûüç'
+export const SEM = 'aaaaaeeeeiiiiooooouuuuc'
+export const plain = (s: string) => s.toLowerCase().replace(/./g, c => (COM.includes(c) ? SEM[COM.indexOf(c)] : c))
 
 // Brasília não tem horário de verão desde 2019: o dia começa às 03:00 UTC
 const dayStart = (day: string) => new Date(`${day}T00:00:00-03:00`)

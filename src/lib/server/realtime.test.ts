@@ -2,7 +2,7 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createHmac } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getRealtimeConfig, notifyChange, subscribe } from './realtime'
+import { getRealtimeConfig, notifyChange, notifyNote, subscribe, subscribeNotes } from './realtime'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -49,6 +49,18 @@ describe('emissor local', () => {
     await novo.notifyChange(9)
     expect(fn).toHaveBeenCalledWith(9)
     off()
+  })
+})
+
+describe('aviso de nota', () => {
+  it('sai em canal próprio, sem mexer no aviso geral', async () => {
+    const nota = vi.fn()
+    const geral = vi.fn()
+    const off = [subscribeNotes(nota), subscribe(geral)]
+    await notifyNote({ id: 'n1', version: 3, by: 'pc' })
+    expect(nota).toHaveBeenCalledWith({ id: 'n1', version: 3, by: 'pc' })
+    expect(geral).not.toHaveBeenCalled()
+    off.forEach((f) => f())
   })
 })
 
