@@ -121,12 +121,14 @@ function Notes() {
   const toggleRail = () => (roomy ? setRail(rail === 'aberta' ? 'fechada' : 'aberta') : setFloating((v) => !v))
 
   useEffect(() => {
+    const next = query.trim()
+    if (next === q) return
     const t = setTimeout(() => {
-      setQ(query.trim())
+      setQ(next)
       setPage(1)
     }, 250)
     return () => clearTimeout(t)
-  }, [query])
+  }, [query, q])
 
   // a lista inteira alimenta pastas, contadores e a nota aberta; a busca só troca o que aparece na coluna
   const every = { refreshInterval: live ? 0 : 10_000 }
@@ -616,7 +618,7 @@ function Notes() {
           )
         }
       >
-        <div className="notas-tema -mx-4 -my-4 flex min-h-[calc(100dvh-121px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col gap-3 bg-n-side px-4 py-4">
+        <div className="notas-tema -mx-4 -my-4 flex min-h-[calc(100dvh-128px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col gap-3 rounded-t-[24px] bg-n-side px-4 py-4">
           <div className="flex items-center gap-1">
             <button type="button" onClick={() => setFoldersOpen(true)} aria-haspopup="dialog" className="flex h-11 min-w-0 flex-1 items-center gap-2 text-left">
               {reminding ? <Bell size={24} aria-hidden className="shrink-0 text-n-accent" /> : <FolderIcon size={24} aria-hidden className="shrink-0 text-n-accent" />}

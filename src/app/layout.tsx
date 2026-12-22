@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from 'next'
 import { Instrument_Sans, Instrument_Serif } from 'next/font/google'
 import './globals.css'
-import { Opening } from '@/components/opening/opening'
+import { Opening, OPENING_COLOR } from '@/components/opening/opening'
 import { ThemeProvider } from '@/components/theme-provider'
 import { RegisterServiceWorker } from '@/components/register-sw'
-import { ThemeColor } from '@/components/theme-color'
 import { Toaster } from '@/components/ui/toast'
 
 const instrumentSans = Instrument_Sans({
@@ -51,9 +50,9 @@ export const metadata: Metadata = {
 }
 
 // Sem maximumScale e sem userScalable: o usuário pode dar zoom.
-// A cor da barra do navegador acompanha o tema escolhido (ver ThemeColor).
+// A capa pinho está no alto de todas as telas, nos dois temas: a barra do sistema continua ela.
 export const viewport: Viewport = {
-  themeColor: '#ffffff',
+  themeColor: OPENING_COLOR,
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -65,7 +64,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={`${instrumentSans.variable} ${instrumentSerif.variable}`}>
         <Opening />
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
-          <ThemeColor />
           <RegisterServiceWorker />
           {children}
           <Toaster />

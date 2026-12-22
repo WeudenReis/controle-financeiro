@@ -59,7 +59,7 @@ function GateForm() {
 
 export default function GatePage() {
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-p-bg px-6 py-10">
+    <main className="p-capa flex min-h-dvh items-center justify-center px-6 py-10">
       <Suspense>
         <GateForm />
       </Suspense>

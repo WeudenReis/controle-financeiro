@@ -57,7 +57,7 @@ export function RecRow({ r, categories, mode, onOpen }: Props) {
               role="img"
               aria-label={`${r.installmentNumber} de ${r.installmentTotal} parcelas pagas`}
             >
-              <span className="block h-full rounded-pill bg-p-brand" style={{ width: `${(r.installmentNumber / r.installmentTotal) * 100}%` }} />
+              <span className="block h-full rounded-pill bg-p-regua" style={{ width: `${(r.installmentNumber / r.installmentTotal) * 100}%` }} />
             </span>
           </>
         ) : mode === 'encerrado' ? (

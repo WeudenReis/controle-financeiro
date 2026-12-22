@@ -90,7 +90,7 @@ export function TransactionRow({ tx, categories, recurringIds, onOpen, flash }: 
     <button
       type="button"
       onClick={() => onOpen(tx.id)}
-      className={cn('flex min-h-[64px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-p-surface-2', flash && 'p-anim-flash')}
+      className={cn('flex min-h-[64px] w-full items-center gap-3 px-4 py-2.5 lg:px-6 text-left transition-colors hover:bg-p-surface-2', flash && 'p-anim-flash')}
     >
       <CategoryTile icon={categoryIcon(categories, tx)} />
       <span className="min-w-0 flex-1">

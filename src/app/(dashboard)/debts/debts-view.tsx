@@ -10,7 +10,7 @@ import { PaymentSheet } from '@/components/debts/payment-sheet'
 import { PageShell } from '@/components/layout/page-shell'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Money } from '@/components/ui/money'
+import { BigMoney, Money } from '@/components/ui/money'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFlashIds } from '@/lib/client/use-flash'
 import { useSnapshot } from '@/lib/client/use-snapshot'
@@ -65,25 +65,31 @@ export function DebtsView() {
   )
 
   return (
-    <PageShell title="Dívidas" action={debts.length > 0 ? newButton : undefined} actionOnMobile="barra">
-      <div className="flex flex-col gap-4 lg:gap-6">
-        {open.length > 1 && (
-          <dl className="p-card grid grid-cols-2 gap-4 p-4 lg:p-5" aria-label="Todas as dívidas">
+    <PageShell
+      title="Dívidas"
+      action={debts.length > 0 ? newButton : undefined}
+      actionOnMobile="barra"
+      cover={
+        // com uma só, o cartão dela já diz tudo
+        open.length > 1 ? (
+          <dl className="grid grid-cols-2 gap-4 pt-2 lg:flex lg:gap-16 lg:pt-0" aria-label="Todas as dívidas">
             <div>
               <dt className="text-base text-p-ink-2">Falta pagar</dt>
               <dd>
-                <Money value={total.remaining} className="p-money-s" />
+                <BigMoney value={total.remaining} className="p-money-xl mt-1 block" />
               </dd>
             </div>
             <div>
               <dt className="text-base text-p-ink-2">Já pago</dt>
               <dd>
-                <Money value={total.paid} className="p-money-s" />
+                <BigMoney value={total.paid} className="p-money-xl mt-1 block" />
               </dd>
             </div>
           </dl>
-        )}
-
+        ) : undefined
+      }
+    >
+      <div className="flex flex-col gap-4 lg:gap-6">
         {open.length > 0 ? (
           <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
             {open.map((d) => (

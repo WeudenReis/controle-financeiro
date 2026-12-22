@@ -20,3 +20,18 @@ export function Money({ value, tone = 'none', signed = false, className }: Money
     </span>
   )
 }
+
+// Dinheiro de manchete: o "R$" e os centavos menores deixam o valor grande caber e ser lido de longe.
+// O texto continua inteiro ("R$ 1.234,56") para quem ouve ou copia.
+export function BigMoney({ value, className }: { value: number; className?: string }) {
+  const text = formatBRL(value)
+  const comma = text.lastIndexOf(',')
+  const start = text.search(/\d/)
+  return (
+    <span className={cn('whitespace-nowrap', className)}>
+      <span className="text-[0.5em]">{text.slice(0, start)}</span>
+      {text.slice(start, comma)}
+      <span className="text-[0.5em]">{text.slice(comma)}</span>
+    </span>
+  )
+}

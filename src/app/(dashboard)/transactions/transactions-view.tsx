@@ -1,5 +1,6 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation'
 import { useDeferredValue, useMemo, useRef, useState } from 'react'
 import { CaretLeft, CaretRight, MagnifyingGlass, Plus } from '@phosphor-icons/react'
 import type { Transaction } from '@/types/finance'
@@ -44,11 +45,14 @@ export function TransactionsView() {
   const detail = useTransactionDetail()
 
   const [filter, setFilter] = useState<Filter>('tudo')
-  const [month, setMonth] = useState<string>(() => monthKey(today))
+  // ?dia=2026-12-22 (tocar no dia, na régua do Início) abre só ele
+  const asked = useSearchParams().get('dia')
+  const day = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : null
+  const [month, setMonth] = useState<string>(() => (day ? 'custom' : monthKey(today)))
   const [query, setQuery] = useState('')
   const deferred = useDeferredValue(query)
   // só vale quando month === 'custom'
-  const [period, setPeriod] = useState<Period>({ from: null, to: null })
+  const [period, setPeriod] = useState<Period>({ from: day, to: day })
   const [paged, setPaged] = useState<{ key: string; page: number }>({ key: '', page: 1 })
   const listTop = useRef<HTMLDivElement | null>(null)
 
@@ -147,46 +151,51 @@ export function TransactionsView() {
   const wallets = data?.wallets ?? []
 
   return (
-    <PageShell title="Lançamentos" action={registerAction}>
-      <div className="flex flex-col gap-3 lg:gap-4">
-        {/* busca e mês */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-          <div className="relative flex-1">
-            <MagnifyingGlass size={20} weight="fill" aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-p-ink-2" />
-            <Input
-              type="search"
-              aria-label="Buscar lançamentos"
-              placeholder="Nome, valor ou data (12/12)"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="pl-10"
-            />
+    <PageShell
+      title="Lançamentos"
+      action={registerAction}
+      cover={
+        <div className="flex flex-col gap-3 pt-2 lg:pt-0">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <div className="relative flex-1">
+              <MagnifyingGlass size={20} weight="fill" aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-p-ink-2" />
+              <Input
+                type="search"
+                aria-label="Buscar lançamentos"
+                placeholder="Nome, valor ou data (12/12)"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+            <div className="flex items-center gap-1">
+              <IconButton variant="secondary" aria-label="Mês anterior" disabled={idx === -1 || idx >= months.length - 1} onClick={() => setMonth(months[idx + 1])}>
+                <CaretLeft size={20} weight="bold" aria-hidden />
+              </IconButton>
+              <Select aria-label="Mês" value={month} onChange={(e) => {
+                  // ao escolher datas, começa pelo mês que estava na tela
+                  if (e.target.value === 'custom' && idx !== -1) setPeriod({ from: `${month}-01`, to: dateInMonth(month, 31) })
+                  setMonth(e.target.value)
+                }} className="min-w-0 flex-1 lg:w-[200px] lg:flex-none">
+                <option value="all">Todos os meses</option>
+                <option value="custom">Escolher datas</option>
+                {months.map((m) => (
+                  <option key={m} value={m}>
+                    {monthTitle(m)}
+                  </option>
+                ))}
+              </Select>
+              <IconButton variant="secondary" aria-label="Próximo mês" disabled={idx <= 0} onClick={() => setMonth(months[idx - 1])}>
+                <CaretRight size={20} weight="bold" aria-hidden />
+              </IconButton>
+            </div>
           </div>
-          <div className="flex items-center gap-1">
-            <IconButton variant="secondary" aria-label="Mês anterior" disabled={idx === -1 || idx >= months.length - 1} onClick={() => setMonth(months[idx + 1])}>
-              <CaretLeft size={20} weight="bold" aria-hidden />
-            </IconButton>
-            <Select aria-label="Mês" value={month} onChange={(e) => {
-                // ao escolher datas, começa pelo mês que estava na tela
-                if (e.target.value === 'custom' && idx !== -1) setPeriod({ from: `${month}-01`, to: dateInMonth(month, 31) })
-                setMonth(e.target.value)
-              }} className="min-w-0 flex-1 lg:w-[200px] lg:flex-none">
-              <option value="all">Todos os meses</option>
-              <option value="custom">Escolher datas</option>
-              {months.map((m) => (
-                <option key={m} value={m}>
-                  {monthTitle(m)}
-                </option>
-              ))}
-            </Select>
-            <IconButton variant="secondary" aria-label="Próximo mês" disabled={idx <= 0} onClick={() => setMonth(months[idx - 1])}>
-              <CaretRight size={20} weight="bold" aria-hidden />
-            </IconButton>
-          </div>
+
+          {month === 'custom' && <DateRange value={period} onChange={setPeriod} />}
         </div>
-
-        {month === 'custom' && <DateRange value={period} onChange={setPeriod} />}
-
+      }
+    >
+      <div className="flex flex-col gap-3 lg:gap-4">
         {/* filtros em pílula e totais */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div role="radiogroup" aria-label="Filtro" className="p-rolo flex gap-2 lg:flex-wrap">
@@ -226,7 +235,7 @@ export function TransactionsView() {
           </p>
         </div>
 
-        <div ref={listTop} className="-mt-3 scroll-mt-[72px] lg:-mt-4 lg:scroll-mt-6" aria-hidden />
+        <div ref={listTop} className="-mt-3 scroll-mt-[calc(72px+env(safe-area-inset-top))] lg:-mt-4 lg:scroll-mt-6" aria-hidden />
         {isLoading || !data ? (
           <div className="flex flex-col gap-2" aria-busy="true" aria-label="Carregando">
             {Array.from({ length: 6 }, (_, i) => (
@@ -261,7 +270,7 @@ export function TransactionsView() {
         ) : (
           <>
             {/* computador: tabela com cabeçalho fixo */}
-            <div className="hidden rounded-card border border-p-line bg-p-surface lg:block">
+            <div className="hidden rounded-card bg-p-surface lg:block">
               <table className="w-full table-fixed border-separate border-spacing-0 text-base">
                 <caption className="sr-only">Lançamentos</caption>
                 <thead>
@@ -300,7 +309,7 @@ export function TransactionsView() {
             {/* celular: lista agrupada por dia */}
             <div className="flex flex-col gap-4 lg:hidden">
               {groups.map((g) => (
-                <section key={g.date} className="overflow-hidden rounded-card border border-p-line bg-p-surface">
+                <section key={g.date} className="overflow-hidden rounded-card bg-p-surface">
                   <h3 className="bg-p-surface-2 px-4 py-2 text-sm font-semibold">{dayHeading(g.date, today)}</h3>
                   <ul className="p-divide">
                     {g.items.map((t) => (

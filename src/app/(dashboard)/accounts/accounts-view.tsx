@@ -12,7 +12,7 @@ import { PageShell } from '@/components/layout/page-shell'
 import { useRegister } from '@/components/layout/register-provider'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Money } from '@/components/ui/money'
+import { BigMoney, Money } from '@/components/ui/money'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
 import { api } from '@/lib/client/api'
@@ -20,6 +20,7 @@ import { plural } from '@/lib/client/format'
 import { accountsNow, nextRead, whenLabel } from '@/lib/domain/bank-reads'
 import { useNow } from '@/lib/client/relative-time'
 import { SNAPSHOT_KEY, useSnapshot } from '@/lib/client/use-snapshot'
+import { cn } from '@/lib/utils'
 
 function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : 'Não foi possível concluir. Tente de novo.'
@@ -170,7 +171,7 @@ export function AccountsView() {
     return (
       <PageShell title="Contas">
         <div className="flex flex-col gap-4" aria-busy="true" aria-label="Carregando">
-          <Skeleton className="h-32" />
+          <Skeleton className="h-48" />
           <Skeleton className="h-48" />
         </div>
       </PageShell>
@@ -197,7 +198,41 @@ export function AccountsView() {
   }
 
   return (
-    <PageShell title="Contas" action={actions} actionOnMobile>
+    <PageShell
+      title="Contas"
+      action={actions}
+      actionOnMobile
+      cover={
+        banks.length > 0 ? (
+          <section aria-label="Resumo" className="flex flex-col gap-4 pt-4 lg:flex-row lg:items-end lg:gap-16 lg:pt-0">
+            <div>
+              <p className="text-base text-p-ink-2">Saldo em conta</p>
+              <BigMoney value={totals.bank} className={cn('p-money-xl mt-1 block', totals.bank < 0 && 'text-p-out')} />
+            </div>
+            {(totals.invested !== null || totals.hasCards) && (
+              <dl className="flex gap-x-10 border-t border-p-line pt-3 lg:border-0 lg:pb-2 lg:pt-0">
+                {totals.invested !== null && (
+                  <div>
+                    <dt className="text-sm text-p-ink-2">Guardado</dt>
+                    <dd>
+                      <Money value={totals.invested} className="text-lg font-medium" />
+                    </dd>
+                  </div>
+                )}
+                {totals.hasCards && (
+                  <div>
+                    <dt className="text-sm text-p-ink-2">Fatura aberta dos cartões</dt>
+                    <dd>
+                      <Money value={totals.cards} className="text-lg font-medium" />
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            )}
+          </section>
+        ) : undefined
+      }
+    >
       {banks.length === 0 ? (
         <div className="flex flex-col gap-4 lg:gap-6">
         <div className="p-card">
@@ -212,25 +247,6 @@ export function AccountsView() {
         </div>
       ) : (
         <div className="flex flex-col gap-4 lg:gap-6">
-          <section aria-label="Resumo" className="p-card p-4 lg:p-6">
-            <p className="text-base text-p-ink-2">Saldo em conta</p>
-            <Money value={totals.bank} className="p-money-l block" />
-            {(totals.invested !== null || totals.hasCards) && (
-              <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-base text-p-ink-2">
-                {totals.invested !== null && (
-                  <span>
-                    Guardado <Money value={totals.invested} className="font-semibold text-p-ink" />
-                  </span>
-                )}
-                {totals.hasCards && (
-                  <span>
-                    Fatura aberta dos cartões <Money value={totals.cards} className="font-semibold text-p-ink" />
-                  </span>
-                )}
-              </p>
-            )}
-          </section>
-
           <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
             {banks.map((b) => (
               <BankBlock

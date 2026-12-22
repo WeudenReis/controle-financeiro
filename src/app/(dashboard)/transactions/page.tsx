@@ -1,5 +1,10 @@
+import { Suspense } from 'react'
 import { TransactionsView } from './transactions-view'
 
 export default function TransactionsPage() {
-  return <TransactionsView />
+  return (
+    <Suspense>
+      <TransactionsView />
+    </Suspense>
+  )
 }

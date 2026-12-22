@@ -29,6 +29,13 @@ export function weekdayDate(date: string): string {
   return `${w}, ${shortDate(date)}`
 }
 
+// "Terça, 12 de dezembro"
+export function longDay(date: string): string {
+  const d = at(date)
+  const week = d.toLocaleDateString('pt-BR', { weekday: 'long', timeZone: 'UTC' }).replace('-feira', '')
+  return `${capitalize(week)}, ${d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}`
+}
+
 // "Hoje", "Ontem", "Amanhã" ou "sex, 12 dez"
 export function dayHeading(date: string, today: string): string {
   if (date === today) return 'Hoje'
