@@ -7,6 +7,7 @@ import type { Goal, Transaction } from '@/types/finance'
 import { WalletReminders } from '@/components/accounts/wallet-reminders'
 import { MoneyPlaces } from '@/components/dashboard/money-places'
 import { MonthBar } from '@/components/dashboard/month-bar'
+import { PlanCard } from '@/components/plan/plan-card'
 import { PageShell } from '@/components/layout/page-shell'
 import { useRegister } from '@/components/layout/register-provider'
 import { CategoryTile, TransactionRow, categoryIcon } from '@/components/transactions/tx-parts'
@@ -126,6 +127,8 @@ export function DashboardView() {
   const topCategories = sum.byCategory.slice(0, 5)
   const topAmount = topCategories[0]?.amount ?? 0
   const money = moneyPlaces(data)
+  const planned = data.plan.items.some((i) => i.kind === 'conta') ? snap.planMonth?.(month) : null
+  const plan = planned && planned.billsCount > 0 ? planned : null
   const progress = featured ? goalProgress(featured) : null
 
   return (
@@ -193,7 +196,9 @@ export function DashboardView() {
         </div>
 
         <div className="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-6">
-          {next.length > 0 && (
+          {plan && <PlanCard view={plan} className="order-1 lg:order-none" />}
+
+          {!plan && next.length > 0 && (
           <Card title="Contas a vencer" className="order-3 lg:order-none">
             
               <ul className="p-divide">

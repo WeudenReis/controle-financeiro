@@ -71,6 +71,11 @@ export function Sheet({ open, onClose, title, hideTitle = false, children, foote
     }
   }, [open])
 
+  // o botão tocado sumiu (a ação dele já foi feita) e levou o foco junto: devolve para a folha, senão o Esc não fecha
+  useEffect(() => {
+    if (open && document.activeElement === document.body) panelRef.current?.focus({ preventScroll: true })
+  })
+
   if (!open || typeof document === 'undefined') return null
 
   function onKeyDown(e: React.KeyboardEvent) {

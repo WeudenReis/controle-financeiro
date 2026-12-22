@@ -2,6 +2,7 @@
 
 import {
   Bank,
+  CalendarCheck,
   ChartLineUp,
   ArrowsClockwise,
   ClockCounterClockwise,
@@ -28,6 +29,7 @@ const MAP: Record<NavIconName, PhosphorIcon> = {
   ListChecks,
   Note,
   HandCoins,
+  CalendarCheck,
   Kanban,
   Bank,
   Tag,

@@ -31,6 +31,7 @@ import {
   type PluggyAccount,
   type PluggyTransaction,
 } from './pluggy'
+import { recordPlanDebts } from './plan-debts'
 import { getBankReads, registerEnvBanks, removeBank, saveBankReads, type BankRead } from './repo/banks'
 import { listRules } from './repo/rules'
 import { toTransaction } from './repo/transactions'
@@ -283,6 +284,7 @@ async function finish(db: Db, runId: string, trigger: SyncTrigger, o: Outcome): 
       data: { imported: o.imported, updated: o.updated, removed: o.removed, reconciled: o.reconciled },
     })
   }
+  if (o.imported + o.updated + o.removed + o.reconciled > 0) await recordPlanDebts(db, 'Importação automática')
   return {
     skipped: false,
     imported: o.imported,

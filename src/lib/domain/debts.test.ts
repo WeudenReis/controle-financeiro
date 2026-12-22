@@ -4,7 +4,7 @@ import { debtProgress, debtsTotal } from './debts'
 
 const debt = (total: number, monthly: number | null, pays: Array<[number, string]> = []): Debt => ({
   id: 'd', name: 'Ana', total, monthly, note: null, created_at: '2026-12-01T00:00:00Z',
-  payments: pays.map(([amount, date], i) => ({ id: String(i), debt_id: 'd', amount, date, note: null })),
+  payments: pays.map(([amount, date], i) => ({ id: String(i), debt_id: 'd', amount, date, note: null, transaction_id: null })),
 })
 
 describe('debtProgress', () => {
