@@ -19,7 +19,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
-import type { ActivityEntity, CardLabel, TransactionNature, TransactionSource, TransactionStatus, TransactionType } from '@/types/finance'
+import type { ActivityEntity, CardLabel, NotePlace, TransactionNature, TransactionSource, TransactionStatus, TransactionType } from '@/types/finance'
 
 export const poupi = pgSchema('poupi')
 
@@ -283,5 +283,40 @@ export const boardCards = poupi
       updated_at: ts('updated_at').notNull().defaultNow(),
     },
     t => [index('board_cards_column_id_idx').on(t.column_id)],
+  )
+  .enableRLS()
+
+// ── Notas ──
+export const noteFolders = poupi
+  .table('note_folders', {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    created_at: createdAt(),
+  })
+  .enableRLS()
+
+// O texto mora em `state` (documento Yjs em base64): dois aparelhos escrevendo juntos se somam, sem um apagar o outro.
+// title, preview e body são tirados dele a cada gravação, para a lista e a busca.
+export const notes = poupi
+  .table(
+    'notes',
+    {
+      // o aparelho escolhe o id: a nota só nasce no servidor quando ganha texto
+      id: uuid('id').primaryKey(),
+      folder_id: uuid('folder_id').references(() => noteFolders.id, { onDelete: 'set null' }),
+      state: text('state').notNull(),
+      title: text('title').notNull().default(''),
+      preview: text('preview').notNull().default(''),
+      body: text('body').notNull().default(''),
+      pinned: boolean('pinned').notNull().default(false),
+      version: integer('version').notNull().default(0),
+      // onde o cursor ficou, e em que aparelho
+      place: jsonb('place').$type<NotePlace>(),
+      edited_at: ts('edited_at').notNull().defaultNow(),
+      edited_by: text('edited_by'),
+      created_at: createdAt(),
+      deleted_at: ts('deleted_at'),
+    },
+    t => [index('notes_edited_at_idx').on(t.edited_at)],
   )
   .enableRLS()

@@ -8,7 +8,7 @@ import { ACTIVITY_MAX_LIMIT, listActivity } from '@/lib/server/repo/activity'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const ENTITIES = ['transaction', 'category', 'rule', 'recurrence', 'goal', 'budget', 'settings', 'bank', 'wallet', 'sync', 'session', 'board', 'card'] as const satisfies readonly ActivityEntity[]
+const ENTITIES = ['transaction', 'category', 'rule', 'recurrence', 'goal', 'budget', 'settings', 'bank', 'wallet', 'sync', 'session', 'board', 'card', 'note'] as const satisfies readonly ActivityEntity[]
 
 const querySchema = z.object({
   limit: z.coerce.number({ error: 'limit inválido.' }).int({ error: 'limit inválido.' }).min(1, { error: 'limit inválido.' }).max(ACTIVITY_MAX_LIMIT, { error: `limit máximo é ${ACTIVITY_MAX_LIMIT}.` }).default(50),

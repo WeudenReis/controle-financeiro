@@ -130,19 +130,16 @@ export function DashboardView() {
 
   return (
     <PageShell title="Início" action={registerButton}>
-      {data.wallets.length > 0 && (
-        <div className="mb-4 flex flex-col gap-4 lg:mb-6 lg:gap-6">
-          <WalletReminders data={data} today={today} />
-        </div>
-      )}
       {/* Celular: uma coluna na ordem do DOM. Computador: 8 + 4 (os wrappers somem no celular com `contents`). */}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
         <div className="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-6">
           <div className="order-1 lg:order-none">
-            <MonthBar month={month} summary={sum} today={today} have={data.accounts.length + data.wallets.length > 0 ? money.total : undefined}>
-              <MoneyPlaces places={money.places} invoices={openInvoices(data.accounts)} />
+            <MonthBar month={month} summary={sum} today={today}>
+              {data.accounts.length + data.wallets.length > 0 && <MoneyPlaces places={money.places} total={money.total} invoices={openInvoices(data.accounts)} />}
             </MonthBar>
           </div>
+
+          <WalletReminders data={data} today={today} className="order-1 lg:order-none" />
 
           <Card title="Para onde foi" href="/analysis" linkLabel="Ver análise" className="order-2 lg:order-none">
             {topCategories.length === 0 ? (

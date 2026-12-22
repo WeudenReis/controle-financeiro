@@ -372,7 +372,7 @@ export function Kanban({ board }: { board: Board }) {
       {board.columns.length > 1 && (
         <div className="mt-1 flex justify-center lg:hidden" role="group" aria-label="Colunas do quadro">
           {board.columns.map((c, i) => (
-            <button key={c.id} type="button" aria-label={`Ir para a coluna ${c.name}`} aria-current={i === visible} onClick={() => goToColumn(i)} className="flex h-11 w-6 items-center justify-center">
+            <button key={c.id} type="button" aria-label={`Ir para a coluna ${c.name}`} aria-current={i === visible} onClick={() => goToColumn(i)} className="flex h-11 w-11 items-center justify-center">
               <span className={cn('h-2 rounded-pill transition-all', i === visible ? 'w-5 bg-p-brand' : 'w-2 bg-p-field')} />
             </button>
           ))}

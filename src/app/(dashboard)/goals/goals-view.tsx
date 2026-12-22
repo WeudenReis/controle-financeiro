@@ -95,7 +95,7 @@ export function GoalsView() {
   const showPlan = plan.totalRequiredPerMonth > 0 && plan.capacity > 0
 
   return (
-    <PageShell title="Metas" action={goals.length > 0 ? newButton : undefined} actionOnMobile>
+    <PageShell title="Metas" action={goals.length > 0 ? newButton : undefined} actionOnMobile="barra">
       {goals.length === 0 ? (
         <div className="p-card">
           <EmptyState icon="Target" title="Nenhuma meta ainda" text="Escolha uma sugestão para começar ou crie a sua.">

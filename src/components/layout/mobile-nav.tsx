@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils'
 import { MORE_NAV, isActive, titleFor } from './nav'
 import { NavGlyph } from './nav-glyph'
 import { useRegister } from './register-provider'
+import { TOP_ACTION_ID } from './page-shell'
+import { useTabLink } from './scroll-memory'
 import { SyncStatus } from './sync-status'
 
 // Barra de cima do celular: 56px, título da página e estado da sincronização.
@@ -20,18 +22,22 @@ export function MobileTopBar() {
         <span className="font-serif text-[24px] leading-none" aria-hidden>
           {titleFor(pathname)}
         </span>
-        <SyncStatus />
+        <div className="flex items-center gap-2">
+          <SyncStatus />
+          <div id={TOP_ACTION_ID} className="flex items-center gap-2" />
+        </div>
       </div>
     </header>
   )
 }
 
-const MORE_PATHS = ['/transactions', '/recurring', '/board', '/accounts', '/categories', '/activity', '/settings']
+const MORE_PATHS = ['/notes', '/transactions', '/recurring', '/board', '/accounts', '/organize', '/categories', '/activity', '/settings']
 
 function Tab({ href, label, active, children }: { href: string; label: string; active: boolean; children: React.ReactNode }) {
+  const tab = useTabLink(href)
   return (
     <Link
-      href={href}
+      {...tab}
       aria-current={active ? 'page' : undefined}
       className={cn(
         'mx-auto flex h-14 w-full max-w-[72px] flex-col items-center justify-center gap-0.5 rounded-ctl text-xs font-medium transition-colors',
@@ -49,6 +55,7 @@ export function MobileBottomBar() {
   const pathname = usePathname()
   const register = useRegister()
   const [moreOpen, setMoreOpen] = useState(false)
+  const link = useTabLink()
   const moreActive = MORE_PATHS.some((p) => isActive(pathname, p))
   const on = (href: string) => isActive(pathname, href)
 
@@ -97,8 +104,7 @@ export function MobileBottomBar() {
             return (
               <Link
                 key={item.href}
-                href={item.href}
-                onClick={() => setMoreOpen(false)}
+                {...link(item.href, () => setMoreOpen(false))}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'flex h-12 items-center gap-3 rounded-ctl px-3 text-base font-medium transition-colors',

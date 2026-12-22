@@ -90,6 +90,15 @@ async function sessionError(req: Request, db: Db): Promise<Response | null> {
 
 // Envolve o handler de uma rota: confere Origin (só nas que alteram dados), abre o banco,
 // resolve os parâmetros e converte erros em { error } com o status certo.
+// Só o texto do erro vai para o log. O erro do Drizzle traz a consulta com os valores gravados (dinheiro, notas):
+// dele sai apenas a causa, que é a mensagem do banco.
+export function logText(err: unknown): string {
+  if (!(err instanceof Error)) return 'desconhecido'
+  if (!/^Failed query:/.test(err.message)) return err.message
+  const cause = err.cause as { message?: unknown; code?: unknown } | undefined
+  return `consulta falhou: ${typeof cause?.message === 'string' ? cause.message : 'sem detalhe'}${typeof cause?.code === 'string' ? ` (${cause.code})` : ''}`
+}
+
 export function api<P = Record<string, never>>(
   handler: (req: Request, ctx: ApiContext<P>) => Promise<Response>,
 ) {
@@ -109,8 +118,7 @@ export function api<P = Record<string, never>>(
         const reconnect = (err as Error & { needsReconnection?: boolean }).needsReconnection === true
         return NextResponse.json({ error: err.message, ...(reconnect ? { needsReconnection: true } : {}) }, { status: reconnect ? 409 : 502 })
       }
-      // só o texto do erro vai para o log (nunca o corpo da requisição: pode ter dado financeiro)
-      console.error('Erro na API:', err instanceof Error ? err.message : 'desconhecido')
+      console.error('Erro na API:', logText(err))
       return jsonError(500, 'Erro interno. Tente de novo em instantes.')
     }
   }

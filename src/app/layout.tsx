@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Instrument_Sans, Instrument_Serif } from 'next/font/google'
 import './globals.css'
+import { Opening } from '@/components/opening/opening'
 import { ThemeProvider } from '@/components/theme-provider'
 import { RegisterServiceWorker } from '@/components/register-sw'
 import { ThemeColor } from '@/components/theme-color'
@@ -36,6 +37,13 @@ export const metadata: Metadata = {
     capable: true,
     statusBarStyle: 'default',
     title: 'Poupi',
+    // fundo liso igual ao começo da abertura: do toque no ícone até a letra aparecer, sem clarão branco (iPhone 14 Pro Max)
+    startupImage: [
+      {
+        url: '/icons/abertura-1290x2796.png',
+        media: '(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)',
+      },
+    ],
   },
   formatDetection: {
     telephone: false,
@@ -55,6 +63,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <body className={`${instrumentSans.variable} ${instrumentSerif.variable}`}>
+        <Opening />
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
           <ThemeColor />
           <RegisterServiceWorker />

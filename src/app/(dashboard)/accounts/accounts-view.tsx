@@ -211,7 +211,7 @@ export function AccountsView() {
         <WalletsBlock wallets={data.wallets} />
         </div>
       ) : (
-        <div className="flex flex-col gap-4 max-lg:mt-4 lg:gap-6">
+        <div className="flex flex-col gap-4 lg:gap-6">
           <section aria-label="Resumo" className="p-card p-4 lg:p-6">
             <p className="text-base text-p-ink-2">Saldo em conta</p>
             <Money value={totals.bank} className="p-money-l block" />

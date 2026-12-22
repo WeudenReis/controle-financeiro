@@ -17,7 +17,7 @@ import { applyRules } from '@/lib/domain/rules'
 import { recordChange } from './changes'
 import type { Db } from './db/client'
 import { accounts, bankItems, syncRuns, transactions } from './db/schema'
-import { HttpError } from './http'
+import { HttpError, logText } from './http'
 import {
   getCategoryMap,
   getInvested,
@@ -364,7 +364,7 @@ async function importAll(db: Db, opts: RunSyncOptions, now: Date): Promise<Outco
           out.accountsChanged = true
         }
       } catch (err) {
-        console.error('Leitura do valor guardado falhou:', err instanceof Error ? err.message : 'desconhecido')
+        console.error('Leitura do valor guardado falhou:', logText(err))
       }
       // se este banco adotou contas de outro já lido nesta rodada, o antigo sai da fila
       const mine = new Set(accs.map(a => a.id))

@@ -246,6 +246,7 @@ export type ActivityEntity =
   | 'session'
   | 'board'
   | 'card'
+  | 'note'
 
 export interface ActivityEntry {
   id: string
@@ -298,4 +299,50 @@ export interface SyncSummary {
   reconnect: string[]
   errors: string[]
   finished_at: string
+}
+
+// ── Notas ──
+// Posição do cursor dentro da nota, para outro aparelho abrir no mesmo lugar
+export interface NotePlace {
+  pos: number
+  at: string
+  // aparelho (código sorteado no navegador, sem dado pessoal)
+  by: string
+}
+
+export interface NoteFolder {
+  id: string
+  name: string
+}
+
+export interface NoteSummary {
+  id: string
+  folder_id: string | null
+  title: string
+  preview: string
+  pinned: boolean
+  edited_at: string
+  created_at: string
+  deleted_at: string | null
+}
+
+export interface NotesList {
+  notes: NoteSummary[]
+  folders: NoteFolder[]
+}
+
+export interface NoteSyncResult {
+  // o que falta neste aparelho (base64 do Yjs)
+  update: string
+  // o que o servidor tem agora (vetor de estado): o próximo envio leva só a diferença
+  have: string
+  version: number
+  place: NotePlace | null
+}
+
+// A última nota escrita, para continuar em outro aparelho
+export interface LastNote {
+  id: string
+  at: string
+  by: string | null
 }

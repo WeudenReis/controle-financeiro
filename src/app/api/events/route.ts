@@ -1,6 +1,6 @@
 import { getRev } from '@/lib/server/changes'
 import { api } from '@/lib/server/http'
-import { getRealtimeConfig, subscribe } from '@/lib/server/realtime'
+import { getRealtimeConfig, subscribe, subscribeNotes } from '@/lib/server/realtime'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -29,12 +29,14 @@ export const GET = api(async (req, { db }) => {
         }
       }
       const unsubscribe = subscribe(rev => send(`event: rev\ndata: ${JSON.stringify({ rev })}\n\n`))
+      const unsubscribeNotes = subscribeNotes(n => send(`event: note\ndata: ${JSON.stringify(n)}\n\n`))
       const ping = setInterval(() => send(': ping\n\n'), PING_MS)
       cleanup = () => {
         if (closed) return
         closed = true
         clearInterval(ping)
         unsubscribe()
+        unsubscribeNotes()
         try {
           controller.close()
         } catch {

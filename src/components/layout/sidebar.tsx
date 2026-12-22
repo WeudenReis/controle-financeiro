@@ -6,13 +6,15 @@ import { cn } from '@/lib/utils'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { FOOT_NAV, MAIN_NAV, isActive, type NavItem } from './nav'
 import { NavGlyph } from './nav-glyph'
+import { useTabLink } from './scroll-memory'
 import { SyncStatus } from './sync-status'
 
 function Item({ item, pathname }: { item: NavItem; pathname: string }) {
   const active = isActive(pathname, item.href)
+  const tab = useTabLink(item.href)
   return (
     <Link
-      href={item.href}
+      {...tab}
       aria-current={active ? 'page' : undefined}
       className={cn(
         'flex h-11 items-center gap-3 rounded-ctl px-3 text-base font-medium transition-colors',

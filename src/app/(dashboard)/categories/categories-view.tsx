@@ -123,8 +123,8 @@ export function CategoriesView() {
   const editingLimit = editing && editing.type === 'despesa' ? (limits.get(editing.name) ?? null) : null
 
   return (
-    <PageShell title="Categorias" action={newButton} actionOnMobile>
-      <div className="flex flex-col gap-4 max-lg:mt-4 lg:gap-6">
+    <PageShell title="Categorias" action={newButton} actionOnMobile="barra">
+      <div className="flex flex-col gap-4 lg:gap-6">
         <div className="flex flex-col gap-2">
           <Segmented
             aria-label="Tipo de categoria"

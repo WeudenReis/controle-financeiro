@@ -8,7 +8,7 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#F3F5F2",
+  "background_color": "#12211B",
   "theme_color": "#12211B",
   "categories": ["finance"],
   "icons": [
@@ -19,6 +19,7 @@
   ],
   "shortcuts": [
     { "name": "Registrar gasto", "url": "/dashboard?registrar=gasto", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Registrar ganho extra", "url": "/dashboard?registrar=ganho", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Registrar ganho extra", "url": "/dashboard?registrar=ganho", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Nova nota", "url": "/notes?nova=1", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

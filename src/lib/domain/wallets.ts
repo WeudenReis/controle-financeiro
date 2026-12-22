@@ -116,6 +116,22 @@ export function moneyPlaces(s: { accounts: Account[]; banks: BankItem[]; wallets
   return { places: cheios, total: fromCents(cheios.reduce((sum, p) => sum + toCents(p.amount), 0)) }
 }
 
+export interface MoneySides {
+  saved: { total: number; places: MoneyPlace[] }
+  account: { total: number; places: MoneyPlace[] }
+  wallets: MoneyPlace[]
+}
+
+// Separa o que está guardado (caixinhas) do que está na conta para usar. A carteira (Caju) fica de fora dos dois:
+// é um cartão à parte, não paga conta nem fatura.
+export function moneySides(places: MoneyPlace[]): MoneySides {
+  const side = (kind: MoneyPlace['kind']) => {
+    const mine = places.filter((p) => p.kind === kind)
+    return { total: fromCents(mine.reduce((sum, p) => sum + toCents(p.amount), 0)), places: mine }
+  }
+  return { saved: side('guardado'), account: side('conta'), wallets: places.filter((p) => p.kind === 'carteira') }
+}
+
 // Fatura em aberto dos cartões: dinheiro que ainda vai sair
 export function openInvoices(accounts: Account[]): number {
   return fromCents(accounts.filter((a) => a.type === 'CREDIT').reduce((sum, a) => sum + Math.max(0, toCents(a.balance)), 0))
