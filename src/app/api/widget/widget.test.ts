@@ -1,9 +1,13 @@
 import { runInNewContext } from 'node:vm'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ActivityEntry, WidgetInfo } from '@/types/finance'
-import { isPublicPath } from '@/lib/server/auth'
-import { createTestDb, setDbForTests } from '@/lib/server/db/client'
+import { getAuthConfig, isPublicPath, signSession } from '@/lib/server/auth'
+import { createTestDb, getDb, setDbForTests } from '@/lib/server/db/client'
+import { getWidgetInfo } from '@/lib/server/widget/code'
+import { drawable, widgetImage } from '@/lib/server/widget/image'
+import type { WidgetData } from '@/lib/widget/data'
 import { GET as atividade } from '../activity/route'
+import { POST as sair } from '../gate/logout/route'
 import { GET as rev } from '../rev/route'
 import { DELETE as desligar, GET as ver, POST as gerar } from './route'
 import { GET as imagem } from './image/route'
@@ -57,7 +61,6 @@ describe('widget do iPhone', () => {
     const { code } = await novo()
     const { hashOf, newCode } = await import('@/lib/server/access-code')
     const { appMeta } = await import('@/lib/server/db/schema')
-    const { getDb } = await import('@/lib/server/db/client')
     const outro = newCode()
     await (await getDb()).insert(appMeta).values({ key: 'shortcut', value: { hash: hashOf(outro), wallet_id: 'x', created_at: '', seen_at: null, last: null } })
     expect((await buscar(outro)).status).toBe(401)
@@ -84,6 +87,57 @@ describe('widget do iPhone', () => {
     await desligar(req('DELETE', '/api/widget'), none)
     expect((await buscar(b.code)).status).toBe(401)
     expect(await info()).toBeNull()
+  })
+})
+
+describe('perdeu o iPhone ou trocou a senha', () => {
+  afterEach(() => vi.stubEnv('APP_PASSWORD', ''))
+
+  it('sair de todos os aparelhos desliga o widget; sair só deste, não', async () => {
+    vi.stubEnv('APP_PASSWORD', 'senha-certa')
+    const cookie = async () => `poupi_session=${await signSession((getAuthConfig() as { secret: string }).secret)}`
+    const comSessao = async (h = {}) => ({ Cookie: await cookie(), ...h })
+    const criar = async () => /poupi-[\w-]{32}/.exec((await json<{ script: string }>(gerar(req('POST', '/api/widget', await comSessao()), none))).script)![0]
+    const code = await criar()
+    await sair(req('POST', '/api/gate/logout', await comSessao()), none)
+    expect((await buscar(code)).status).toBe(200)
+    // sem sessão ninguém desliga o widget do dono
+    await sair(req('POST', '/api/gate/logout?all=1'), none)
+    expect((await buscar(code)).status).toBe(200)
+    await sair(req('POST', '/api/gate/logout?all=1', await comSessao()), none)
+    expect((await buscar(code)).status).toBe(401)
+  })
+
+  it('trocar a senha desliga o widget, e Ajustes não diz que ele funciona', async () => {
+    const { code } = await novo()
+    expect((await buscar(code)).status).toBe(200)
+    vi.stubEnv('APP_PASSWORD', 'senha-nova')
+    expect((await buscar(code)).status).toBe(401)
+    expect(await getWidgetInfo(await getDb())).toBeNull()
+  })
+})
+
+describe('nomes no desenho', () => {
+  const nomes = (label: string, name: string): WidgetData => ({
+    account: 10,
+    saved: 10,
+    wallets: [{ label, amount: -1234.56 }, { label: 'Outra', amount: 5 }],
+    sides: [{ moment: 'salario', payday: '2027-01-08', received: false, toPay: 10, limit: null, blocks: [{ key: 'a', cents: 1000, tone: 'open' }] }],
+    bills: [{ id: '1', name, payday: '2027-01-08', amount: 10 }],
+  })
+
+  it('tira o que a fonte não tem e mantém acento', () => {
+    expect(['Aluguel 🏠', 'Pão & Cia, 1º mês (50%)', 'Casa Жук', '👨‍👩‍👧', 'Luz  ½'].map(drawable)).toEqual(['Aluguel', 'Pão & Cia, 1º mês (50%)', 'Casa', '', 'Luz'])
+  })
+
+  it('emoji, outro alfabeto e nome comprido não buscam nada na internet', async () => {
+    const rede = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('sem rede'))
+    for (const n of ['Aluguel 🏠', '日本 👍', 'Vale alimentação e refeição da empresa X']) {
+      const r = await widgetImage(nomes(n, n), 'large', '375x812')
+      expect(size(Buffer.from(await r.arrayBuffer()))).toEqual([987, 1035])
+    }
+    expect(rede.mock.calls.filter(([u]) => /^https?:/.test(String(u)))).toEqual([])
+    rede.mockRestore()
   })
 })
 

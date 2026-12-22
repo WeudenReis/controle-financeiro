@@ -2,6 +2,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import type { WidgetInfo } from '@/types/finance'
 import { hashOf, matches, newCode } from '../access-code'
+import { getAuthConfig } from '../auth'
 import { recordChange } from '../changes'
 import type { Db } from '../db/client'
 import { appMeta } from '../db/schema'
@@ -12,12 +13,19 @@ const SEEN_EVERY_MS = 10 * 60_000
 
 interface Stored extends WidgetInfo {
   hash: string
+  // senha com que foi gerado: trocar a senha desliga o widget, como derruba as sessões
+  lock: string
+}
+
+function lockNow(): string {
+  const cfg = getAuthConfig()
+  return hashOf(cfg.mode === 'protected' ? cfg.secret : cfg.mode)
 }
 
 async function read(db: Db): Promise<Stored | null> {
   const [row] = await db.select({ value: appMeta.value }).from(appMeta).where(eq(appMeta.key, KEY))
   const v = row?.value as Stored | null | undefined
-  return v && typeof v === 'object' && typeof v.hash === 'string' ? v : null
+  return v && typeof v === 'object' && typeof v.hash === 'string' && v.lock === lockNow() ? v : null
 }
 
 async function write(db: Db, value: Stored): Promise<void> {
@@ -31,7 +39,7 @@ export async function getWidgetInfo(db: Db): Promise<WidgetInfo | null> {
 
 export async function createWidgetCode(db: Db): Promise<string> {
   const code = newCode()
-  await write(db, { hash: hashOf(code), created_at: new Date().toISOString(), seen_at: null })
+  await write(db, { hash: hashOf(code), lock: lockNow(), created_at: new Date().toISOString(), seen_at: null })
   return code
 }
 

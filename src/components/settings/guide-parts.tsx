@@ -7,7 +7,7 @@ import { toast } from '@/components/ui/toast'
 
 // Peças dos passo a passo do iPhone (Atalho e widget)
 
-export function CopyButton({ label, value, children = 'Copiar', variant = 'secondary' }: { label: string; value: string; children?: string; variant?: 'primary' | 'secondary' }) {
+export function CopyButton({ label, value, children = 'Copiar', failed = 'Não deu para copiar. Tente de novo.', variant = 'secondary' }: { label: string; value: string; children?: string; failed?: string; variant?: 'primary' | 'secondary' }) {
   const [done, setDone] = useState(false)
   async function copy() {
     try {
@@ -15,7 +15,7 @@ export function CopyButton({ label, value, children = 'Copiar', variant = 'secon
       setDone(true)
       setTimeout(() => setDone(false), 2000)
     } catch {
-      toast.error('Não deu para copiar. Tente de novo.')
+      toast.error(failed)
     }
   }
   return (
@@ -30,7 +30,7 @@ export function CopyRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="mt-2 flex items-center gap-2 rounded-ctl bg-p-surface-2 p-2 pl-3">
       <span className="min-w-0 flex-1 select-all break-all text-sm">{value}</span>
-      <CopyButton label={label} value={value} />
+      <CopyButton label={label} value={value} failed="Não deu para copiar. Segure o texto para copiar à mão." />
     </div>
   )
 }

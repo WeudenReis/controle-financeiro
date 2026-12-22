@@ -3,6 +3,7 @@ import { SESSION_COOKIE, cookieValue, getAuthConfig, verifySession } from '@/lib
 import { deviceFromRequest, recordChange } from '@/lib/server/changes'
 import { api } from '@/lib/server/http'
 import { revokeAllSessions } from '@/lib/server/sessions'
+import { removeWidget } from '@/lib/server/widget/code'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -13,7 +14,11 @@ export const POST = api(async (req, { db }) => {
   const cfg = getAuthConfig()
   if (cfg.mode === 'protected' && (await verifySession(cookieValue(req.headers, SESSION_COOKIE), cfg.secret))) {
     const all = new URL(req.url).searchParams.get('all') === '1'
-    if (all) await revokeAllSessions(db)
+    if (all) {
+      await revokeAllSessions(db)
+      // iPhone perdido: o widget também mostra saldo
+      await removeWidget(db)
+    }
     await recordChange(db, { action: 'saiu', entity: 'session', summary: all ? 'Saída de todos os aparelhos' : 'Saída do app', device: deviceFromRequest(req) })
   }
   const res = NextResponse.json({ ok: true })

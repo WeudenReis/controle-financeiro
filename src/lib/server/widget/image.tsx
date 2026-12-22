@@ -33,6 +33,14 @@ const ICON = {
     'M216,64H56a8,8,0,0,1,0-16H192a8,8,0,0,0,0-16H56A24,24,0,0,0,32,56V184a24,24,0,0,0,24,24H216a16,16,0,0,0,16-16V80A16,16,0,0,0,216,64Zm-36,80a12,12,0,1,1,12-12A12,12,0,0,1,180,144Z',
 }
 
+// Só o que a Instrument Sans tem (conferido nos arquivos). Emoji ou letra de fora faria o next/og buscar na internet.
+export const drawable = (s: string) =>
+  s
+    .normalize('NFC')
+    .replace(/[^ -~¡-ſ‘’“”…–]|[¤¦¬±²³µ¹¼½¾ĸĿŀŉŦŧſ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
 const number = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const amountText = (v: number) => number.format(Math.abs(v))
 
@@ -168,7 +176,7 @@ function BillRow({ bill, date, height }: { bill: WidgetBill; date: boolean; heig
   return (
     <Row style={{ height: px(height) }}>
       <span style={{ ...text(13, 400, INK_2), width: px(50) }}>{date ? shortDate(bill.payday) : ''}</span>
-      <span style={{ ...text(14), flexGrow: 1, flexBasis: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{bill.name}</span>
+      <span style={{ ...text(14), flexGrow: 1, flexBasis: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{drawable(bill.name) || 'Conta'}</span>
       <span style={{ ...text(14, 500), marginLeft: px(8) }}>{`R$ ${amountText(bill.amount)}`}</span>
     </Row>
   )
@@ -178,9 +186,9 @@ function Large({ data, width, height }: { data: WidgetData; width: number; heigh
   const gap = 24
   const half = (width - gap) / 2
   const line = { height: px(1), backgroundColor: LINE, marginTop: px(13), marginBottom: px(13) }
-  const wallets = data.wallets.slice(0, 1)
-  // o que sobra embaixo dos números (58), da carteira (26), das barras (57) e das duas linhas (27 cada)
-  const room = height - 58 - wallets.length * 26 - 57 - 54 + 6
+  const wallets = data.wallets.slice(0, 2)
+  // o que sobra embaixo dos números (58), das carteiras (26), das barras (57) e das duas linhas (27 cada)
+  const room = height - 58 - (wallets.length ? 26 : 0) - 57 - 54 + 6
   const fits = Math.floor(room / ROW_MIN)
   const shown = data.bills.length > fits ? data.bills.slice(0, fits - 1) : data.bills
   const rest = data.bills.slice(shown.length)
@@ -191,13 +199,17 @@ function Large({ data, width, height }: { data: WidgetData; width: number; heigh
         <Place icon="bank" label="Na conta" value={data.account} size={36} width={half} />
         <Place icon="piggy" label="Guardado" value={data.saved} size={36} width={half} />
       </Row>
-      {wallets.map((w) => (
-        <Row key={w.label} style={{ marginTop: px(9) }}>
-          <Icon name="wallet" size={15} />
-          <span style={{ ...text(13, 500, INK_2), marginLeft: px(5) }}>{w.label}</span>
-          <span style={{ ...text(13, 500, w.amount < 0 ? OUT : INK), marginLeft: px(6) }}>{`${w.amount < 0 ? '- ' : ''}R$ ${amountText(w.amount)}`}</span>
+      {wallets.length > 0 && (
+        <Row style={{ marginTop: px(9), justifyContent: 'space-between' }}>
+          {wallets.map((w) => (
+            <Row key={w.label} style={{ width: px(wallets.length > 1 ? half : width) }}>
+              <Icon name="wallet" size={15} />
+              <span style={{ ...text(13, 500, INK_2), marginLeft: px(5), flexShrink: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>{drawable(w.label) || 'Carteira'}</span>
+              <span style={{ ...text(13, 500, w.amount < 0 ? OUT : INK), marginLeft: px(6), flexShrink: 0 }}>{`${w.amount < 0 ? '- ' : ''}R$ ${amountText(w.amount)}`}</span>
+            </Row>
+          ))}
         </Row>
-      ))}
+      )}
       <div style={line} />
       <Row style={{ justifyContent: 'space-between' }}>
         {data.sides.length === 0 && <Nothing />}
@@ -234,13 +246,16 @@ const LAYOUT = { small: Small, medium: Medium, large: Large }
 export async function widgetImage(data: WidgetData, family: WidgetFamily, screen: string | null): Promise<Response> {
   const { width, height } = widgetSize(family, screen)
   const Layout = LAYOUT[family]
-  return new ImageResponse(
+  const image = new ImageResponse(
     (
       <div style={{ display: 'flex', width: '100%', height: '100%', padding: px(MARGIN), fontFamily: 'Sans', color: INK }}>
         <Layout data={data} width={width - MARGIN * 2} height={height - MARGIN * 2} />
       </div>
     ),
-    // dinheiro na imagem: ninguém no caminho pode guardar cópia
-    { width: px(width), height: px(height), fonts: await loadFonts(), headers: { 'Cache-Control': 'private, no-store' } },
+    { width: px(width), height: px(height), fonts: await loadFonts() },
   )
+  // espera o desenho terminar: se falhar, vira erro de verdade, e não um PNG cortado com status 200
+  const png = await image.arrayBuffer()
+  // dinheiro na imagem: ninguém no caminho pode guardar cópia
+  return new Response(png, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'private, no-store' } })
 }
