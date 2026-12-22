@@ -15,7 +15,7 @@ import { disablePush, usePush } from '@/lib/client/push'
 
 // Quais aparelhos recebem as notificações, e o aviso das contas.
 export function NotificationCard() {
-  const { state, devices, mine, bills, reload, keepBills } = usePush()
+  const { state, devices, mine, bills, reload, saveBills } = usePush()
   const { busy, turnOn } = useTurnOn()
   const [testing, setTesting] = useState(false)
 
@@ -93,29 +93,27 @@ export function NotificationCard() {
               ))}
             </ul>
           )}
-          {devices.length > 0 && bills && <BillNotices saved={bills} onSave={(next) => run(async () => keepBills(await api.push.bills(next)))} />}
+          {devices.length > 0 && bills && <BillNotices saved={bills} onSave={(next) => run(() => saveBills(next))} />}
         </div>
       )}
     </Card>
   )
 }
 
-function BillNotices({ saved, onSave }: { saved: BillNoticeSettings; onSave: (next: BillNoticeSettings) => Promise<void> }) {
-  const [draft, setDraft] = useState<BillNoticeSettings | null>(null)
-  const now = draft ?? saved
-  // o campo de hora muda a cada tecla: grava quando ele sai do campo
-  async function save(next: BillNoticeSettings) {
-    setDraft(next)
-    if (next.on !== saved.on || next.time !== saved.time) await onSave(next)
-    // já mexeu de novo enquanto gravava: fica o que está na tela
-    setDraft((d) => (d === next ? null : d))
+function BillNotices({ saved, onSave }: { saved: BillNoticeSettings; onSave: (next: BillNoticeSettings) => void }) {
+  // o campo muda a cada tecla: grava quando ele sai do campo
+  const [typed, setTyped] = useState<string | null>(null)
+  const time = typed ?? saved.time
+  function leave() {
+    if (time !== saved.time) onSave({ ...saved, time })
+    setTyped(null)
   }
   return (
     <div className="border-t border-p-line pt-3">
-      <Checkbox label="Avisar das contas" hint="Na véspera, no dia, se alguma ficar em aberto e na hora de guardar." checked={now.on} onChange={(e) => save({ ...now, on: e.target.checked })} />
-      {now.on && (
+      <Checkbox label="Avisar das contas" hint="Na véspera, no dia, se alguma ficar em aberto e na hora de guardar." checked={saved.on} onChange={(e) => onSave({ time, on: e.target.checked })} />
+      {saved.on && (
         <Field label="Horário" className="mt-2 max-w-[160px]">
-          {(p) => <Input {...p} type="time" value={now.time} onChange={(e) => e.target.value && setDraft({ ...now, time: e.target.value })} onBlur={() => save(now)} className="appearance-none" />}
+          {(p) => <Input {...p} type="time" value={time} onChange={(e) => e.target.value && setTyped(e.target.value)} onBlur={leave} className="appearance-none" />}
         </Field>
       )}
     </div>
