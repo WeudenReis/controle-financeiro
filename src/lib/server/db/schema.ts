@@ -20,7 +20,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
-import type { ActivityEntity, CardLabel, NotePlace, PlanKind, PlanMark, PlanMoment, TransactionNature, TransactionSource, TransactionStatus, TransactionType } from '@/types/finance'
+import type { ActivityEntity, CardLabel, NotePlace, PlanKind, PlanMark, PlanMoment, RepeatUnit, TransactionNature, TransactionSource, TransactionStatus, TransactionType } from '@/types/finance'
 
 export const poupi = pgSchema('poupi')
 
@@ -423,4 +423,52 @@ export const notes = poupi
     },
     t => [index('notes_edited_at_idx').on(t.edited_at)],
   )
+  .enableRLS()
+
+// ── Lembretes ──
+export const reminders = poupi
+  .table(
+    'reminders',
+    {
+      // o aparelho escolhe o id: ele vai escrito na linha da nota
+      id: uuid('id').primaryKey(),
+      note_id: uuid('note_id').references(() => notes.id, { onDelete: 'cascade' }),
+      line: boolean('line').notNull().default(false),
+      text: text('text').notNull(),
+      at: ts('at').notNull(),
+      every: integer('every'),
+      unit: text('unit').$type<RepeatUnit>(),
+      weekdays: jsonb('weekdays').$type<number[]>().notNull().default([]),
+      from: text('from_time'),
+      to: text('to_time'),
+      until: date('until', { mode: 'string' }),
+      alarm: boolean('alarm').notNull().default(false),
+      insist: integer('insist'),
+      next_at: ts('next_at'),
+      due_at: ts('due_at'),
+      // quando avisa de novo; o relógio do banco olha este (parado por `hold` ou concluído não conta)
+      ring_at: ts('ring_at'),
+      rings: integer('rings').notNull().default(0),
+      done_at: ts('done_at'),
+      hold: text('hold').$type<'done' | 'gone'>(),
+      created_at: createdAt(),
+    },
+    t => [index('reminders_ring_at_idx').on(t.ring_at), index('reminders_note_id_idx').on(t.note_id)],
+  )
+  .enableRLS()
+
+// Aparelhos que aceitaram receber notificação. O endereço é secreto: quem o tem, com a chave, manda avisos.
+export const pushDevices = poupi
+  .table('push_devices', {
+    id: uuid('id').primaryKey().defaultRandom(),
+    endpoint: text('endpoint').notNull().unique(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    name: text('name').notNull(),
+    // senha com que foi ligado: trocar a senha desliga, como derruba as sessões
+    lock: text('lock').notNull(),
+    sent_at: ts('sent_at'),
+    error: text('error'),
+    created_at: createdAt(),
+  })
   .enableRLS()

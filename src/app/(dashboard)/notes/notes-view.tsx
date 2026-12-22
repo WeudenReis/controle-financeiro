@@ -5,17 +5,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { flushSync } from 'react-dom'
 import useSWR, { mutate } from 'swr'
-import { CaretDown, CaretLeft, DotsThree, Folder as FolderIcon, FolderPlus, MagnifyingGlass, NotePencil, SidebarSimple, X } from '@phosphor-icons/react'
+import { Bell, CaretDown, CaretLeft, DotsThree, Folder as FolderIcon, FolderPlus, MagnifyingGlass, NotePencil, Plus, SidebarSimple, X } from '@phosphor-icons/react'
 import type { NoteSummary, NotesList } from '@/types/finance'
 import { Menu, type MenuEntry } from '@/components/board/menu'
 import { NameSheet } from '@/components/board/name-sheet'
 import { PageShell } from '@/components/layout/page-shell'
-import { ALL, ANY_TAG, Folders, LOOSE, TRASH, type PlaceRow } from '@/components/notes/folders'
+import { ALL, ANY_TAG, Folders, LOOSE, REMINDERS, TRASH, type PlaceRow } from '@/components/notes/folders'
 import { holdKeyboard } from '@/components/notes/hold-keyboard'
 import { NoteList, nameOf, type PickMode } from '@/components/notes/note-list'
 import { NotePane, type LiveText } from '@/components/notes/note-pane'
 import { usePref } from '@/components/notes/use-pref'
 import { useMedia } from '@/components/recurring/use-media'
+import { ReminderList } from '@/components/reminders/reminder-list'
+import { useReminders } from '@/components/reminders/reminder-provider'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -33,6 +35,7 @@ import { NOTE_EVENT } from '@/lib/client/use-realtime'
 import { useSnapshot } from '@/lib/client/use-snapshot'
 import { todayBR } from '@/lib/domain/dates'
 import { groupNotes, sameTag, sortNotes, type NoteSort } from '@/lib/domain/notes'
+import { isOpen } from '@/lib/domain/reminders'
 import { cn } from '@/lib/utils'
 
 // no celular a lista tem páginas; no computador ela rola dentro da coluna, como no Mac
@@ -74,6 +77,8 @@ function Notes() {
   const openNow = useRef(openId)
   openNow.current = openId
   const today = todayBR()
+  const reminders = useReminders()
+  const openReminders = (reminders.list ?? []).filter(isOpen)
 
   const [place, setPlace] = useState<string>(ALL)
   const [query, setQuery] = useState('')
@@ -182,13 +187,14 @@ function Notes() {
   const folder = folders.find((f) => f.id === place)
   const tag = place.startsWith(ANY_TAG) ? place.slice(1) : null
   // pasta apagada em outro aparelho, etiqueta que sumiu ou lixeira vazia: volta para todas
-  const there = place === LOOSE || !!folder || (place === TRASH && trashCount > 0) || (tag !== null && (tag ? tags.some((t) => sameTag(t, tag)) : tags.length > 0))
+  const there = place === LOOSE || place === REMINDERS || !!folder || (place === TRASH && trashCount > 0) || (tag !== null && (tag ? tags.some((t) => sameTag(t, tag)) : tags.length > 0))
   const where = there ? place : ALL
   const shown = useMemo(() => {
     const inside = (n: NoteSummary) => {
       if (where === TRASH) return !!n.deleted_at
       if (n.deleted_at) return false
-      if (where === ALL) return true
+      // com os lembretes na coluna, a nota aberta continua a mesma
+      if (where === ALL || where === REMINDERS) return true
       if (where === LOOSE) return !n.folder_id
       if (tag !== null) return tag ? n.tags.some((t) => sameTag(t, tag)) : n.tags.length > 0
       return n.folder_id === where
@@ -200,9 +206,11 @@ function Notes() {
   const current = Math.min(page, pages)
   const groups = groupNotes(wide ? shown : shown.slice((current - 1) * PAGE, current * PAGE), today, sort)
 
+  // a busca é nas notas
+  const reminding = where === REMINDERS && !hits
   const folderName = (n: NoteSummary) => (n.deleted_at ? 'Apagadas' : (folders.find((f) => f.id === n.folder_id)?.name ?? 'Notas'))
-  const placeName = hits ? 'Resultados' : where === ALL ? 'Todas as Notas' : where === LOOSE ? 'Notas' : where === TRASH ? 'Apagadas' : where === ANY_TAG ? 'Todas as Etiquetas' : (folder?.name ?? where)
-  const countText = `${shown.length} ${plural(shown.length, 'nota', 'notas')}`
+  const placeName = hits ? 'Resultados' : where === ALL ? 'Todas as Notas' : where === REMINDERS ? 'Lembretes' : where === LOOSE ? 'Notas' : where === TRASH ? 'Apagadas' : where === ANY_TAG ? 'Todas as Etiquetas' : (folder?.name ?? where)
+  const countText = reminding ? `${openReminders.length} ${plural(openReminders.length, 'lembrete', 'lembretes')}` : `${shown.length} ${plural(shown.length, 'nota', 'notas')}`
 
   const folderMenu = (f: { id: string; name: string }): MenuEntry[] => [
     { kind: 'item', key: 'nome', label: 'Renomear Pasta', onSelect: () => setNaming(f) },
@@ -211,6 +219,7 @@ function Notes() {
     { kind: 'item', key: 'nova', label: 'Nova Pasta', onSelect: () => setNaming({ id: null, name: '' }) },
   ]
   const rows: PlaceRow[] = [
+    { id: REMINDERS, name: 'Lembretes', count: openReminders.length },
     { id: ALL, name: 'Todas as Notas', count: kept.length },
     ...(folders.length > 0 ? [{ id: LOOSE, name: 'Notas', count: kept.filter((n) => !n.folder_id).length }] : []),
     ...folders.map((f) => ({ id: f.id, name: f.name, count: kept.filter((n) => n.folder_id === f.id).length, menu: folderMenu(f) })),
@@ -240,7 +249,7 @@ function Notes() {
     setFloating(false)
     setFoldersOpen(false)
     // a primeira da pasta aparece aberta (o efeito abaixo cuida disso)
-    if (wide && openId) window.history.replaceState(null, '', '/notes')
+    if (wide && openId && id !== REMINDERS) window.history.replaceState(null, '', '/notes')
   }
 
   function create() {
@@ -248,7 +257,7 @@ function Notes() {
     const folder_id = folder?.id ?? null
     fresh.current.set(id, { folder_id })
     setDraft({ id, folder_id, title: '', preview: '', at: new Date().toISOString() })
-    if (where === TRASH || tag !== null) setPlace(ALL)
+    if (where === TRASH || where === REMINDERS || tag !== null) setPlace(ALL)
     setPage(1)
     setPicked([])
     setQuery('')
@@ -267,6 +276,18 @@ function Notes() {
     window.history.replaceState(null, '', '/notes')
     createRef.current()
   }, [asked])
+
+  // /notes?lembrar=1 (atalho do app): já abre o lembrete novo
+  const remindAsked = params.get('lembrar') === '1'
+  const newReminder = () => reminders.create({ text: '', noteId: null })
+  const newReminderRef = useRef(newReminder)
+  newReminderRef.current = newReminder
+  useEffect(() => {
+    if (!remindAsked) return
+    window.history.replaceState(null, '', '/notes')
+    setPlace(REMINDERS)
+    newReminderRef.current()
+  }, [remindAsked])
 
   // no computador a primeira nota já aparece aberta
   const first = shown[0]?.id
@@ -394,6 +415,7 @@ function Notes() {
     const pin = !list.every((x) => x.pinned)
     const at = one ? (n.folder_id ?? LOOSE) : null
     return [
+      ...(one ? [{ kind: 'item' as const, key: 'lembra', label: 'Lembrar desta Nota…', onSelect: () => reminders.create({ text: nameOf(n), noteId: n.id }) }] : []),
       { kind: 'item', key: 'fixa', label: `${pin ? 'Fixar' : 'Desafixar'} ${one ? 'Nota' : 'Notas'}`, onSelect: () => void change(list, { pinned: pin }) },
       ...(one ? [{ kind: 'item' as const, key: 'dupla', label: 'Duplicar Nota', onSelect: () => void duplicate(n) }] : []),
       ...(folders.length > 0
@@ -449,7 +471,9 @@ function Notes() {
   }, [])
 
   // ── Partes ──
-  const list = !data ? (
+  const list = reminding ? (
+    <ReminderList wide={wide} />
+  ) : !data ? (
     error ? (
       <EmptyState icon="Warning" title="Não foi possível carregar as notas" text={error.message}>
         <Button onClick={() => void reload()}>Tentar de novo</Button>
@@ -579,28 +603,39 @@ function Notes() {
         title="Notas"
         actionOnMobile="barra"
         action={
-          <Button onClick={create}>
-            <NotePencil size={18} weight="fill" aria-hidden />
-            Nova nota
-          </Button>
+          reminding ? (
+            <Button onClick={newReminder}>
+              <Bell size={18} weight="fill" aria-hidden />
+              Novo lembrete
+            </Button>
+          ) : (
+            <Button onClick={create}>
+              <NotePencil size={18} weight="fill" aria-hidden />
+              Nova nota
+            </Button>
+          )
         }
       >
         <div className="notas-tema -mx-4 -my-4 flex min-h-[calc(100dvh-121px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col gap-3 bg-n-side px-4 py-4">
           <div className="flex items-center gap-1">
             <button type="button" onClick={() => setFoldersOpen(true)} aria-haspopup="dialog" className="flex h-11 min-w-0 flex-1 items-center gap-2 text-left">
-              <FolderIcon size={24} aria-hidden className="shrink-0 text-n-accent" />
+              {reminding ? <Bell size={24} aria-hidden className="shrink-0 text-n-accent" /> : <FolderIcon size={24} aria-hidden className="shrink-0 text-n-accent" />}
               <span className="truncate text-xl font-bold">{placeName}</span>
               <CaretDown size={14} weight="bold" aria-hidden className="shrink-0 text-p-ink-2" />
-              <span className="ml-auto shrink-0 pl-2 text-sm text-p-ink-2">{countText}</span>
+              {!reminding && <span className="ml-auto shrink-0 pl-2 text-sm text-p-ink-2">{countText}</span>}
             </button>
-            <Menu mac label="Opções da lista" items={listMenu} className="-mr-2" />
+            <button type="button" aria-label={`Lembretes: ${openReminders.length}`} aria-pressed={reminding} onClick={() => goTo(reminding ? ALL : REMINDERS)} className={cn('flex h-11 min-w-11 items-center justify-center gap-1 rounded-pill px-2.5', reminding && 'bg-n-pick-off')}>
+              <Bell size={22} aria-hidden className={openReminders.some((r) => r.due_at) ? 'text-p-out' : 'text-n-accent'} weight={openReminders.some((r) => r.due_at) ? 'fill' : 'regular'} />
+              {openReminders.length > 0 && <span className="tabular text-sm font-semibold">{openReminders.length}</span>}
+            </button>
+            {!reminding && <Menu mac label="Opções da lista" items={listMenu} className="-mr-2" />}
           </div>
           <div className="relative">
             <MagnifyingGlass size={19} weight="bold" aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-p-ink-2" />
             <Input type="search" aria-label="Buscar nas notas" placeholder="Buscar" value={query} onChange={(e) => setQuery(e.target.value)} className="border-transparent pl-10" />
           </div>
           <div>{list}</div>
-          <Pagination page={current} pageSize={PAGE} total={shown.length} onChange={setPage} label="notas" />
+          {!reminding && <Pagination page={current} pageSize={PAGE} total={shown.length} onChange={setPage} label="notas" />}
         </div>
         {pane}
         <Sheet open={foldersOpen} onClose={() => setFoldersOpen(false)} title="Pastas">
@@ -691,9 +726,15 @@ function Notes() {
                 {countText}
               </p>
             </div>
-            <Menu mac bare label="Opções da lista" items={listMenu} className={round}>
-              <DotsThree size={22} weight="bold" aria-hidden />
-            </Menu>
+            {reminding ? (
+              <button type="button" aria-label="Novo lembrete" title="Novo lembrete" onClick={newReminder} className={round}>
+                <Plus size={19} aria-hidden />
+              </button>
+            ) : (
+              <Menu mac bare label="Opções da lista" items={listMenu} className={round}>
+                <DotsThree size={22} weight="bold" aria-hidden />
+              </Menu>
+            )}
             {gallery && (
               <>
                 {compose}

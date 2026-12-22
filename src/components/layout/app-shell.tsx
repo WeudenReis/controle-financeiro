@@ -5,6 +5,7 @@ import { useContinueNote } from '@/lib/client/use-continue-note'
 import { useRealtime } from '@/lib/client/use-realtime'
 import { MobileBottomBar, MobileTopBar } from './mobile-nav'
 import { TransactionDetailProvider } from '@/components/transactions/detail-provider'
+import { ReminderProvider } from '@/components/reminders/reminder-provider'
 import { RegisterProvider } from './register-provider'
 import { useScrollMemory } from './scroll-memory'
 import { Sidebar } from './sidebar'
@@ -18,6 +19,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <RegisterProvider>
       <TransactionDetailProvider>
+      <ReminderProvider>
       <a
         href="#conteudo"
         className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:left-4 focus-visible:top-4 focus-visible:z-[80] focus-visible:rounded-ctl focus-visible:bg-p-brand focus-visible:px-4 focus-visible:py-2 focus-visible:text-p-brand-ink"
@@ -30,6 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto w-full max-w-page px-4 pb-[calc(64px+env(safe-area-inset-bottom)+16px)] pt-4 lg:px-8 lg:pb-12 lg:pt-8">{children}</div>
       </main>
       <MobileBottomBar />
+      </ReminderProvider>
       </TransactionDetailProvider>
     </RegisterProvider>
   )

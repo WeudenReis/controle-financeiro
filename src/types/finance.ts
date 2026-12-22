@@ -347,6 +347,7 @@ export type ActivityEntity =
   | 'board'
   | 'card'
   | 'note'
+  | 'reminder'
 
 export interface ActivityEntry {
   id: string
@@ -451,4 +452,64 @@ export interface LastNote {
   id: string
   at: string
   by: string | null
+}
+
+// ── Lembretes ──
+export type RepeatUnit = 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year'
+
+export interface ReminderRule {
+  // primeiro aviso (ISO)
+  at: string
+  // de quanto em quanto tempo; null = uma vez só
+  every: number | null
+  unit: RepeatUnit | null
+  // só com unit 'week': 0 = domingo
+  weekdays: number[]
+  // só com minutos e horas: avisa apenas entre estes horários ('HH:MM')
+  from: string | null
+  to: string | null
+  // último dia da repetição ('YYYY-MM-DD')
+  until: string | null
+}
+
+export interface ReminderInput extends ReminderRule {
+  text: string
+  note_id: string | null
+  // preso a uma linha da nota (o texto dela é o do lembrete); false = a nota inteira, ou sem nota
+  line: boolean
+  // toca de minuto em minuto até parar
+  alarm: boolean
+  // avisa de novo a cada tantos minutos até concluir
+  insist: number | null
+}
+
+export interface Reminder extends ReminderInput {
+  id: string
+  // próximo da repetição; null = não há mais
+  next_at: string | null
+  // tocou e espera ser concluído
+  due_at: string | null
+  // próximo aviso de verdade (repetição, insistência ou adiado)
+  ring_at: string | null
+  done_at: string | null
+  // quantas vezes já chamou desde que a hora chegou
+  rings: number
+  // parado pela nota: o item foi marcado, ou a linha (ou a nota) foi apagada
+  hold: 'done' | 'gone' | null
+  note_title: string | null
+}
+
+export interface PushDevice {
+  id: string
+  name: string
+  created_at: string
+  // último aviso que chegou ao serviço de notificação
+  sent_at: string | null
+  error: string | null
+}
+
+export interface PushInfo {
+  // chave pública para o navegador assinar os avisos
+  key: string
+  devices: PushDevice[]
 }

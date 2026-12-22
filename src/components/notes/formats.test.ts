@@ -4,9 +4,10 @@ import type { Editor } from '@tiptap/core'
 import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { describe, expect, it } from 'vitest'
 import { checkAll, checkedToEnd, foldedRanges, hasChecks, insertTable, noteExtensions, openTouched, removeChecked, safeUrl, tableToText, visibleSpot } from './formats'
+import { keepMarks } from './line-reminders'
 import { noteAsText } from './share'
 
-const schema = getSchema(noteExtensions(() => undefined))
+const schema = getSchema(noteExtensions({ onLink: () => undefined, onRemind: () => undefined, onReminder: () => undefined }))
 type Json = { type: string; attrs?: Record<string, unknown>; content?: Json[]; text?: string }
 const p = (text = ''): Json => ({ type: 'paragraph', ...(text && { content: [{ type: 'text', text }] }) })
 const h = (level: number, text: string, folded: true | null = null): Json => ({ type: 'heading', attrs: { level, folded }, content: [{ type: 'text', text }] })
@@ -170,5 +171,57 @@ describe('endereço de link', () => {
   })
   it('recusa o que executa código ou não é endereço', () => {
     for (const bad of ['', 'javascript:alert(1)', ' JaVaScript:alert(1)', 'data:text/html,x', 'vbscript:x', 'file:///etc/passwd', 'mercado']) expect(safeUrl(bad)).toBeNull()
+  })
+})
+
+describe('lembrete preso à linha', () => {
+  const m = (text: string, id: string): Json => ({ ...p(text), attrs: { lembrete: id } })
+  const marks = (d: Doc) => {
+    const out: string[] = []
+    d.descendants((n) => void (n.attrs.lembrete && out.push(`${n.type.name}:${n.textContent}=${n.attrs.lembrete}`)))
+    return out
+  }
+  // f: o que a pessoa fez; depois entra o conserto
+  const edit = (d: Doc, f: (tr: EditorState['tr']) => EditorState['tr']) => {
+    const done = EditorState.create({ doc: d }).applyTransaction(f(EditorState.create({ doc: d }).tr))
+    const tr = done.state.tr
+    keepMarks(d, tr, (pos) => done.transactions.reduce((x, t) => t.mapping.map(x, 1), pos))
+    tr.doc.check()
+    return marks(tr.doc)
+  }
+  const start = (d: Doc, text: string) => {
+    let at = -1
+    d.descendants((n, pos) => void (at < 0 && n.isTextblock && n.textContent === text && (at = pos)))
+    return at
+  }
+  const d = doc(p('Nota'), p('antes'), m('pagar luz', 'a'), p('depois'))
+
+  it('trocar o estilo da linha não perde o lembrete', () => {
+    expect(edit(d, (tr) => tr.setNodeMarkup(start(d, 'pagar luz'), schema.nodes.heading, { level: 2 }))).toEqual(['heading:pagar luz=a'])
+    expect(edit(d, (tr) => tr.setNodeMarkup(start(d, 'pagar luz'), schema.nodes.codeBlock))).toEqual(['codeBlock:pagar luz=a'])
+  })
+  it('Return no começo leva o lembrete com o texto; no meio, fica na primeira parte', () => {
+    const at = start(d, 'pagar luz') + 1
+    expect(edit(d, (tr) => tr.split(at, 1, [{ type: schema.nodes.paragraph }]))).toEqual(['paragraph:pagar luz=a'])
+    expect(edit(d, (tr) => tr.split(at + 5, 1, [{ type: schema.nodes.paragraph }]))).toEqual(['paragraph:pagar=a'])
+    // na checklist a divisão copia o id para as duas partes
+    expect(edit(d, (tr) => tr.split(at))).toEqual(['paragraph:pagar luz=a'])
+    expect(edit(d, (tr) => tr.split(at + 5))).toEqual(['paragraph:pagar=a'])
+  })
+  it('linha copiada não vira outro lembrete', () => {
+    const at = start(d, 'pagar luz')
+    const two = edit(d, (tr) => tr.insert(at, tr.doc.nodeAt(at)!))
+    expect(two).toEqual(['paragraph:pagar luz=a'])
+  })
+  it('juntar com a linha de cima leva o lembrete', () => {
+    expect(edit(d, (tr) => tr.join(start(d, 'pagar luz')))).toEqual(['paragraph:antespagar luz=a'])
+  })
+  it('apagar a linha ou o texto dela não passa o lembrete para outra igual', () => {
+    const two = doc(p('Nota'), m('pagar luz', 'a'), p('pagar luz'))
+    const at = start(two, 'pagar luz')
+    const size = two.nodeAt(at)!.nodeSize
+    expect(edit(two, (tr) => tr.delete(at, at + size))).toEqual([])
+    expect(edit(two, (tr) => tr.delete(at + 1, at + size - 1))).toEqual(['paragraph:=a'])
+    expect(edit(d, (tr) => tr.delete(start(d, 'pagar luz'), start(d, 'depois')))).toEqual([])
   })
 })

@@ -15,7 +15,7 @@ export async function middleware(request: NextRequest) {
 
   if (cfg.mode === 'locked') {
     // a tela de senha e os arquivos estáticos continuam acessíveis para mostrar o aviso
-    if (isPublicPath(pathname) && pathname !== '/api/cron/sync') return NextResponse.next()
+    if (isPublicPath(pathname) && !pathname.startsWith('/api/cron/')) return NextResponse.next()
     if (isApi) return NextResponse.json({ error: cfg.reason }, { status: 503 })
     const url = request.nextUrl.clone()
     url.pathname = '/entrar'

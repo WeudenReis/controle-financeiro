@@ -20,6 +20,7 @@
   "shortcuts": [
     { "name": "Registrar gasto", "url": "/dashboard?registrar=gasto", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Registrar ganho extra", "url": "/dashboard?registrar=ganho", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Nova nota", "url": "/notes?nova=1", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Nova nota", "url": "/notes?nova=1", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Novo lembrete", "url": "/notes?lembrar=1", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

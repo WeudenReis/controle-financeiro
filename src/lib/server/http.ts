@@ -37,6 +37,14 @@ export function originError(req: Request): NextResponse | null {
   return null
 }
 
+// Endereço público do app nesta requisição (vai nos links das notificações).
+export function siteOf(req: Request): string {
+  const url = new URL(req.url)
+  const host = req.headers.get('x-forwarded-host')?.split(',')[0].trim() || req.headers.get('host') || url.host
+  const proto = req.headers.get('x-forwarded-proto')?.split(',')[0].trim() || url.protocol.slice(0, -1)
+  return `${proto === 'https' ? 'https' : 'http'}://${host}`
+}
+
 export function isUuid(s: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)
 }

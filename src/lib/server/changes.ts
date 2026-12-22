@@ -49,6 +49,11 @@ export async function recordChange(db: Db, input: ChangeInput): Promise<number> 
     device: input.device ?? null,
     data: input.data ?? null,
   })
+  return announce(db)
+}
+
+// Só avisa os aparelhos, sem linha na Atividade: um lembrete que tocou não é algo que alguém fez.
+export async function announce(db: Db): Promise<number> {
   const rev = await bumpRev(db)
   try {
     await notifyChange(rev)

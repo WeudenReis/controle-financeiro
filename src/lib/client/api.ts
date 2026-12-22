@@ -24,7 +24,11 @@ import type {
   NotesList,
   NoteSummary,
   NoteSyncResult,
+  PushDevice,
+  PushInfo,
   RecurrenceOverride,
+  Reminder,
+  ReminderInput,
   Settings,
   Wallet,
   WalletInput,
@@ -153,6 +157,23 @@ export const api = {
     createFolder: (name: string) => post<NoteFolder>('/api/note-folders', { name }),
     renameFolder: (id: string, name: string) => patch<NoteFolder>(`/api/note-folders/${id}`, { name }),
     removeFolder: (id: string) => del(`/api/note-folders/${id}`),
+  },
+  reminders: {
+    list: () => get<{ reminders: Reminder[] }>('/api/reminders').then((r) => r.reminders),
+    create: (input: ReminderInput & { id: string }) => post<Reminder>('/api/reminders', input),
+    update: (id: string, input: Omit<ReminderInput, 'note_id' | 'line'>) => put<Reminder>(`/api/reminders/${id}`, input),
+    remove: (id: string) => del(`/api/reminders/${id}`),
+    // `seen`: a hora que a tela mostra; concluir de novo o que já foi concluído não pula o próximo
+    finish: (id: string, seen: string | null) => post<Reminder>(`/api/reminders/${id}/done${seen ? `?visto=${encodeURIComponent(seen)}` : ''}`),
+    reopen: (id: string) => del<Reminder>(`/api/reminders/${id}/done`),
+    snooze: (id: string, until: string) => post<Reminder>(`/api/reminders/${id}/snooze`, { until }),
+  },
+  push: {
+    get: () => get<PushInfo>('/api/push'),
+    save: (input: { endpoint: string; keys: { p256dh: string; auth: string }; old?: string }) => post<PushDevice>('/api/push', input),
+    remove: (endpoint: string) => request<{ ok: true }>('DELETE', '/api/push', { endpoint }),
+    removeDevice: (id: string) => del(`/api/push/${id}`),
+    test: () => post<{ sent: number; failed: number }>('/api/push/test'),
   },
   activity: {
     list: (opts: { limit?: number; before?: string; page?: number; q?: string; from?: string | null; to?: string | null; entities?: string[] } = {}) => {

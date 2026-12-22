@@ -31,3 +31,48 @@ export function noteText(doc: Y.Doc): { title: string; preview: string; body: st
   const full = lines.map((l) => l.replace(/[\s\u0000]+/g, ' ').trim()).filter(Boolean)
   return { title: cut(full[0] ?? '', TITLE_MAX), preview: cut(full.slice(1).join(' '), PREVIEW_MAX), body: full.join('\n').slice(0, BODY_MAX) }
 }
+
+// ── Lembretes presos a uma linha ──
+// atributo do parágrafo (ou título) com o id do lembrete
+export const LINE_MARK = 'lembrete'
+
+export interface MarkedLine {
+  text: string
+  // null = a linha não é item de checklist
+  checked: boolean | null
+}
+
+function walkMarked(node: Y.XmlFragment | Y.XmlElement, item: Y.XmlElement | null, seen: (id: string, line: Y.XmlElement, item: Y.XmlElement | null) => void): void {
+  for (const child of node.toArray()) {
+    if (!(child instanceof Y.XmlElement)) continue
+    const id = child.getAttribute(LINE_MARK) as unknown
+    if (typeof id === 'string') seen(id, child, item)
+    walkMarked(child, child.nodeName === 'taskItem' ? child : item, seen)
+  }
+}
+const isChecked = (item: Y.XmlElement) => String(item.getAttribute('checked') as unknown) === 'true'
+
+// A linha copiada leva o id junto: vale a primeira.
+export function markedLines(doc: Y.Doc): Map<string, MarkedLine> {
+  const out = new Map<string, MarkedLine>()
+  walkMarked(doc.getXmlFragment(NOTE_FIELD), null, (id, line, item) => {
+    if (out.has(id)) return
+    const lines: string[] = []
+    linesOf(line, lines)
+    out.set(id, { text: lines.join(' ').replace(/[\s\u0000]+/g, ' ').trim(), checked: item ? isChecked(item) : null })
+  })
+  return out
+}
+
+// Marca (ou desmarca) o item da checklist em que o lembrete está. false = não havia o que mudar.
+export function setMarked(doc: Y.Doc, id: string, checked: boolean): boolean {
+  let hit: Y.XmlElement | null = null
+  walkMarked(doc.getXmlFragment(NOTE_FIELD), null, (other, _, item) => {
+    if (other === id && item && !hit) hit = item
+  })
+  const item = hit as Y.XmlElement | null
+  if (!item || isChecked(item) === checked) return false
+  // o editor guarda verdadeiro ou falso, e não texto
+  item.setAttribute('checked', checked as unknown as string)
+  return true
+}

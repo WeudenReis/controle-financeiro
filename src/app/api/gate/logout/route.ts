@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { SESSION_COOKIE, cookieValue, getAuthConfig, verifySession } from '@/lib/server/auth'
 import { deviceFromRequest, recordChange } from '@/lib/server/changes'
 import { api } from '@/lib/server/http'
+import { removeAllDevices } from '@/lib/server/push'
 import { revokeAllSessions } from '@/lib/server/sessions'
 import { removeWidget } from '@/lib/server/widget/code'
 
@@ -18,6 +19,8 @@ export const POST = api(async (req, { db }) => {
       await revokeAllSessions(db)
       // iPhone perdido: o widget também mostra saldo
       await removeWidget(db)
+      // e o texto dos lembretes chegaria na tela bloqueada
+      await removeAllDevices(db)
     }
     await recordChange(db, { action: 'saiu', entity: 'session', summary: all ? 'Saída de todos os aparelhos' : 'Saída do app', device: deviceFromRequest(req) })
   }

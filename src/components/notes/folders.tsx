@@ -2,13 +2,14 @@
 
 // Pastas e etiquetas: a barra lateral no computador e a folha "Pastas" no celular são a mesma lista.
 import { useState } from 'react'
-import { Folder, Trash } from '@phosphor-icons/react'
+import { Bell, Folder, Trash } from '@phosphor-icons/react'
 import { Menu, MenuPanel, anchorAt, type MenuAnchor, type MenuEntry } from '@/components/board/menu'
 import { cn } from '@/lib/utils'
 
 export const ALL = 'todas'
 export const LOOSE = 'notas'
 export const TRASH = 'apagadas'
+export const REMINDERS = 'lembretes'
 // "#casa" é o lugar da etiqueta casa; "#" sozinho são todas as etiquetas
 export const ANY_TAG = '#'
 
@@ -39,7 +40,7 @@ export function Folders({ places, tags, current, onPick, onDrop }: FoldersProps)
       <ul className="flex flex-col gap-0.5" aria-label="Pastas">
         {places.map((p) => {
           const on = p.id === current
-          const Glyph = p.id === TRASH ? Trash : Folder
+          const Glyph = p.id === TRASH ? Trash : p.id === REMINDERS ? Bell : Folder
           return (
             <li
               key={p.id}
@@ -50,7 +51,7 @@ export function Folders({ places, tags, current, onPick, onDrop }: FoldersProps)
                 setMenu({ row: p, at: anchorAt(e.clientX, e.clientY) })
               }}
               onDragOver={(e) => {
-                if (p.id === ALL || !e.dataTransfer.types.includes(NOTES_DRAG)) return
+                if (p.id === ALL || p.id === REMINDERS || !e.dataTransfer.types.includes(NOTES_DRAG)) return
                 e.preventDefault()
                 e.dataTransfer.dropEffect = 'move'
                 setOver(p.id)

@@ -3,8 +3,9 @@ import type { NoteSummary } from '@/types/finance'
 import { diffDays, isoToBRDate } from './dates'
 
 // Formatos que o editor sabe ler. Um aparelho com o app antigo aberto apagaria da nota o que não conhece (tabela,
-// marca-texto): o servidor só conversa com quem está na mesma versão. Subir quando o editor ganhar um formato novo.
-export const NOTE_FORMAT = 2
+// marca-texto, lembrete): o servidor só conversa com quem está na mesma versão. Subir quando o editor ganhar um
+// formato ou atributo novo.
+export const NOTE_FORMAT = 3
 
 export type NoteSort = 'edited' | 'created' | 'title'
 

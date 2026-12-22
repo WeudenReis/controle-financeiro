@@ -33,7 +33,7 @@ const FILTERS: Array<{ value: Filter; label: string; entities: ActivityEntity[] 
   { value: 'dividas', label: 'Dívidas', entities: ['debt'] },
   { value: 'bancos', label: 'Bancos', entities: ['bank', 'sync', 'wallet'] },
   { value: 'quadro', label: 'Quadro', entities: ['board', 'card'] },
-  { value: 'notas', label: 'Notas', entities: ['note'] },
+  { value: 'notas', label: 'Notas', entities: ['note', 'reminder'] },
   { value: 'acesso', label: 'Acesso', entities: ['session'] },
   { value: 'ajustes', label: 'Ajustes', entities: ['settings', 'category', 'budget', 'rule', 'recurrence'] },
 ]
@@ -54,6 +54,7 @@ const ICON: Record<ActivityEntity, string> = {
   board: 'Kanban',
   card: 'Kanban',
   note: 'Note',
+  reminder: 'Bell',
   wallet: 'Wallet',
 }
 

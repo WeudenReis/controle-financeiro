@@ -131,6 +131,8 @@ export function isPublicPath(pathname: string): boolean {
   if (pathname === '/entrar' || pathname.startsWith('/entrar/')) return true
   if (pathname === '/api/gate' || pathname.startsWith('/api/gate/')) return true
   if (pathname === '/api/cron/sync') return true
+  // o relógio do banco (de minuto em minuto) também confere o próprio segredo
+  if (pathname === '/api/cron/reminders') return true
   // o Atalho do iPhone não tem sessão: confere o próprio código e só registra compra
   if (pathname === '/api/shortcut/purchase') return true
   // o widget do iPhone também não tem sessão: confere o próprio código e só devolve o desenho

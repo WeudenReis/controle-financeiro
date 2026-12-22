@@ -43,6 +43,13 @@
       "when": 1797946649214,
       "tag": "0005_plano",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797961475251,
+      "tag": "0006_lembretes",
+      "breakpoints": true
     }
   ]
 }
