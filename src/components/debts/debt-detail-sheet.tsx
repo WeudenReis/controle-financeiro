@@ -9,7 +9,7 @@ import { Money } from '@/components/ui/money'
 import { Sheet } from '@/components/ui/sheet'
 import { toast } from '@/components/ui/toast'
 import { fullDate, plural } from '@/lib/client/format'
-import { useSnapshot } from '@/lib/client/use-snapshot'
+import { isSaving, useSnapshot } from '@/lib/client/use-snapshot'
 import { debtProgress } from '@/lib/domain/debts'
 import { formatBRL } from '@/lib/domain/money'
 import { DebtNumbers } from './debt-card'
@@ -72,7 +72,7 @@ function Body({ debt, today, onClose, onPay, onEdit }: Props & { debt: Debt }) {
                   {p.note && <span className="block break-words text-sm text-p-ink-2">{p.note}</span>}
                 </span>
                 <Money value={p.amount} className="shrink-0 text-base font-medium" />
-                <IconButton aria-label={`Apagar pagamento de ${formatBRL(p.amount)} em ${fullDate(p.date)}`} size="sm" onClick={() => setRemoving(p)} className="-mr-2 h-11 w-11">
+                <IconButton aria-label={`Apagar pagamento de ${formatBRL(p.amount)} em ${fullDate(p.date)}`} size="sm" disabled={isSaving(p.id)} onClick={() => setRemoving(p)} className="-mr-2 h-11 w-11">
                   <Trash size={20} weight="fill" aria-hidden />
                 </IconButton>
               </li>

@@ -175,6 +175,8 @@ async function run<R>({ optimistic, request, commit }: Run<R>): Promise<R> {
 
 let tmpSeq = 0
 const tmpId = () => `tmp-${Date.now().toString(36)}-${tmpSeq++}`
+// Ainda não salvo: o id vai mudar quando o servidor responder, então nada pode ser aberto por ele.
+export const isSaving = (id: string) => id.startsWith('tmp-')
 const nowIso = () => new Date().toISOString()
 
 const mapTx = (s: Snapshot, id: string, f: (t: Transaction) => Transaction): Snapshot => ({

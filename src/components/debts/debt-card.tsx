@@ -5,6 +5,7 @@ import { GoalBar } from '@/components/goals/goal-card'
 import { monthYear } from '@/components/goals/goal-utils'
 import { Button } from '@/components/ui/button'
 import { Money } from '@/components/ui/money'
+import { isSaving } from '@/lib/client/use-snapshot'
 import { debtProgress } from '@/lib/domain/debts'
 import { formatBRL } from '@/lib/domain/money'
 
@@ -50,12 +51,12 @@ export function DebtCard({ debt, today, onOpen, onPay, flash }: Props) {
     <article className={`p-card relative flex flex-col gap-4 p-4 lg:p-5 ${flash ? 'p-anim-flash' : ''}`}>
       <h2 className="text-lg font-semibold">
         {/* o nome é o botão do cartão inteiro; Registrar pagamento fica por cima */}
-        <button type="button" onClick={() => onOpen(debt.id)} className="w-full truncate text-left after:absolute after:inset-0 after:rounded-card focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-p-brand">
+        <button type="button" disabled={isSaving(debt.id)} onClick={() => onOpen(debt.id)} className="w-full truncate text-left after:absolute after:inset-0 after:rounded-card focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-p-brand">
           {debt.name}
         </button>
       </h2>
       <DebtNumbers debt={debt} today={today} />
-      <Button block onClick={() => onPay(debt.id)} className="relative z-10 mt-auto">
+      <Button block disabled={isSaving(debt.id)} onClick={() => onPay(debt.id)} className="relative z-10 mt-auto">
         Registrar pagamento
       </Button>
     </article>
