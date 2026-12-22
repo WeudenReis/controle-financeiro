@@ -135,6 +135,43 @@ export const debtPaymentSchema = z.object({
   note: z.string().trim().max(300, { error: 'A anotação é longa demais.' }).nullable().optional(),
 })
 
+// ── Plano do mês ──
+const month = z.string({ error: 'Informe o mês.' }).regex(/^20\d{2}-(0[1-9]|1[0-2])$/, { error: 'Mês inválido: use o formato AAAA-MM.' })
+const planItem = z.object({
+  kind: z.enum(['entrada', 'conta', 'reserva'], { error: 'Tipo inválido.' }),
+  name: text('o nome', 80),
+  amount: positiveMoney,
+  moment: z.enum(['salario', 'comissao'], { error: 'Escolha o recebimento.' }),
+  match: z.array(text('o nome no extrato', 200)).max(12, { error: 'São nomes demais para a mesma conta.' }),
+  match_amount: positiveMoney.nullable(),
+  varies: z.boolean(),
+  from_month: month,
+  until_month: month.nullable(),
+  debt_id: z.uuid({ error: 'Dívida inválida.' }).nullable(),
+})
+
+export const planItemSchema = planItem.partial({ match: true, match_amount: true, varies: true, from_month: true, until_month: true, debt_id: true })
+export const planItemPatchSchema = planItem
+  .omit({ kind: true })
+  .partial()
+  .refine(v => Object.values(v).some(x => x !== undefined), { error: 'Nada para alterar.' })
+
+export const planMarkSchema = z.object({
+  item_id: z.uuid({ error: 'Conta inválida.' }),
+  month,
+  state: z.enum(['pago', 'pulado'], { error: 'Marcação inválida.' }).nullable(),
+  amount: positiveMoney.nullable().optional(),
+  date: dateSchema.nullable().optional(),
+})
+
+export const planLinkSchema = z
+  .object({
+    transaction_id: z.uuid({ error: 'Lançamento inválido.' }),
+    item_id: z.uuid({ error: 'Conta inválida.' }).nullable(),
+    month: month.nullable(),
+  })
+  .refine(v => !v.item_id || v.month, { error: 'Informe o mês.' })
+
 // ── Quadro ──
 const cardLabel = z.enum(['verde', 'ambar', 'vermelho', 'azul', 'cinza'], { error: 'Etiqueta inválida.' })
 const position = z.number({ error: 'Posição inválida.' }).finite({ error: 'Posição inválida.' })

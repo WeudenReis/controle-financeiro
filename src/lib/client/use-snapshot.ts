@@ -15,6 +15,10 @@ import type {
   DebtInput,
   DebtPayment,
   Goal,
+  PlanItem,
+  PlanItemInput,
+  PlanLink,
+  PlanMark,
   GoalContribution,
   GoalInput,
   Settings,
@@ -31,6 +35,7 @@ import { normalizeDescription } from '@/lib/domain/normalize'
 import { monthKey, todayBR } from '@/lib/domain/dates'
 import { buildInsights } from '@/lib/domain/insights'
 import { goalProgress } from '@/lib/domain/goals'
+import { planMonth, type PlanInput, type PlanMonth } from '@/lib/domain/plan'
 import { detectRecurrences, recurringTransactionIds, upcoming as upcomingOf } from '@/lib/domain/recurrence'
 import { cardIds, monthHistory, monthSummary, savingsCapacity } from '@/lib/domain/summary'
 import type { GoalProgress, Insight, MonthPoint, MonthSummary, Recurrence, UpcomingCharge } from '@/lib/domain/types'
@@ -54,6 +59,8 @@ interface Derived {
   summary: (month: string) => MonthSummary
   upcoming: (days: number) => UpcomingCharge[]
   goalProgress: (goal: Goal) => GoalProgress
+  planInput: PlanInput
+  planMonth: (month: string) => PlanMonth
 }
 
 const derivedCache = new WeakMap<Snapshot, Derived>()
@@ -74,6 +81,8 @@ function derive(snap: Snapshot): Derived {
   const progress = new Map<string, GoalProgress>()
   const histories = new Map<string, MonthPoint[]>()
   const monthInsights = new Map<string, Insight[]>()
+  const plans = new Map<string, PlanMonth>()
+  const planInput: PlanInput = { plan: snap.plan, txs, debts: snap.debts, cards, today }
 
   const d: Derived = {
     today,
@@ -115,6 +124,15 @@ function derive(snap: Snapshot): Derived {
         upcomings.set(days, u)
       }
       return u
+    },
+    planInput,
+    planMonth(m) {
+      let p = plans.get(m)
+      if (!p) {
+        p = planMonth(planInput, m)
+        plans.set(m, p)
+      }
+      return p
     },
     goalProgress(goal) {
       let p = progress.get(goal.id)
@@ -178,6 +196,8 @@ const tmpId = () => `tmp-${Date.now().toString(36)}-${tmpSeq++}`
 // Ainda não salvo: o id vai mudar quando o servidor responder, então nada pode ser aberto por ele.
 export const isSaving = (id: string) => id.startsWith('tmp-')
 const nowIso = () => new Date().toISOString()
+
+const mapPlan = (s: Snapshot, f: (p: Snapshot['plan']) => Snapshot['plan']): Snapshot => ({ ...s, plan: f(s.plan) })
 
 const mapTx = (s: Snapshot, id: string, f: (t: Transaction) => Transaction): Snapshot => ({
   ...s,
@@ -519,7 +539,7 @@ export const snapshotActions = {
     const id = tmpId()
     const edit = (s: Snapshot, change: (p: DebtPayment[]) => DebtPayment[]): Snapshot => ({ ...s, debts: s.debts.map((d) => (d.id === debtId ? { ...d, payments: change(d.payments) } : d)) })
     return run<DebtPayment>({
-      optimistic: (s) => edit(s, (p) => [...p, { id, debt_id: debtId, amount: input.amount, date: input.date ?? todayBR(), note: input.note ?? null }]),
+      optimistic: (s) => edit(s, (p) => [...p, { id, debt_id: debtId, amount: input.amount, date: input.date ?? todayBR(), note: input.note ?? null, transaction_id: null }]),
       request: () => api.debts.addPayment(debtId, input),
       commit: (s, c) => edit(s, (p) => p.map((x) => (x.id === id ? c : x))),
     })
@@ -529,6 +549,51 @@ export const snapshotActions = {
     return run({
       optimistic: (s) => ({ ...s, debts: s.debts.map((d) => (d.id === debtId ? { ...d, payments: d.payments.filter((p) => p.id !== paymentId) } : d)) }),
       request: () => api.debts.removePayment(debtId, paymentId),
+    })
+  },
+
+  // ── plano do mês ──
+  addPlanItem(input: PlanItemInput) {
+    const id = tmpId()
+    const item: PlanItem = { match: [], match_amount: null, varies: false, from_month: monthKey(todayBR()), until_month: null, debt_id: null, ...input, id }
+    return run<PlanItem>({
+      optimistic: (s) => mapPlan(s, (p) => ({ ...p, items: [...p.items, item] })),
+      request: () => api.plan.createItem(input),
+      commit: (s, r) => mapPlan(s, (p) => ({ ...p, items: p.items.map((x) => (x.id === id ? r : x)) })),
+    })
+  },
+
+  updatePlanItem(id: string, patch: Partial<PlanItemInput>) {
+    return run<PlanItem>({
+      optimistic: (s) => mapPlan(s, (p) => ({ ...p, items: p.items.map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
+      request: () => api.plan.updateItem(id, patch),
+      commit: (s, r) => mapPlan(s, (p) => ({ ...p, items: p.items.map((x) => (x.id === id ? r : x)) })),
+    })
+  },
+
+  deletePlanItem(id: string) {
+    return run({
+      optimistic: (s) => mapPlan(s, (p) => ({ ...p, items: p.items.filter((x) => x.id !== id) })),
+      request: () => api.plan.removeItem(id),
+    })
+  },
+
+  // state null = tira a marcação
+  markPlan(mark: Omit<PlanMark, 'state'> & { state: PlanMark['state'] | null }) {
+    return run({
+      optimistic: (s) =>
+        mapPlan(s, (p) => {
+          const rest = p.marks.filter((m) => m.item_id !== mark.item_id || m.month !== mark.month)
+          return { ...p, marks: mark.state ? [...rest, { ...mark, state: mark.state }] : rest }
+        }),
+      request: () => api.plan.mark(mark),
+    })
+  },
+
+  linkPlan(link: PlanLink) {
+    return run({
+      optimistic: (s) => mapPlan(s, (p) => ({ ...p, links: [...p.links.filter((l) => l.transaction_id !== link.transaction_id), link] })),
+      request: () => api.plan.link(link),
     })
   },
 
@@ -665,6 +730,8 @@ export function useSnapshot() {
     insightsFor: (month: string): Insight[] => (derived ? derived.insightsFor(month) : (EMPTY_ARRAY as Insight[])),
     summary: (month: string): MonthSummary => (derived ? derived.summary(month) : monthSummary([], month)),
     upcoming: (days: number): UpcomingCharge[] => (derived ? derived.upcoming(days) : (EMPTY_ARRAY as UpcomingCharge[])),
+    planMonth: derived?.planMonth ?? null,
+    planInput: derived?.planInput ?? null,
     goalProgress: (goal: Goal): GoalProgress => (derived ? derived.goalProgress(goal) : goalProgress(goal, 0)),
   }
 }

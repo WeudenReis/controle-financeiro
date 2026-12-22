@@ -13,13 +13,14 @@ import {
   integer,
   jsonb,
   pgSchema,
+  primaryKey,
   text,
   timestamp,
   unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
-import type { ActivityEntity, CardLabel, NotePlace, TransactionNature, TransactionSource, TransactionStatus, TransactionType } from '@/types/finance'
+import type { ActivityEntity, CardLabel, NotePlace, PlanKind, PlanMark, PlanMoment, TransactionNature, TransactionSource, TransactionStatus, TransactionType } from '@/types/finance'
 
 export const poupi = pgSchema('poupi')
 
@@ -200,8 +201,78 @@ export const debtPayments = poupi
       amount_cents: integer('amount_cents').notNull(),
       date: date('date', { mode: 'string' }).notNull(),
       note: text('note'),
+      // Pix reconhecido pelo plano do mês; o mesmo lançamento nunca paga a mesma dívida duas vezes
+      transaction_id: uuid('transaction_id').references(() => transactions.id, { onDelete: 'set null' }),
+      // criado pelo plano: acompanha o lançamento. O que foi anotado na mão nunca é apagado sozinho
+      auto: boolean('auto').notNull().default(false),
+      // mês do plano que ele quitou (a conta de janeiro pode sair em 30/12)
+      month: text('month'),
     },
-    t => [check('debt_payments_amount_positive', sql`${t.amount_cents} > 0`), index('debt_payments_debt_id_idx').on(t.debt_id)],
+    t => [
+      check('debt_payments_amount_positive', sql`${t.amount_cents} > 0`),
+      index('debt_payments_debt_id_idx').on(t.debt_id),
+      uniqueIndex('debt_payments_transaction_debt_key').on(t.transaction_id, t.debt_id),
+    ],
+  )
+  .enableRLS()
+
+// ── Plano do mês: entradas, contas e reserva de cada recebimento ──
+export const planItems = poupi
+  .table(
+    'plan_items',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      kind: text('kind').$type<PlanKind>().notNull(),
+      name: text('name').notNull(),
+      amount_cents: integer('amount_cents').notNull(),
+      moment: text('moment').$type<PlanMoment>().notNull(),
+      match: jsonb('match').$type<string[]>().notNull().default([]),
+      match_cents: integer('match_cents'),
+      varies: boolean('varies').notNull().default(false),
+      from_month: text('from_month').notNull(),
+      until_month: text('until_month'),
+      debt_id: uuid('debt_id').references(() => debts.id, { onDelete: 'set null' }),
+      created_at: createdAt(),
+    },
+    t => [
+      check('plan_items_amount_positive', sql`${t.amount_cents} > 0`),
+      check('plan_items_kind_check', sql`${t.kind} in ('entrada', 'conta', 'reserva')`),
+      check('plan_items_moment_check', sql`${t.moment} in ('salario', 'comissao')`),
+    ],
+  )
+  .enableRLS()
+
+// Escolha do dono: este lançamento é desta conta (ou de nenhuma, com item_id nulo)
+export const planLinks = poupi
+  .table(
+    'plan_links',
+    {
+      transaction_id: uuid('transaction_id')
+        .primaryKey()
+        .references(() => transactions.id, { onDelete: 'cascade' }),
+      item_id: uuid('item_id').references(() => planItems.id, { onDelete: 'cascade' }),
+      // nome que a conta aprendeu com este lançamento; desligar desaprende
+      learned: text('learned'),
+      month: text('month'),
+    },
+    t => [index('plan_links_item_id_idx').on(t.item_id)],
+  )
+  .enableRLS()
+
+// Marcação na mão: pago ou fora do mês
+export const planMarks = poupi
+  .table(
+    'plan_marks',
+    {
+      item_id: uuid('item_id')
+        .notNull()
+        .references(() => planItems.id, { onDelete: 'cascade' }),
+      month: text('month').notNull(),
+      state: text('state').$type<PlanMark['state']>().notNull(),
+      amount_cents: integer('amount_cents'),
+      date: date('date', { mode: 'string' }),
+    },
+    t => [primaryKey({ columns: [t.item_id, t.month] }), check('plan_marks_state_check', sql`${t.state} in ('pago', 'pulado')`)],
   )
   .enableRLS()
 

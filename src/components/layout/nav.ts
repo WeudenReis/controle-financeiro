@@ -13,6 +13,7 @@ export type NavIconName =
   | 'ListChecks'
   | 'Note'
   | 'HandCoins'
+  | 'CalendarCheck'
 
 export interface NavItem {
   href: string
@@ -22,6 +23,7 @@ export interface NavItem {
 
 export const MAIN_NAV: NavItem[] = [
   { href: '/dashboard', label: 'Início', icon: 'House' },
+  { href: '/plan', label: 'Plano', icon: 'CalendarCheck' },
   { href: '/analysis', label: 'Análise', icon: 'ChartLineUp' },
   { href: '/transactions', label: 'Lançamentos', icon: 'Receipt' },
   { href: '/recurring', label: 'Recorrentes', icon: 'ArrowsClockwise' },
@@ -40,6 +42,7 @@ export const FOOT_NAV: NavItem[] = [
 
 // folha "Mais" do celular
 export const MORE_NAV: NavItem[] = [
+  { href: '/plan', label: 'Plano', icon: 'CalendarCheck' },
   { href: '/debts', label: 'Dívidas', icon: 'HandCoins' },
   { href: '/notes', label: 'Notas', icon: 'Note' },
   { href: '/transactions', label: 'Lançamentos', icon: 'Receipt' },
@@ -59,6 +62,7 @@ const TITLES: Record<string, string> = {
   '/recurring': 'Recorrentes',
   '/goals': 'Metas',
   '/debts': 'Dívidas',
+  '/plan': 'Plano',
   '/board': 'Quadro',
   '/notes': 'Notas',
   '/accounts': 'Contas',

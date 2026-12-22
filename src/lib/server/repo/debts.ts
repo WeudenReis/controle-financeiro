@@ -1,8 +1,9 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 import type { Debt, DebtInput, DebtPayment } from '@/types/finance'
 import { todayBR } from '@/lib/domain/dates'
 import { fromCents, toCents } from '@/lib/domain/money'
 import type { Db } from '../db/client'
+import { HttpError } from '../http'
 import { debtPayments, debts } from '../db/schema'
 
 type DebtRow = typeof debts.$inferSelect
@@ -10,8 +11,8 @@ type PaymentRow = typeof debtPayments.$inferSelect
 
 const centsOrNull = (v: number | null | undefined) => (v == null ? null : toCents(v))
 
-function toPayment(r: PaymentRow): DebtPayment {
-  return { id: r.id, debt_id: r.debt_id, amount: fromCents(r.amount_cents), date: r.date, note: r.note }
+export function toPayment(r: PaymentRow): DebtPayment {
+  return { id: r.id, debt_id: r.debt_id, amount: fromCents(r.amount_cents), date: r.date, note: r.note, transaction_id: r.transaction_id, auto: r.auto, month: r.month }
 }
 
 function toDebt(r: DebtRow, payments: PaymentRow[]): Debt {
@@ -75,10 +76,7 @@ export async function addDebtPayment(db: Db, debtId: string, input: { amount: nu
   return toPayment(row)
 }
 
-export async function deleteDebtPayment(db: Db, debtId: string, paymentId: string): Promise<DebtPayment | null> {
-  const [row] = await db
-    .delete(debtPayments)
-    .where(and(eq(debtPayments.debt_id, debtId), eq(debtPayments.id, paymentId)))
-    .returning()
-  return row ? toPayment(row) : null
+// A dívida escolhida precisa existir (null e ausente passam)
+export async function assertDebt(db: Db, id: string | null | undefined): Promise<void> {
+  if (id && !(await getDebt(db, id))) throw new HttpError(400, 'Essa dívida não existe mais.')
 }

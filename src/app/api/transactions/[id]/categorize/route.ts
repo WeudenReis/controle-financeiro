@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { deviceFromRequest, recordChange } from '@/lib/server/changes'
 import { api, idParam, jsonError, readBody } from '@/lib/server/http'
 import { categorizeSchema } from '@/lib/server/schemas'
+import { recordPlanDebts } from '@/lib/server/plan-debts'
 import { categorizeTransaction } from '@/lib/server/repo/rules'
 
 export const runtime = 'nodejs'
@@ -26,5 +27,6 @@ export const POST = api<{ id: string }>(async (req, { db, params }) => {
     device: deviceFromRequest(req),
     data: { apply_to_similar: input.apply_to_similar, updated: n },
   })
+  if (input.nature !== undefined) await recordPlanDebts(db, deviceFromRequest(req))
   return NextResponse.json(result)
 })

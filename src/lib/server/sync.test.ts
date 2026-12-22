@@ -9,6 +9,8 @@ import { accountsNow } from '@/lib/domain/bank-reads'
 import { registerBank } from './repo/banks'
 import { listAccounts, listBanks } from './repo/snapshot'
 import { createTransaction, listRecentTransactions } from './repo/transactions'
+import { addDebtPayment, createDebt, getDebt } from './repo/debts'
+import { createPlanItem } from './repo/plan'
 import { runSync } from './sync'
 import { HttpError } from './http'
 
@@ -380,6 +382,42 @@ describe('lançamento manual igual ao do banco', () => {
     const s = await runSync(db, force)
     expect(s.reconciled).toBe(1)
     expect((await db.select().from(transactions).where(isNotNull(transactions.external_id))).length).toBe(total() + 2)
+  })
+})
+
+describe('plano do mês ligado a uma dívida', () => {
+  const pix = (over: Record<string, unknown> = {}) => raw({ description: 'Transferência enviada pelo Pix|Beatriz Lima Rocha', descriptionRaw: null, amount: -200, ...over })
+  const setup = async () => {
+    const debt = await createDebt(db, { name: 'Bia', total: 500 })
+    await createPlanItem(db, { kind: 'conta', name: 'Bia', amount: 200, moment: 'comissao', match: ['BEATRIZ LIMA ROCHA'], debt_id: debt.id })
+    return async () => (await getDebt(db, debt.id))!
+  }
+
+  it('o Pix que chega do banco abate a dívida uma vez, quando é confirmado, mesmo recriado com outro id', async () => {
+    const debt = await setup()
+    await ctx.control({ extras: [pix({ id: 'pix-a', status: 'PENDING' })] })
+    await runSync(db, force)
+    expect((await debt()).payments).toEqual([])
+    const visto = (ctx.sim.estado.extras as Array<Record<string, unknown>>)[0]
+    Object.assign(visto, { id: 'pix-b', status: 'POSTED' })
+    await runSync(db, force)
+    expect((await debt()).payments.map((p) => p.amount)).toEqual([200])
+    const [entry] = await db.select().from(activityLog).where(eq(activityLog.entity, 'debt'))
+    expect(entry.summary).toBe('Pagamento de R$ 200,00 na dívida Bia, visto no extrato')
+
+    visto.id = 'pix-c'
+    await runSync(db, force)
+    expect((await debt()).payments.map((p) => p.amount)).toEqual([200])
+  })
+
+  it('já anotado na mão: o banco só confirma', async () => {
+    const debt = await setup()
+    await addDebtPayment(db, (await debt()).id, { amount: 200, date: ctx.sim.estado.hoje })
+    await ctx.control({ extras: [pix({ id: 'pix-d' })] })
+    await runSync(db, force)
+    const { payments } = await debt()
+    expect(payments).toHaveLength(1)
+    expect(payments[0].transaction_id).not.toBeNull()
   })
 })
 

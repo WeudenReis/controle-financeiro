@@ -11,6 +11,9 @@ interface MonthSwitchProps {
   current: string
   // mês mais antigo com lançamento: não volta além dele
   earliest: string
+  // último mês que dá para ver; sem ele, para no mês de hoje
+  latest?: string
+  label?: string
   onChange: (month: string) => void
   className?: string
 }
@@ -22,12 +25,12 @@ function shift(month: string, n: number): string {
 }
 
 // Seletor de mês: anterior, seguinte e voltar para o mês atual.
-export function MonthSwitch({ month, current, earliest, onChange, className }: MonthSwitchProps) {
-  const atEnd = month >= current
+export function MonthSwitch({ month, current, earliest, latest = current, label = 'Mês da análise', onChange, className }: MonthSwitchProps) {
+  const atEnd = month >= latest
   const atStart = month <= earliest
   return (
-    <nav aria-label="Mês da análise" className={cn('flex flex-wrap items-center gap-2', className)}>
-      {!atEnd && (
+    <nav aria-label={label} className={cn('flex flex-wrap items-center gap-2', className)}>
+      {month !== current && (
         <Button variant="ghost" onClick={() => onChange(current)} className="order-last w-full lg:order-first lg:w-auto">
           Voltar para {monthName(current)}
         </Button>

@@ -193,6 +193,12 @@ export interface DebtPayment {
   amount: number
   date: string
   note: string | null
+  // lançamento do banco que é este pagamento; null = anotado na mão
+  transaction_id: string | null
+  // criado pelo plano do mês a partir do extrato
+  auto?: boolean
+  // mês do plano que ele quitou, quando não é o da data
+  month?: string | null
 }
 
 // O que devo a alguém. O que falta é sempre total - pagamentos.
@@ -212,6 +218,64 @@ export interface DebtInput {
   total: number
   monthly?: number | null
   note?: string | null
+}
+
+// ── Plano do mês: o que entra e o que sai em cada recebimento ──
+export type PlanMoment = 'salario' | 'comissao'
+// entrada = o dinheiro que chega; conta = o que preciso pagar; reserva = separado para o dia a dia
+export type PlanKind = 'entrada' | 'conta' | 'reserva'
+
+export interface PlanItem {
+  id: string
+  kind: PlanKind
+  name: string
+  amount: number
+  moment: PlanMoment
+  // quem recebe (ou manda) no extrato, já normalizado (ver src/lib/domain/normalize.ts)
+  match: string[]
+  // valor que aparece no banco, quando não é o meu (conta dividida); null = o próprio valor
+  match_amount: number | null
+  // o valor muda todo mês: o primeiro pagamento já completa
+  varies: boolean
+  // primeiro e último mês ('YYYY-MM'); sem último = continua
+  from_month: string
+  until_month: string | null
+  debt_id: string | null
+}
+
+export interface PlanItemInput {
+  kind: PlanKind
+  name: string
+  amount: number
+  moment: PlanMoment
+  match?: string[]
+  match_amount?: number | null
+  varies?: boolean
+  from_month?: string
+  until_month?: string | null
+  debt_id?: string | null
+}
+
+// Escolha do dono sobre um lançamento: é desta conta do plano, neste mês. item_id null = não é de nenhuma.
+export interface PlanLink {
+  transaction_id: string
+  item_id: string | null
+  month: string | null
+}
+
+// Marcação na mão de um mês. pago sem valor = o que já chegou basta.
+export interface PlanMark {
+  item_id: string
+  month: string
+  state: 'pago' | 'pulado'
+  amount: number | null
+  date: string | null
+}
+
+export interface Plan {
+  items: PlanItem[]
+  links: PlanLink[]
+  marks: PlanMark[]
 }
 
 export interface Budget {
@@ -266,6 +330,7 @@ export type ActivityEntity =
   | 'recurrence'
   | 'goal'
   | 'debt'
+  | 'plan'
   | 'budget'
   | 'settings'
   | 'bank'
@@ -308,6 +373,7 @@ export interface Snapshot {
   recurrence_overrides: RecurrenceOverride[]
   goals: Goal[]
   debts: Debt[]
+  plan: Plan
   budgets: Budget[]
   settings: Settings
   boards: Board[]

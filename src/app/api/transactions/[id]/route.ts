@@ -3,6 +3,7 @@ import type { TransactionPatch } from '@/types/finance'
 import { deviceFromRequest, recordChange } from '@/lib/server/changes'
 import { formatBRL } from '@/lib/domain/money'
 import { api, idParam, jsonError, readBody } from '@/lib/server/http'
+import { recordPlanDebts } from '@/lib/server/plan-debts'
 import { transactionPatchSchema } from '@/lib/server/schemas'
 import { deleteTransaction, getTransaction, updateTransaction } from '@/lib/server/repo/transactions'
 import { assertBankAccount, assertWallet } from '@/lib/server/repo/wallets'
@@ -26,6 +27,9 @@ const CAMPOS: Array<[keyof TransactionPatch, string]> = [
   ['account_id', 'conta'],
 ]
 
+// mudou um destes: o plano do mês pode reconhecer outra coisa e a dívida acompanha
+const DO_PLANO: Array<keyof TransactionPatch> = ['description', 'amount', 'type', 'date', 'status', 'nature']
+
 // Altera um lançamento. Mudar a categoria trava a categoria; mudar a natureza trava a natureza.
 export const PATCH = api<P>(async (req, { db, params }) => {
   const id = idParam(params)
@@ -47,6 +51,7 @@ export const PATCH = api<P>(async (req, { db, params }) => {
     summary: `Lançamento "${tx.description}" alterado (${campos.join(', ')})`,
     device: deviceFromRequest(req),
   })
+  if (DO_PLANO.some((k) => patch[k] !== undefined)) await recordPlanDebts(db, deviceFromRequest(req))
   return NextResponse.json(tx)
 })
 
@@ -68,5 +73,6 @@ export const DELETE = api<P>(async (req, { db, params }) => {
       device: deviceFromRequest(req),
     })
   }
+  await recordPlanDebts(db, deviceFromRequest(req))
   return NextResponse.json({ ok: true })
 })

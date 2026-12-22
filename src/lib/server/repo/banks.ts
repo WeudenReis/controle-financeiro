@@ -1,7 +1,7 @@
 // Bancos conectados (bank_items) e o que acontece ao registrar ou desconectar um.
 import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import type { Db } from '../db/client'
-import { accounts, appMeta, bankItems, transactions } from '../db/schema'
+import { accounts, appMeta, bankItems, debtPayments, transactions } from '../db/schema'
 
 // Bancos que o dono desconectou. Sem esta lista, um banco que continua em PLUGGY_ITEM_IDS
 // voltaria sozinho na próxima importação.
@@ -98,6 +98,9 @@ export async function removeBank(db: Db, itemId: string, purge: boolean): Promis
     const accIds = (await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.item_id, itemId))).map(a => a.id)
     let purged = 0
     if (purge && accIds.length > 0) {
+      // o que o plano já abateu das dívidas foi pago de verdade: fica como anotação, sem o lançamento
+      const leaving = tx.select({ id: transactions.id }).from(transactions).where(and(inArray(transactions.account_id, accIds), eq(transactions.source, 'pluggy')))
+      await tx.update(debtPayments).set({ auto: false }).where(inArray(debtPayments.transaction_id, leaving))
       const gone = await tx
         .delete(transactions)
         .where(and(inArray(transactions.account_id, accIds), eq(transactions.source, 'pluggy')))

@@ -1,9 +1,11 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { ActivityEntry, Board, Debt, Goal, Snapshot, Transaction } from '@/types/finance'
+import type { ActivityEntry, Board, Debt, Goal, PlanItem, Snapshot, Transaction } from '@/types/finance'
 import { createTestDb, setDbForTests, type Db } from '@/lib/server/db/client'
 import { getRev } from '@/lib/server/changes'
+import { todayBR } from '@/lib/domain/dates'
 import { listActivity } from '@/lib/server/repo/activity'
+import { payDebtsFromPlan } from '@/lib/server/repo/plan'
 
 import { POST as gatePOST } from './gate/route'
 import { POST as logoutPOST } from './gate/logout/route'
@@ -22,6 +24,10 @@ import { POST as debtPOST } from './debts/route'
 import { PATCH as debtPATCH, DELETE as debtDELETE } from './debts/[id]/route'
 import { POST as payPOST } from './debts/[id]/payments/route'
 import { DELETE as payDELETE } from './debts/[id]/payments/[pid]/route'
+import { POST as planPOST } from './plan/items/route'
+import { PATCH as planPATCH, DELETE as planDELETE } from './plan/items/[id]/route'
+import { PUT as markPUT } from './plan/marks/route'
+import { PUT as linkPUT } from './plan/links/route'
 import { POST as goalPOST } from './goals/route'
 import { PATCH as goalPATCH, DELETE as goalDELETE } from './goals/[id]/route'
 import { POST as contribPOST } from './goals/[id]/contributions/route'
@@ -243,6 +249,76 @@ describe('dívidas', () => {
     expect(snap.debts.find(x => x.id === d.id)?.payments.map(p => p.amount)).toEqual([34.45])
     await oneBump(() => debtDELETE(req('DELETE', `/api/debts/${d.id}`), withId(d.id)))
     expect((await debtDELETE(req('DELETE', `/api/debts/${d.id}`), withId(d.id))).status).toBe(404)
+  })
+})
+
+describe('plano do mês', () => {
+  const today = todayBR()
+  const month = today.slice(0, 7)
+  const ghost = '00000000-0000-4000-8000-000000000000'
+  const snapshot = async () => json<Snapshot>(await snapshotGET(req('GET', '/api/snapshot'), none))
+  const pix = async (description: string, amount: number) => json<Transaction>(await txPOST(req('POST', '/api/transactions', { description, amount, type: 'despesa', category: 'Outros', date: today }), none))
+
+  it('cria, edita, marca, desmarca e apaga; recusa o que não faz sentido', async () => {
+    const item = await json<PlanItem>(await oneBump(() => planPOST(req('POST', '/api/plan/items', { kind: 'conta', name: 'Curso', amount: 480.5, moment: 'salario' }), none)))
+    expect(item).toMatchObject({ amount: 480.5, match: [], match_amount: null, varies: false, from_month: month, until_month: null, debt_id: null })
+    expect((await lastSummary()).summary).toBe('Curso entrou no plano do mês')
+    const bad = [{ kind: 'conta', name: 'X', amount: 0, moment: 'salario' }, { kind: 'conta', name: 'X', amount: 1, moment: 'outro' }, { kind: 'conta', name: 'X', amount: 1, moment: 'salario', until_month: '2027-13' }, { kind: 'conta', name: 'X', amount: 1, moment: 'salario', debt_id: ghost }]
+    for (const b of bad) expect((await planPOST(req('POST', '/api/plan/items', b), none)).status).toBe(400)
+
+    const edited = await json<PlanItem>(await oneBump(() => planPATCH(req('PATCH', `/api/plan/items/${item.id}`, { amount: 500, match_amount: 900.5, until_month: '2099-01' }), withId(item.id))))
+    expect(edited).toMatchObject({ name: 'Curso', amount: 500, match_amount: 900.5, until_month: '2099-01' })
+    expect((await planPATCH(req('PATCH', `/api/plan/items/${ghost}`, { amount: 5 }), withId(ghost))).status).toBe(404)
+
+    const mark = (body: object) => markPUT(req('PUT', '/api/plan/marks', { item_id: item.id, month, ...body }), none)
+    await oneBump(() => mark({ state: 'pago', amount: 480, date: today }))
+    await oneBump(() => mark({ state: 'pulado' }))
+    expect((await snapshot()).plan.marks).toEqual([{ item_id: item.id, month, state: 'pulado', amount: null, date: null }])
+    await oneBump(() => mark({ state: null }))
+    expect((await snapshot()).plan.marks).toEqual([])
+    expect((await mark({ state: 'talvez' })).status).toBe(400)
+    await oneBump(() => planDELETE(req('DELETE', `/api/plan/items/${item.id}`), withId(item.id)))
+    expect((await planDELETE(req('DELETE', `/api/plan/items/${item.id}`), withId(item.id))).status).toBe(404)
+  })
+
+  it('ligar ao extrato ensina o nome, abate a dívida uma vez só e desligar desfaz', async () => {
+    const debt = await json<Debt>(await debtPOST(req('POST', '/api/debts', { name: 'Bia', total: 500 }), none))
+    const item = await json<PlanItem>(await planPOST(req('POST', '/api/plan/items', { kind: 'conta', name: 'Bia', amount: 200, moment: 'comissao', debt_id: debt.id }), none))
+    const paid = async () => (await snapshot()).debts.find((d) => d.id === debt.id)!.payments
+    // já tinha anotado na mão: o lançamento só se amarra a ele
+    await payPOST(req('POST', `/api/debts/${debt.id}/payments`, { amount: 150, date: today }), withId(debt.id))
+    const a = await pix('Pix para Beatriz Lima Rocha', 150)
+    const link = (transaction_id: string, item_id: string | null) => linkPUT(req('PUT', '/api/plan/links', { transaction_id, item_id, month: item_id ? month : null }), none)
+    await json(await link(a.id, item.id))
+    expect((await paid()).map((p) => [p.amount, p.transaction_id])).toEqual([[150, a.id]])
+    expect((await snapshot()).plan.items.find((i) => i.id === item.id)?.match).toEqual(['BEATRIZ LIMA ROCHA'])
+
+    // agora reconhece sozinho; rodar de novo não paga duas vezes
+    const b = await pix('Pix para Beatriz Lima Ro', 100)
+    expect(await payDebtsFromPlan(db)).toEqual([{ debt_id: debt.id, name: 'Bia', amount: 100, change: 'pago' }])
+    expect(await payDebtsFromPlan(db)).toEqual([])
+    expect((await paid()).map((p) => p.amount).sort()).toEqual([100, 150])
+
+    // apagar o pagamento na dívida não deixa o mesmo Pix voltar
+    const second = (await paid()).find((p) => p.transaction_id === b.id)!
+    await payDELETE(req('DELETE', `/api/debts/${debt.id}/payments/${second.id}`), { params: Promise.resolve({ id: debt.id, pid: second.id }) })
+    expect(await payDebtsFromPlan(db)).toEqual([])
+    // desligar solta o que foi anotado na mão (fica na dívida) e desaprende o nome
+    await json(await link(a.id, null))
+    expect((await paid()).map((p) => [p.amount, p.transaction_id])).toEqual([[150, null]])
+    expect((await snapshot()).plan.items.find((i) => i.id === item.id)?.match).toEqual([])
+
+    expect((await link(ghost, item.id)).status).toBe(404)
+    expect((await link(a.id, ghost)).status).toBe(404)
+    const ganho = await json<Transaction>(await txPOST(req('POST', '/api/transactions', { description: 'Venda', amount: 200, type: 'receita', category: 'Outros', date: today }), none))
+    expect((await link(ganho.id, item.id)).status).toBe(400)
+  })
+
+  it('nunca abate mais do que falta na dívida', async () => {
+    const debt = await json<Debt>(await debtPOST(req('POST', '/api/debts', { name: 'Leo', total: 120 }), none))
+    await planPOST(req('POST', '/api/plan/items', { kind: 'conta', name: 'Leo', amount: 120, moment: 'comissao', debt_id: debt.id, match: ['LEONARDO PIRES DIAS'] }), none)
+    await pix('Pix para Leonardo Pires Dias', 125)
+    expect(await payDebtsFromPlan(db)).toEqual([{ debt_id: debt.id, name: 'Leo', amount: 120, change: 'pago' }])
   })
 })
 

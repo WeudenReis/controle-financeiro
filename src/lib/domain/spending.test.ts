@@ -46,7 +46,7 @@ describe('Pix para pessoas', () => {
       out('Pix para Joao Pedro Alves de Souz', 309, '2026-12-04', { category: 'Pix e transferências' }),
       inn('Pix de Fernanda Lima', 22.5, '2026-12-06', { category: 'Outros' }),
       // categoria de verdade já diz o que é: fora
-      out('Pix para Faculdade Exemplo', 495.47, '2026-12-04', { category: 'Educação' }),
+      out('Pix para Faculdade Exemplo', 480.5, '2026-12-04', { category: 'Educação' }),
       out('Pix para Joao Pedro Alves de Souz', 70, '2026-11-30', { category: 'Pix e transferências' }),
       out('Pix Enviado Barbearia do Ze', 30, '2026-12-20', { category: 'Pix e transferências' }),
     ]
