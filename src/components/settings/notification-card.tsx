@@ -15,7 +15,7 @@ import { disablePush, usePush } from '@/lib/client/push'
 
 // Quais aparelhos recebem as notificações, e o aviso das contas.
 export function NotificationCard() {
-  const { state, devices, mine, bills, reload } = usePush()
+  const { state, devices, mine, bills, reload, keepBills } = usePush()
   const { busy, turnOn } = useTurnOn()
   const [testing, setTesting] = useState(false)
 
@@ -93,7 +93,7 @@ export function NotificationCard() {
               ))}
             </ul>
           )}
-          {devices.length > 0 && bills && <BillNotices saved={bills} onSave={(next) => run(() => api.push.bills(next).finally(reload))} />}
+          {devices.length > 0 && bills && <BillNotices saved={bills} onSave={(next) => run(async () => keepBills(await api.push.bills(next)))} />}
         </div>
       )}
     </Card>
@@ -107,7 +107,8 @@ function BillNotices({ saved, onSave }: { saved: BillNoticeSettings; onSave: (ne
   async function save(next: BillNoticeSettings) {
     setDraft(next)
     if (next.on !== saved.on || next.time !== saved.time) await onSave(next)
-    setDraft(null)
+    // já mexeu de novo enquanto gravava: fica o que está na tela
+    setDraft((d) => (d === next ? null : d))
   }
   return (
     <div className="border-t border-p-line pt-3">

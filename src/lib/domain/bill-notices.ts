@@ -4,6 +4,7 @@ import type { Snapshot, Transaction } from '@/types/finance'
 import { addDays, monthKey } from './dates'
 import { sameParty } from './merchants'
 import { formatBRL, fromCents, toCents } from './money'
+import { isScheduledBill } from './nature'
 import { planKeys, planMonth, type PlanMonth, type PlanSide } from './plan'
 import { instant, MIN } from './reminders'
 import { cardIds } from './summary'
@@ -41,19 +42,23 @@ function dueNotice(topic: 'amanha' | 'hoje', list: Due[], path: string): BillNot
 }
 
 export function billNotices(snap: Source, today: string): BillNotice[] {
+  const cards = cardIds(snap.accounts)
   const plans = new Map<string, PlanMonth>()
   const planOf = (month: string) => {
-    if (!plans.has(month)) plans.set(month, planMonth({ plan: snap.plan, txs: snap.transactions, debts: snap.debts, cards: cardIds(snap.accounts), today }, month))
+    if (!plans.has(month)) plans.set(month, planMonth({ plan: snap.plan, txs: snap.transactions, debts: snap.debts, cards, today }, month))
     return plans.get(month)!
   }
-  // lançamento com data marcada que já é uma conta do plano não conta duas vezes
-  const planned = (t: Transaction) => planOf(monthKey(t.date)).sides.some((s) => s.bills.some((l) => planKeys(t).some((k) => l.item.match.some((m) => sameParty(k, m)))))
+  // Lançamento com data marcada que já é uma conta do plano não conta duas vezes. Sem nome no extrato, vale o valor.
+  const planned = (t: Transaction) => {
+    const keys = planKeys(t)
+    return planOf(monthKey(t.date)).sides.some((s) => (keys.length > 0 ? s.bills.some((l) => keys.some((k) => l.item.match.some((m) => sameParty(k, m)))) : openBills(s).some((d) => d.cents === toCents(t.amount))))
+  }
   const out: BillNotice[] = []
 
   for (const topic of ['amanha', 'hoje'] as const) {
     const day = topic === 'amanha' ? addDays(today, 1) : today
     const bills = planOf(monthKey(day)).sides.filter((s) => s.payday === day).flatMap(openBills)
-    const marked = snap.transactions.filter((t) => t.status === 'agendado' && t.type === 'despesa' && t.date === day && !planned(t)).map<Due>((t) => ({ name: t.description, cents: toCents(t.amount) }))
+    const marked = snap.transactions.filter((t) => isScheduledBill(t, cards) && t.date === day && !planned(t)).map<Due>((t) => ({ name: t.description, cents: toCents(t.amount) }))
     if (bills.length + marked.length > 0) out.push(dueNotice(topic, [...bills, ...marked], bills.length > 0 ? '/plan' : `/transactions?dia=${day}`))
   }
 
@@ -85,5 +90,8 @@ export function nextCheck(time: string, today: string, now: Date): Date {
   const at = instant(today, time)
   return at > now ? at : instant(addDays(today, 1), time)
 }
+
+// "Amanhã vence" entregue depois da meia-noite já estaria errado
+export const secondsLeft = (today: string, now: Date) => Math.max(60, Math.round((instant(addDays(today, 1), '00:00').getTime() - now.getTime()) / 1000))
 
 export const tooLate = (due: Date, now: Date) => now.getTime() - due.getTime() > TOO_LATE_MS

@@ -5,16 +5,18 @@ import { createTestDb, setDbForTests, type Db } from './db/client'
 import { appMeta, planItems, planMarks, pushDevices } from './db/schema'
 
 const enviados: { title: string; body: string; navigate: string; tag: string }[] = []
-let falha: () => number | null = () => null
+const validades: number[] = []
+let falha: (endpoint: string) => number | null = () => null
 let durante: () => Promise<unknown> = async () => undefined
 vi.mock('node:timers/promises', async (original) => ({ ...(await original<object>()), setTimeout: async () => undefined }))
 vi.mock('web-push', async (original) => {
   const real = await original<typeof import('web-push') & { default: typeof import('web-push') }>()
-  const sendNotification = async (_sub: unknown, corpo: string) => {
+  const sendNotification = async (sub: { endpoint: string }, corpo: string, opcoes: { TTL: number }) => {
     await durante()
-    const status = falha()
+    const status = falha(sub.endpoint)
     if (status !== null) throw new real.WebPushError('Received unexpected response code', status, {}, '', 'x')
     enviados.push((JSON.parse(corpo) as { notification: (typeof enviados)[number] }).notification)
+    validades.push(opcoes.TTL)
     return { statusCode: 201, body: '', headers: {} }
   }
   return { ...real, sendNotification, default: { ...real.default, sendNotification } }
@@ -51,6 +53,7 @@ afterAll(() => {
 })
 beforeEach(async () => {
   enviados.length = 0
+  validades.length = 0
   falha = () => null
   durante = async () => undefined
   await db.delete(planMarks)
@@ -71,6 +74,34 @@ describe('aviso das contas', () => {
     expect((await guardado())!.next_at).toBe(em('2026-12-20', '09:00').toISOString())
     expect(await bater(em('2026-12-19', '09:01'))).toBe(0)
     expect(enviados).toHaveLength(1)
+  })
+
+  it('mudar a hora depois do aviso não repete no mesmo dia; antes dele, vale a nova', async () => {
+    await conta('Internet', 99.9)
+    await saveBillNotices(db, { on: true, time: '09:00' }, em('2026-12-18', '10:00'))
+    await saveBillNotices(db, { on: true, time: '08:00' }, em('2026-12-19', '07:00'))
+    expect(await bater(em('2026-12-19', '08:00'))).toBe(1)
+    await saveBillNotices(db, { on: true, time: '12:00' }, em('2026-12-19', '08:05'))
+    expect(await bater(em('2026-12-19', '12:00'))).toBe(0)
+    expect(await bater(em('2026-12-20', '12:00'))).toBe(1)
+    expect(enviados.map((n) => n.title)).toEqual(['Amanhã vence: Internet', 'Hoje vence: Internet'])
+    // de noite, "amanhã" não pode chegar já no dia
+    expect(validades).toEqual([16 * 3600, 12 * 3600])
+  })
+
+  it('um aparelho recebeu e o outro não: insiste por três minutos', async () => {
+    await conta('Internet', 99.9)
+    await db.insert(pushDevices).values({ endpoint: 'https://fcm.googleapis.com/fcm/send/x', p256dh: 'B'.repeat(87), auth: 'a'.repeat(22), name: 'Linux', lock: (await import('./access-code')).lockNow() })
+    await saveBillNotices(db, { on: true, time: '09:00' }, em('2026-12-18', '10:00'))
+    falha = (e) => (e.includes('apple') ? 503 : null)
+    expect(await bater(em('2026-12-19', '09:00'))).toBe(1)
+    falha = () => null
+    expect(await bater(em('2026-12-19', '09:01'))).toBe(2)
+    expect((await guardado())!.next_at).toBe(em('2026-12-20', '09:00').toISOString())
+    falha = (e) => (e.includes('apple') ? 503 : null)
+    expect(await bater(em('2026-12-20', '09:00'))).toBe(1)
+    expect(await bater(em('2026-12-20', '09:03'))).toBe(1)
+    expect((await guardado())!.next_at).toBe(em('2026-12-21', '09:00').toISOString())
   })
 
   it('duas batidas ao mesmo tempo avisam uma vez', async () => {
@@ -130,12 +161,16 @@ describe('aviso das contas', () => {
     expect(await bater(em('2026-12-21', '10:00'))).toBe(0)
   })
 
-  it('mudou a hora enquanto avisava: vale a nova', async () => {
-    await conta('Internet', 99.9)
+  it('mudou a hora enquanto avisava: vale a nova, sem repetir hoje', async () => {
+    const comissao = await conta('Comissão', 1000, { kind: 'entrada' })
+    await setPlanMark(db, { item_id: comissao.id, month: '2026-12', state: 'pago' })
     await saveBillNotices(db, { on: true, time: '09:00' }, em('2026-12-18', '10:00'))
     durante = () => saveBillNotices(db, { on: true, time: '20:00' }, em('2026-12-19', '09:00'))
     expect(await bater(em('2026-12-19', '09:00'))).toBe(1)
-    expect(await guardado()).toMatchObject({ time: '20:00', next_at: em('2026-12-19', '20:00').toISOString() })
+    expect(await guardado()).toMatchObject({ time: '20:00', next_at: em('2026-12-19', '20:00').toISOString(), last: '2026-12-19', saved: '2026-12' })
+    durante = async () => undefined
+    expect(await bater(em('2026-12-19', '20:00'))).toBe(0)
+    expect((await guardado())!.next_at).toBe(em('2026-12-20', '20:00').toISOString())
   })
 
   it('Ajustes: começa ligado às 9h, grava, recusa hora torta', async () => {

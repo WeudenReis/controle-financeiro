@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanItem, PlanMark, Snapshot, Transaction } from '@/types/finance'
-import { billNotices, nextCheck, tooLate } from './bill-notices'
+import { billNotices, nextCheck, secondsLeft, tooLate } from './bill-notices'
 import { makeTx } from './fixtures'
 
 // Dezembro de 2026: 5º dia útil no dia 4 (sexta; o 5º cai no sábado), comissão no dia 20.
@@ -44,6 +44,20 @@ describe('avisos das contas', () => {
     expect(ver(snap([], [makeTx({ description: 'Bônus', amount: 90, type: 'receita', date: '2026-12-04', status: 'agendado' })]), '2026-12-04')).toEqual([])
   })
 
+  it('o que ele tirou da soma, e parcela futura do cartão, não são conta a vencer', () => {
+    const marcado = (over: Partial<Transaction>) => pago('Loja', 100, '2026-12-04', { status: 'agendado', ...over })
+    for (const nature of ['ignorada', 'investimento', 'transferencia', 'fatura', 'estorno'] as const) expect(ver(snap([], [marcado({ nature })]), '2026-12-04')).toEqual([])
+    const comCartao = { ...snap([], [marcado({ account_id: 'cartao' })]), accounts: [{ id: 'cartao', type: 'CREDIT' }] } as unknown as Snapshot
+    expect(ver(comCartao, '2026-12-04')).toEqual([])
+    expect(ver(snap([], [marcado({})]), '2026-12-04')).toHaveLength(1)
+  })
+
+  it('Pix marcado sem nome, do valor exato de uma conta em aberto, é ela', () => {
+    const semNome = (amount: number) => pago('Pix enviado', amount, '2026-12-04', { status: 'agendado' })
+    expect(ver(snap(CONTAS, [semNome(150)]), '2026-12-04')[0][1]).toBe('Hoje: 2 contas, R$ 750,00')
+    expect(ver(snap(CONTAS, [semNome(151)]), '2026-12-04')[0][1]).toBe('Hoje: 3 contas, R$ 901,00')
+  })
+
   it('manda guardar só com a comissão na conta e as contas dela pagas, pelo que falta', () => {
     const itens = [item('Salário', 1000, { kind: 'entrada' }), comissao('Comissão', 500, { kind: 'entrada' }), comissao('Internet', 100)]
     const chegou = makeTx({ description: 'Comissão', amount: 500, type: 'receita', date: '2026-12-16' })
@@ -71,5 +85,9 @@ describe('hora do aviso', () => {
     const due = new Date('2026-12-22T12:00:00Z')
     expect(tooLate(due, new Date('2026-12-22T17:00:00Z'))).toBe(false)
     expect(tooLate(due, new Date('2026-12-22T19:00:00Z'))).toBe(true)
+  })
+  it('o aviso vale até a meia-noite de Brasília', () => {
+    expect(secondsLeft('2026-12-22', new Date('2026-12-22T23:00:00Z'))).toBe(4 * 3600)
+    expect(secondsLeft('2026-12-22', new Date('2026-12-23T02:59:50Z'))).toBe(60)
   })
 })

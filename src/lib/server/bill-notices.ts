@@ -1,7 +1,7 @@
 // Avisos das contas: a hora escolhida, guardada em `app_meta`, e a conferência que o relógio faz uma vez por dia.
 import { and, eq, sql } from 'drizzle-orm'
 import type { BillNoticeSettings } from '@/types/finance'
-import { billNotices, nextCheck, tooLate, type BillNotice } from '@/lib/domain/bill-notices'
+import { billNotices, nextCheck, secondsLeft, tooLate, type BillNotice } from '@/lib/domain/bill-notices'
 import { monthKey, todayBR } from '@/lib/domain/dates'
 import { instant } from '@/lib/domain/reminders'
 import type { Db } from './db/client'
@@ -14,10 +14,14 @@ const KEY = 'bill_notices'
 const DEFAULT: BillNoticeSettings = { on: true, time: '09:00' }
 // Quem pegou a conferência tem este tempo para avisar. Se cair no meio, ela vence de novo.
 const LEASE_MS = 90_000
+// por quanto tempo insiste com o serviço de notificação fora do ar; menos se outro aparelho já recebeu, que recebe de novo
 const RETRY_FOR_MS = 15 * 60_000
+const RETRY_SOME_MS = 3 * 60_000
 
 interface Stored extends BillNoticeSettings {
   next_at: string
+  // dia em que já avisou: mudar a hora depois disso não repete
+  last?: string
   // mês em que já avisou para guardar: esse aviso é um só
   saved?: string
 }
@@ -36,7 +40,7 @@ export async function saveBillNotices(db: Db, input: BillNoticeSettings, now: Da
   await db
     .insert(appMeta)
     .values({ key: KEY, value })
-    .onConflictDoUpdate({ target: appMeta.key, set: { value: sql`${appMeta.value} || ${JSON.stringify(value)}::jsonb` } })
+    .onConflictDoUpdate({ target: appMeta.key, set: merge(value) })
   return input
 }
 
@@ -50,35 +54,40 @@ async function take(db: Db, now: Date): Promise<{ due: Date; stored: Stored; lea
       return null
     }
     if (Date.parse(stored.next_at) > now.getTime()) return null
-    // desligado, ou o relógio ficou parado e a hora passou longe: fica para o próximo dia
+    // desligado, já avisou hoje, ou o relógio ficou parado e a hora passou longe: fica para o próximo dia
     const today = instant(todayBR(now), stored.time)
-    const skip = !stored.on || today > now || tooLate(today, now)
+    const skip = !stored.on || stored.last === todayBR(now) || today > now || tooLate(today, now)
     const lease = skip ? next(stored.time, now) : new Date(now.getTime() + LEASE_MS).toISOString()
     await t.update(appMeta).set({ value: { ...stored, next_at: lease } }).where(row)
     return skip ? null : { due: today, stored, lease }
   })
 }
 
-function send(db: Db, n: BillNotice, site: string): Promise<SendResult> {
-  return sendToAll(db, { title: n.title, body: n.body, url: site + n.path, tag: `contas-${n.topic}`, ttl: 12 * 3600 })
+function send(db: Db, n: BillNotice, site: string, ttl: number): Promise<SendResult> {
+  return sendToAll(db, { title: n.title, body: n.body, url: site + n.path, tag: `contas-${n.topic}`, ttl })
 }
+
+const merge = (value: Partial<Stored>) => ({ value: sql`${appMeta.value} || ${JSON.stringify(value)}::jsonb` })
 
 // Quantos avisos saíram.
 export async function ringBills(db: Db, site: string, now: Date = new Date()): Promise<number> {
   const got = await take(db, now)
   if (!got) return 0
   const { stored, due, lease } = got
-  const month = monthKey(todayBR(now))
-  const list = billNotices(await buildSnapshot(db), todayBR(now)).filter((n) => n.topic !== 'guardar' || stored.saved !== month)
-  const results = await Promise.all(list.map((n) => send(db, n, site)))
+  const today = todayBR(now)
+  const month = monthKey(today)
+  const list = billNotices(await buildSnapshot(db), today).filter((n) => n.topic !== 'guardar' || stored.saved !== month)
+  const results = await Promise.all(list.map((n) => send(db, n, site, secondsLeft(today, now))))
   const sent = results.reduce((s, r) => s + r.sent, 0)
-  const down = sent === 0 && results.some((r) => r.failed > 0) && now.getTime() - due.getTime() < RETRY_FOR_MS
-  const told = list.some((n, i) => n.topic === 'guardar' && results[i].sent > 0)
-  const after = { next_at: down ? new Date(now.getTime() + 30_000).toISOString() : next(stored.time, now), ...(told && { saved: month }) }
+  const again = results.some((r) => r.failed > 0) && now.getTime() - due.getTime() < (sent > 0 ? RETRY_SOME_MS : RETRY_FOR_MS)
+  if (sent > 0 && !again) {
+    const told = list.some((n, i) => n.topic === 'guardar' && results[i].sent > 0)
+    await db.update(appMeta).set(merge({ last: today, ...(told && { saved: month }) })).where(row)
+  }
   // mudou a hora ou desligou nesse meio tempo: vale o que ele escolheu
   await db
     .update(appMeta)
-    .set({ value: sql`${appMeta.value} || ${JSON.stringify(after)}::jsonb` })
+    .set(merge({ next_at: again ? new Date(now.getTime() + 30_000).toISOString() : next(stored.time, now) }))
     .where(and(row, sql`${appMeta.value} ->> 'next_at' = ${lease}`))
   return sent
 }

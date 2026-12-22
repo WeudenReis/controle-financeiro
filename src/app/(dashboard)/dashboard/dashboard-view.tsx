@@ -24,8 +24,10 @@ import { longDay, monthName, plural } from '@/lib/client/format'
 import { useSnapshot } from '@/lib/client/use-snapshot'
 import { addDays, monthKey } from '@/lib/domain/dates'
 import { formatBRL } from '@/lib/domain/money'
+import { isScheduledBill } from '@/lib/domain/nature'
 import { normalizeDescription } from '@/lib/domain/normalize'
 import { pendingParties } from '@/lib/domain/organize'
+import { cardIds } from '@/lib/domain/summary'
 import type { Insight } from '@/lib/domain/types'
 import { moneyPlaces, openInvoices } from '@/lib/domain/wallets'
 
@@ -55,7 +57,8 @@ export function DashboardView() {
   const next = useMemo<NextMoney[]>(() => {
     if (!data) return []
     const end = addDays(today, NEXT_DAYS)
-    const scheduled = data.transactions.filter((t) => t.status === 'agendado' && t.type === 'despesa' && t.date >= today && t.date <= end)
+    const cards = cardIds(data.accounts)
+    const scheduled = data.transactions.filter((t) => isScheduledBill(t, cards) && t.date >= today && t.date <= end)
     const out: NextMoney[] = scheduled.map((t) => ({ id: t.id, date: t.date, label: t.description, amount: t.amount, kind: 'sai' }))
     if (plan) {
       for (const s of plan.sides) if (!s.received && s.payday >= today && s.income > 0) out.push({ id: s.moment, date: s.payday, label: MOMENT_LABEL[s.moment], amount: s.income, kind: 'entra' })

@@ -120,5 +120,6 @@ async function read(): Promise<PushView> {
 
 export function usePush() {
   const { data, mutate: reload } = useSWR(KEY, read, { revalidateOnFocus: true })
-  return { state: data?.state, devices: data?.devices ?? [], mine: data?.mine ?? null, bills: data?.bills ?? null, reload }
+  const keepBills = (bills: BillNoticeSettings) => reload((v) => v && { ...v, bills }, { revalidate: false })
+  return { state: data?.state, devices: data?.devices ?? [], mine: data?.mine ?? null, bills: data?.bills ?? null, reload, keepBills }
 }
