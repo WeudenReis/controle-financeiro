@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import type { NoteSummary } from '@/types/finance'
 import { NOTE_FIELD, noteText } from './note-text'
-import { groupNotes } from './notes'
+import { groupNotes, longDate, noteTags, rowDate, sortNotes } from './notes'
 
-const nota = (id: string, edited_at: string, pinned = false): NoteSummary => ({ id, folder_id: null, title: id, preview: '', pinned, edited_at, created_at: edited_at, deleted_at: null })
+const nota = (id: string, edited_at: string, pinned = false): NoteSummary => ({ id, folder_id: null, title: id, preview: '', excerpt: '', tags: [], pinned, edited_at, created_at: edited_at, deleted_at: null })
 
 describe('groupNotes', () => {
   it('fixadas, hoje, ontem, semana, mês, mês do ano e ano, no horário de Brasília', () => {
@@ -24,11 +24,36 @@ describe('groupNotes', () => {
       ['Fixadas', 'fixa'],
       ['Hoje', 'hoje'],
       ['Ontem', 'madrugada'],
-      ['7 dias anteriores', 'semana'],
-      ['30 dias anteriores', 'mes'],
+      ['7 Dias Anteriores', 'semana'],
+      ['30 Dias Anteriores', 'mes'],
       ['Março', 'marco'],
       ['2025', 'antiga'],
     ])
+  })
+})
+
+describe('ordem e datas da lista', () => {
+  const velha = { ...nota('b10', '2026-12-01T12:00:00Z'), created_at: '2026-12-20T12:00:00Z' }
+  const nova = nota('b9', '2026-12-10T12:00:00Z')
+  const fixa = nota('z', '2020-01-01T12:00:00Z', true)
+  const ids = (l: NoteSummary[]) => l.map((n) => n.id)
+  it('por edição, criação ou título, com as fixadas sempre em cima', () => {
+    expect(ids(sortNotes([velha, nova, fixa], 'edited'))).toEqual(['z', 'b9', 'b10'])
+    expect(ids(sortNotes([velha, nova, fixa], 'created'))).toEqual(['z', 'b10', 'b9'])
+    expect(ids(sortNotes([velha, nova, fixa], 'title'))).toEqual(['z', 'b9', 'b10'])
+    expect(groupNotes(sortNotes([velha, nova, fixa], 'title'), '2026-12-21', 'title').map((g) => g.label)).toEqual(['Fixadas', 'Notas'])
+  })
+  it('hoje mostra a hora, a semana mostra o dia, antes disso a data', () => {
+    expect(['2026-12-21T17:32:00Z', '2026-12-21T01:00:00Z', '2026-12-15T12:00:00Z', '2026-12-14T12:00:00Z'].map((d) => rowDate(d, '2026-12-21'))).toEqual(['14:32', 'Ontem', 'Terça-feira', '14/12/2026'])
+  })
+  it('data no alto da nota', () => {
+    expect(longDate('2026-12-22T17:32:00Z')).toBe('22 de dezembro de 2026 às 14:32')
+  })
+})
+
+describe('etiquetas', () => {
+  it('uma palavra depois do #, sem repetir e sem confundir com número ou endereço', () => {
+    expect(noteTags('Feira #casa #Casa\n#contas-fixas (#ação) #1 a#b site.com/#topo ##x')).toEqual(['casa', 'contas-fixas', 'ação'])
   })
 })
 

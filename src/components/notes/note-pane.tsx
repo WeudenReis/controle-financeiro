@@ -5,20 +5,20 @@ import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { CaretLeft, WifiSlash } from '@phosphor-icons/react'
 import type { NoteSummary } from '@/types/finance'
-import { Menu, type MenuEntry } from '@/components/board/menu'
-import { useMedia } from '@/components/recurring/use-media'
+import type { MenuEntry } from '@/components/board/menu'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NOTE_EVENT, type NoteEventDetail } from '@/lib/client/use-realtime'
 import { deviceId } from '@/lib/client/device'
 import { NoteSession } from '@/lib/client/note-sync'
+import { noteText } from '@/lib/domain/note-text'
 import { cn } from '@/lib/utils'
 import { takeHeldText } from './hold-keyboard'
 import { useVisibleArea } from './use-keyboard'
 
 const Loading = () => (
-  <div className="flex flex-1 flex-col gap-3 p-4 lg:p-8" aria-busy="true" aria-label="Abrindo a nota">
+  <div className="mx-auto flex w-full max-w-[884px] flex-1 flex-col gap-3 p-5 pt-10 lg:px-8" aria-busy="true" aria-label="Abrindo a nota">
     <Skeleton className="h-9 w-2/3" />
     <Skeleton className="h-5" />
     <Skeleton className="h-5 w-4/5" />
@@ -34,6 +34,16 @@ const POLL_ALONE_MS = 3000
 const QUIET_AFTER_MS = 60_000
 const POLL_QUIET_MS = 30_000
 
+const TEXT_MS = 120 // título e prévia da lista acompanham a digitação, sem recalcular a cada tecla
+
+export interface LiveText {
+  id: string
+  title: string
+  preview: string
+  // alguém escreveu nesta visita (a nota sobe na lista na hora)
+  at: string | null
+}
+
 interface NotePaneProps {
   id: string
   // pasta da nota nova; undefined = nota que já existe
@@ -41,21 +51,31 @@ interface NotePaneProps {
   summary: NoteSummary | undefined
   // true = chega aviso na hora; sem isso, confere mais vezes
   live: boolean
+  small: boolean
+  focus: boolean
+  query: string
   menu: MenuEntry[]
+  // lugar da barra de formatos na barra de cima do computador
+  slots: { tools: HTMLElement | null; more: HTMLElement | null }
+  // a sessão da nota aberta, para quem precisa do texto que está na tela
+  sessionRef: React.RefObject<NoteSession | null>
   onBack: () => void
   onSaved: () => void
+  onText: (t: LiveText) => void
   onRestore: () => void
 }
 
-export function NotePane({ id, create, summary, live, menu, onBack, onSaved, onRestore }: NotePaneProps) {
+export function NotePane({ id, create, live, sessionRef, onSaved, onText, ...rest }: NotePaneProps) {
   const [session, setSession] = useState<NoteSession | null>(null)
   // o que valia ao abrir: depois da primeira gravação a nota deixa de ser nova, mas a sessão é a mesma
-  const start = useRef({ create, onSaved })
+  const start = useRef({ create, onSaved, onText })
   start.current.onSaved = onSaved
+  start.current.onText = onText
 
   useEffect(() => {
     const s = new NoteSession(id, start.current.create, () => start.current.onSaved())
     setSession(s)
+    sessionRef.current = s
     void s.start()
     const pull = () => {
       if (document.visibilityState === 'visible') void s.sync()
@@ -64,15 +84,30 @@ export function NotePane({ id, create, summary, live, menu, onBack, onSaved, onR
       const d = (e as CustomEvent<NoteEventDetail>).detail
       if (d.id === id && d.by !== deviceId()) pull()
     }
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let at: string | null = null
+    const read = () => {
+      timer = null
+      const { title, preview } = noteText(s.doc)
+      start.current.onText({ id, title, preview, at })
+    }
+    const wrote = (_: Uint8Array, origin: unknown) => {
+      if (origin !== 'server') at = new Date().toISOString()
+      timer ??= setTimeout(read, TEXT_MS)
+    }
+    s.doc.on('update', wrote)
     window.addEventListener(NOTE_EVENT, notice)
     window.addEventListener('online', pull)
     return () => {
+      if (timer) clearTimeout(timer)
+      s.doc.off('update', wrote)
       window.removeEventListener(NOTE_EVENT, notice)
       window.removeEventListener('online', pull)
+      if (sessionRef.current === s) sessionRef.current = null
       takeHeldText() // saiu antes de o editor abrir: não deixa o campo invisível para trás
       void s.close()
     }
-  }, [id])
+  }, [id, sessionRef])
 
   useEffect(() => {
     if (!session) return
@@ -90,42 +125,57 @@ export function NotePane({ id, create, summary, live, menu, onBack, onSaved, onR
   }, [session, live])
 
   return session && session.id === id ? (
-    <Open key={id} session={session} fresh={!!start.current.create} trashed={!!summary?.deleted_at} menu={menu} onBack={onBack} onRestore={onRestore} />
+    <Open key={id} session={session} fresh={!!start.current.create} {...rest} />
   ) : (
-    <Frame onBack={onBack}>
+    <Frame small={rest.small} onBack={rest.onBack}>
       <Loading />
     </Frame>
   )
 }
 
-function Frame({ children, onBack, end, tools, keyboard }: { children: React.ReactNode; onBack: () => void; end?: React.ReactNode; tools?: boolean; keyboard?: { height: number; top: number } | null }) {
+interface FrameProps {
+  small: boolean
+  children: React.ReactNode
+  onBack: () => void
+  // botões da direita, no celular (no computador eles ficam na barra de cima da tela)
+  end?: React.ReactNode
+  keyboard?: { height: number; top: number } | null
+}
+
+function Frame({ small, children, onBack, end, keyboard }: FrameProps) {
   return (
     <section
       data-tela="nota"
       aria-label="Nota"
       style={keyboard ? { height: keyboard.height, transform: `translateY(${keyboard.top}px)` } : undefined}
-      className="flex flex-col bg-p-surface max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:z-40 max-lg:h-dvh lg:relative lg:h-full lg:min-w-0 lg:flex-1"
+      className="notas-tema flex flex-col bg-p-surface max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:z-40 max-lg:h-dvh lg:min-h-0 lg:min-w-0 lg:flex-1"
     >
-      {/* no computador largo, as opções ficam na mesma linha dos formatos */}
-      <header className={cn('shrink-0 border-b border-p-line pt-safe lg:border-0 lg:pt-0', tools && 'xl:absolute xl:right-0 xl:top-0.5 xl:z-10')}>
-        <div className="flex h-14 items-center justify-between gap-2 px-2 lg:h-12 lg:px-4">
-          <button type="button" onClick={onBack} className="inline-flex h-11 items-center gap-1 rounded-ctl pl-1 pr-3 text-lg font-medium lg:hidden">
-            <CaretLeft size={22} weight="bold" aria-hidden />
-            Notas
-          </button>
-          <div className="ml-auto flex items-center gap-1">{end}</div>
-        </div>
-      </header>
+      {small && (
+        <header className="shrink-0 pt-safe">
+          <div className="flex h-14 items-center justify-between gap-2 px-2">
+            <button type="button" onClick={onBack} className="inline-flex h-11 items-center gap-1 rounded-ctl pl-1 pr-3 text-lg text-n-link">
+              <CaretLeft size={22} weight="bold" aria-hidden />
+              Notas
+            </button>
+            <div className="ml-auto flex items-center gap-1">{end}</div>
+          </div>
+        </header>
+      )}
       {children}
     </section>
   )
 }
 
-function Open({ session, fresh, trashed, menu, onBack, onRestore }: { session: NoteSession; fresh: boolean; trashed: boolean; menu: MenuEntry[]; onBack: () => void; onRestore: () => void }) {
+type OpenProps = Omit<NotePaneProps, 'id' | 'create' | 'live' | 'sessionRef' | 'onSaved' | 'onText'> & { session: NoteSession; fresh: boolean }
+
+function Open({ session, fresh, summary, small, focus, query, menu, slots, onBack, onRestore }: OpenProps) {
   const state = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot)
-  const small = !useMedia('(min-width: 1024px)')
   const area = useVisibleArea(small)
   const [writing, setWriting] = useState(false)
+  // no celular os botões ficam no cabeçalho da própria nota
+  const [end, setEnd] = useState<HTMLElement | null>(null)
+  const [born] = useState(() => new Date().toISOString())
+  const trashed = !!summary?.deleted_at
 
   // atrás da nota em tela cheia, a lista não rola
   useEffect(() => {
@@ -137,29 +187,19 @@ function Open({ session, fresh, trashed, menu, onBack, onRestore }: { session: N
     }
   }, [small])
 
-  const waiting = state === 'loading' || (state === 'offline' && session.isEmpty())
+  const waiting = state === 'loading' || (state === 'offline' && session.isEmpty() && !fresh)
   return (
     <Frame
+      small={small}
       onBack={onBack}
-      tools={!trashed && !waiting && state !== 'gone'}
       keyboard={area?.keyboard ? area : null}
       end={
         <>
-          <span role="status" className={cn('flex items-center gap-1.5 text-sm', state === 'refused' ? 'text-p-out' : 'text-p-ink-2')}>
-            {state === 'offline' && (
-              <>
-                <WifiSlash size={16} weight="fill" aria-hidden />
-                Sem internet, guardado aqui
-              </>
-            )}
-            {state === 'refused' && session.problem}
-          </span>
-          {trashed && state !== 'gone' && <Button onClick={onRestore}>Recuperar</Button>}
-          {state !== 'gone' && menu.length > 0 && <Menu label="Opções da nota" items={menu} />}
-          {writing && small && (
-            <Button variant="ghost" onClick={() => (document.activeElement as HTMLElement | null)?.blur()}>
+          <span ref={setEnd} />
+          {writing && (
+            <button type="button" onClick={() => (document.activeElement as HTMLElement | null)?.blur()} className="h-11 rounded-ctl px-3 text-lg font-semibold text-n-link">
               Pronto
-            </Button>
+            </button>
           )}
         </>
       }
@@ -173,7 +213,36 @@ function Open({ session, fresh, trashed, menu, onBack, onRestore }: { session: N
       ) : waiting ? (
         <Loading />
       ) : (
-        <NoteEditor session={session} editable={!trashed} fresh={fresh} keyboard={!!area?.keyboard} onFocusChange={setWriting} />
+        <NoteEditor
+          session={session}
+          editable={!trashed}
+          fresh={fresh}
+          small={small}
+          keyboard={!!area?.keyboard}
+          focus={focus}
+          query={query}
+          title={summary?.title || 'Nova Nota'}
+          dates={summary ? { edited: summary.edited_at, created: summary.created_at } : fresh ? { edited: born, created: born } : null}
+          slots={small ? { tools: null, more: end } : slots}
+          menu={menu}
+          onFocusChange={setWriting}
+          status={
+            <span role="status" className={cn('contents', state === 'refused' && 'text-p-out')}>
+              {state === 'offline' && (
+                <span className="flex items-center gap-1.5">
+                  <WifiSlash size={14} weight="fill" aria-hidden />
+                  Sem internet, guardado aqui
+                </span>
+              )}
+              {state === 'refused' && <span>{session.problem}</span>}
+              {trashed && (
+                <Button size="sm" onClick={onRestore}>
+                  Recuperar
+                </Button>
+              )}
+            </span>
+          }
+        />
       )}
     </Frame>
   )

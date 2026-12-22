@@ -254,6 +254,8 @@ const deviceId = z.string({ error: 'Aparelho inválido.' }).regex(/^[A-Za-z0-9-]
 
 export const noteSyncSchema = z.object({
   by: deviceId,
+  // versão dos formatos que este aparelho conhece (NOTE_FORMAT); o app antigo não manda
+  format: z.number().int().default(1),
   // o que este aparelho já tem (vetor de estado do Yjs)
   have: b64.max(100_000),
   // o que ele escreveu e o servidor ainda não viu

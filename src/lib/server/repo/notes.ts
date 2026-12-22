@@ -3,6 +3,7 @@ import { and, asc, desc, eq, isNull, lt, sql } from 'drizzle-orm'
 import * as Y from 'yjs'
 import type { LastNote, NoteFolder, NotesList, NoteSummary, NoteSyncResult } from '@/types/finance'
 import { noteText } from '@/lib/domain/note-text'
+import { noteTags } from '@/lib/domain/notes'
 import type { Db } from '../db/client'
 import { noteFolders, notes } from '../db/schema'
 import { HttpError } from '../http'
@@ -10,6 +11,8 @@ import { COM, SEM, plain } from './activity'
 
 export const TRASH_DAYS = 30
 const STATE_MAX = 4_000_000 // base64: cerca de 3 MB por nota
+const EXCERPT_MAX = 400
+const PREVIEW_MAX = 160
 
 const summary = {
   id: notes.id,
@@ -20,16 +23,28 @@ const summary = {
   edited_at: notes.edited_at,
   created_at: notes.created_at,
   deleted_at: notes.deleted_at,
+  body: sql<string>`left(${notes.body}, 20000)`,
 }
 
 type SummaryRow = { [K in keyof typeof summary]: (typeof notes.$inferSelect)[K] }
 
-const toSummary = (r: SummaryRow): NoteSummary => ({
+const toSummary = ({ body, ...r }: SummaryRow): NoteSummary => ({
   ...r,
+  excerpt: body.slice(body.indexOf('\n') + 1 || body.length).slice(0, EXCERPT_MAX),
+  tags: noteTags(body),
   edited_at: r.edited_at.toISOString(),
   created_at: r.created_at.toISOString(),
   deleted_at: r.deleted_at ? r.deleted_at.toISOString() : null,
 })
+
+// Na busca, a prévia mostra o trecho achado (a não ser que ele já esteja no título).
+function found(r: SummaryRow, q: string): SummaryRow {
+  const at = plain(r.body).indexOf(q)
+  const title = r.body.indexOf('\n')
+  if (at < 0 || title < 0 || at < title) return r
+  const from = Math.max(r.body.lastIndexOf('\n', at) + 1, at - 24)
+  return { ...r, preview: r.body.slice(from, from + PREVIEW_MAX).replace(/\n/g, ' ') }
+}
 
 export async function listNotes(db: Db, search = '', now: Date = new Date()): Promise<NotesList> {
   // apagada há mais de 30 dias some de vez
@@ -44,7 +59,7 @@ export async function listNotes(db: Db, search = '', now: Date = new Date()): Pr
       .orderBy(desc(notes.pinned), desc(notes.edited_at), desc(notes.id)),
     db.select({ id: noteFolders.id, name: noteFolders.name }).from(noteFolders).orderBy(asc(noteFolders.name), asc(noteFolders.id)),
   ])
-  return { notes: rows.map(toSummary), folders }
+  return { notes: rows.map(r => toSummary(q ? found(r, q) : r)), folders }
 }
 
 export async function getNote(db: Db, id: string): Promise<NoteSummary | null> {
