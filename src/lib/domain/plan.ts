@@ -501,3 +501,28 @@ export function planCandidates(o: PlanInput, view: PlanMonth, line: PlanLine): T
     .filter((t) => t.type === type && t.status !== 'agendado' && t.nature !== 'investimento' && t.date >= start && t.date <= end && !used.has(t.id))
     .sort((a, b) => Math.abs(toCents(a.amount) - target) - Math.abs(toCents(b.amount) - target) || b.date.localeCompare(a.date))
 }
+
+// ───────────── a barra do recebimento, em blocos ─────────────
+
+export type BlockTone = 'paid' | 'open' | 'reserve' | 'left'
+
+export interface PlanBlock {
+  key: string
+  cents: number
+  tone: BlockTone
+}
+
+// O dinheiro do recebimento repartido: um bloco por conta, do tamanho do valor.
+// `limit` = onde o dinheiro acaba (0 a 1), quando as contas passam do que entra.
+export function planBlocks(side: PlanSide): { blocks: PlanBlock[]; limit: number | null } {
+  const blocks: PlanBlock[] = []
+  for (const l of side.bills) {
+    const paid = toCents(l.paid)
+    if (paid > 0) blocks.push({ key: `${l.item.id}-p`, cents: paid, tone: 'paid' })
+    if (toCents(l.value) > paid) blocks.push({ key: l.item.id, cents: toCents(l.value) - paid, tone: 'open' })
+  }
+  for (const l of side.reserves) blocks.push({ key: l.item.id, cents: toCents(l.value), tone: 'reserve' })
+  const out = blocks.reduce((s, b) => s + b.cents, 0)
+  if (side.left > 0) blocks.push({ key: 'sobra', cents: toCents(side.left), tone: 'left' })
+  return { blocks, limit: side.left < 0 && out > 0 ? toCents(side.income) / out : null }
+}

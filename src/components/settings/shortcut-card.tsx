@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CheckCircle, Copy } from '@phosphor-icons/react'
+import { CheckCircle } from '@phosphor-icons/react'
 import useSWR from 'swr'
 import type { Wallet } from '@/types/finance'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,7 @@ import { toast } from '@/components/ui/toast'
 import { api } from '@/lib/client/api'
 import { fullDateTime } from '@/lib/client/relative-time'
 import { formatBRL } from '@/lib/domain/money'
+import { CopyRow, Steps } from './guide-parts'
 
 // Compras por aproximação registradas pelo app Atalhos do iPhone (automação "Carteira").
 // O código aparece uma vez só, ao gerar: o servidor guarda apenas o hash.
@@ -125,28 +126,6 @@ export function ShortcutCard({ wallets, rev }: { wallets: Wallet[]; rev: number 
   )
 }
 
-function CopyRow({ label, value }: { label: string; value: string }) {
-  const [done, setDone] = useState(false)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value)
-      setDone(true)
-      setTimeout(() => setDone(false), 2000)
-    } catch {
-      toast.error('Não deu para copiar. Segure o texto para copiar à mão.')
-    }
-  }
-  return (
-    <div className="mt-2 flex items-center gap-2 rounded-ctl bg-p-surface-2 p-2 pl-3">
-      <span className="min-w-0 flex-1 select-all break-all text-sm">{value}</span>
-      <Button variant="secondary" onClick={copy} aria-label={`Copiar ${label}`} className="shrink-0">
-        {done ? <CheckCircle size={18} weight="fill" aria-hidden /> : <Copy size={18} weight="fill" aria-hidden />}
-        {done ? 'Copiado' : 'Copiar'}
-      </Button>
-    </div>
-  )
-}
-
 function Guide({ code, wallet, connected, onClose }: { code: string; wallet: string; connected: boolean; onClose: () => void }) {
   const url = `${window.location.origin}/api/shortcut/purchase`
   const b = (t: string) => <strong className="font-semibold text-p-ink">{t}</strong>
@@ -182,16 +161,7 @@ function Guide({ code, wallet, connected, onClose }: { code: string; wallet: str
     <Sheet open onClose={onClose} title="Configurar no iPhone">
       <div className="flex flex-col gap-5">
         <p className="text-base text-p-ink-2">Faça no próprio iPhone. O código aparece só agora.</p>
-        <ol className="flex flex-col gap-4">
-          {steps.map((s, i) => (
-            <li key={i} className="flex gap-3">
-              <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-pill bg-p-brand text-sm font-semibold text-p-brand-ink">
-                {i + 1}
-              </span>
-              <div className="min-w-0 flex-1 pt-0.5 text-base text-p-ink-2">{s}</div>
-            </li>
-          ))}
-        </ol>
+        <Steps steps={steps} />
         <p role="status" className="flex items-center gap-2 rounded-ctl bg-p-surface-2 px-3 py-3 text-base font-medium">
           <CheckCircle size={22} weight="fill" aria-hidden className={connected ? 'text-p-in' : 'text-p-ink-2'} />
           {connected ? 'Conectado. Agora é só pagar.' : 'Esperando o teste do iPhone.'}
