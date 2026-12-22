@@ -4,6 +4,7 @@ import { prettyBankText } from '@/lib/domain/bank-description'
 import { NOTE_FORMAT } from '@/lib/domain/notes'
 import type {
   ActivityEntry,
+  BillNoticeSettings,
   Board,
   BoardCard,
   BoardColumn,
@@ -174,6 +175,7 @@ export const api = {
     remove: (endpoint: string) => request<{ ok: true }>('DELETE', '/api/push', { endpoint }),
     removeDevice: (id: string) => del(`/api/push/${id}`),
     test: () => post<{ sent: number; failed: number }>('/api/push/test'),
+    bills: (input: BillNoticeSettings) => request<BillNoticeSettings>('PUT', '/api/push/bills', input),
   },
   activity: {
     list: (opts: { limit?: number; before?: string; page?: number; q?: string; from?: string | null; to?: string | null; entities?: string[] } = {}) => {

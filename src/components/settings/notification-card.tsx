@@ -2,17 +2,20 @@
 
 import { useState } from 'react'
 import { CheckCircle, X } from '@phosphor-icons/react'
+import type { BillNoticeSettings } from '@/types/finance'
 import { useTurnOn, WHY } from '@/components/reminders/push-notice'
 import { Button, IconButton } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Field, Input } from '@/components/ui/field'
 import { Card } from '@/components/ui/section'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
 import { api } from '@/lib/client/api'
 import { disablePush, usePush } from '@/lib/client/push'
 
-// Quais aparelhos recebem os lembretes.
+// Quais aparelhos recebem as notificações, e o aviso das contas.
 export function NotificationCard() {
-  const { state, devices, mine, reload } = usePush()
+  const { state, devices, mine, bills, reload } = usePush()
   const { busy, turnOn } = useTurnOn()
   const [testing, setTesting] = useState(false)
 
@@ -90,8 +93,30 @@ export function NotificationCard() {
               ))}
             </ul>
           )}
+          {devices.length > 0 && bills && <BillNotices saved={bills} onSave={(next) => run(() => api.push.bills(next).finally(reload))} />}
         </div>
       )}
     </Card>
+  )
+}
+
+function BillNotices({ saved, onSave }: { saved: BillNoticeSettings; onSave: (next: BillNoticeSettings) => Promise<void> }) {
+  const [draft, setDraft] = useState<BillNoticeSettings | null>(null)
+  const now = draft ?? saved
+  // o campo de hora muda a cada tecla: grava quando ele sai do campo
+  async function save(next: BillNoticeSettings) {
+    setDraft(next)
+    if (next.on !== saved.on || next.time !== saved.time) await onSave(next)
+    setDraft(null)
+  }
+  return (
+    <div className="border-t border-p-line pt-3">
+      <Checkbox label="Avisar das contas" hint="Na véspera, no dia, se alguma ficar em aberto e na hora de guardar." checked={now.on} onChange={(e) => save({ ...now, on: e.target.checked })} />
+      {now.on && (
+        <Field label="Horário" className="mt-2 max-w-[160px]">
+          {(p) => <Input {...p} type="time" value={now.time} onChange={(e) => e.target.value && setDraft({ ...now, time: e.target.value })} onBlur={() => save(now)} className="appearance-none" />}
+        </Field>
+      )}
+    </div>
   )
 }

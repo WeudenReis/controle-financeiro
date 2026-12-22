@@ -32,7 +32,7 @@ const toDevice = (r: Row): PushDevice => ({ id: r.id, name: r.name, created_at: 
 // só os ligados com a senha de hoje
 const listed = (db: Db) => db.select().from(pushDevices).where(eq(pushDevices.lock, lockNow())).orderBy(asc(pushDevices.created_at), asc(pushDevices.id))
 
-export async function getPushInfo(db: Db): Promise<PushInfo> {
+export async function getDevices(db: Db): Promise<Pick<PushInfo, 'key' | 'devices'>> {
   return { key: (await keys(db)).publicKey, devices: (await listed(db)).map(toDevice) }
 }
 

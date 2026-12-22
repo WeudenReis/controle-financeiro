@@ -315,6 +315,8 @@ export const reminderCreateSchema = reminderFields
 export const reminderUpdateSchema = reminderFields.refine(often, oftenError).transform(tidy)
 export const reminderSnoozeSchema = z.object({ until: z.iso.datetime({ error: 'Horário inválido.', offset: true }) })
 
+export const billNoticesSchema = z.object({ on: z.boolean(), time: clockTime })
+
 // Só os serviços de notificação dos navegadores: o servidor não manda nada para outro endereço.
 const PUSH_HOST = /^(web\.push\.apple\.com|fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/
 const pushEndpoint = z
