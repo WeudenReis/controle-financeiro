@@ -23,12 +23,13 @@ import { cn } from '@/lib/utils'
 
 const PAGE = 25
 
-type Filter = 'tudo' | 'lancamentos' | 'metas' | 'bancos' | 'quadro' | 'notas' | 'acesso' | 'ajustes'
+type Filter = 'tudo' | 'lancamentos' | 'metas' | 'dividas' | 'bancos' | 'quadro' | 'notas' | 'acesso' | 'ajustes'
 
 const FILTERS: Array<{ value: Filter; label: string; entities: ActivityEntity[] }> = [
   { value: 'tudo', label: 'Tudo', entities: [] },
   { value: 'lancamentos', label: 'Lançamentos', entities: ['transaction'] },
   { value: 'metas', label: 'Metas', entities: ['goal'] },
+  { value: 'dividas', label: 'Dívidas', entities: ['debt'] },
   { value: 'bancos', label: 'Bancos', entities: ['bank', 'sync', 'wallet'] },
   { value: 'quadro', label: 'Quadro', entities: ['board', 'card'] },
   { value: 'notas', label: 'Notas', entities: ['note'] },
@@ -42,6 +43,7 @@ const ICON: Record<ActivityEntity, string> = {
   rule: 'Repeat',
   recurrence: 'Repeat',
   goal: 'Target',
+  debt: 'HandCoins',
   budget: 'Percent',
   settings: 'GearSix',
   bank: 'Bank',

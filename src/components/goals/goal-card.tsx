@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Money } from '@/components/ui/money'
 import { CategoryTile } from '@/components/transactions/tx-parts'
+import { isSaving } from '@/lib/client/use-snapshot'
 import { goalFacts, goalState, pctText } from './goal-utils'
 
 // Barra de progresso em champagne (só preenchimento, nunca texto sobre ela)
@@ -39,7 +40,7 @@ export function GoalCard({ goal, progress, onOpen, onSave, flash }: GoalCardProp
         <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
           <h3 className="w-full text-lg font-semibold">
             {/* o nome é o botão do cartão inteiro (cobre o cartão com ::after); o botão Guardar fica por cima */}
-            <button type="button" onClick={() => onOpen(goal.id)} className="w-full truncate text-left after:absolute after:inset-0 after:rounded-card focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-p-brand">
+            <button type="button" disabled={isSaving(goal.id)} onClick={() => onOpen(goal.id)} className="w-full truncate text-left after:absolute after:inset-0 after:rounded-card focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-p-brand">
               {goal.name}
             </button>
           </h3>
@@ -65,7 +66,7 @@ export function GoalCard({ goal, progress, onOpen, onSave, flash }: GoalCardProp
         </ul>
       )}
 
-      <Button block onClick={() => onSave(goal.id)} className="relative z-10 mt-auto">
+      <Button block disabled={isSaving(goal.id)} onClick={() => onSave(goal.id)} className="relative z-10 mt-auto">
         Guardar
       </Button>
     </article>

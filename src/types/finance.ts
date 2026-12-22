@@ -187,6 +187,33 @@ export interface GoalInput {
   icon?: string
 }
 
+export interface DebtPayment {
+  id: string
+  debt_id: string
+  amount: number
+  date: string
+  note: string | null
+}
+
+// O que devo a alguém. O que falta é sempre total - pagamentos.
+export interface Debt {
+  id: string
+  name: string
+  total: number
+  // quanto combinei de pagar por mês; null = sem combinado
+  monthly: number | null
+  note: string | null
+  created_at: string
+  payments: DebtPayment[]
+}
+
+export interface DebtInput {
+  name: string
+  total: number
+  monthly?: number | null
+  note?: string | null
+}
+
 export interface Budget {
   category: string
   limit: number
@@ -238,6 +265,7 @@ export type ActivityEntity =
   | 'rule'
   | 'recurrence'
   | 'goal'
+  | 'debt'
   | 'budget'
   | 'settings'
   | 'bank'
@@ -279,6 +307,7 @@ export interface Snapshot {
   rules: CategoryRule[]
   recurrence_overrides: RecurrenceOverride[]
   goals: Goal[]
+  debts: Debt[]
   budgets: Budget[]
   settings: Settings
   boards: Board[]

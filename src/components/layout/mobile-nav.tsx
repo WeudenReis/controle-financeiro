@@ -31,7 +31,7 @@ export function MobileTopBar() {
   )
 }
 
-const MORE_PATHS = ['/notes', '/transactions', '/recurring', '/board', '/accounts', '/organize', '/categories', '/activity', '/settings']
+const MORE_PATHS = ['/debts', '/notes', '/transactions', '/recurring', '/board', '/accounts', '/organize', '/categories', '/activity', '/settings']
 
 function Tab({ href, label, active, children }: { href: string; label: string; active: boolean; children: React.ReactNode }) {
   const tab = useTabLink(href)
