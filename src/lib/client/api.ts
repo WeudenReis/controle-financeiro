@@ -1,6 +1,7 @@
 // Chamadas à API do Poupi, tipadas. Erro do servidor ({ error }) vira ApiError com a mensagem em português.
 // 401 manda para /entrar (a sessão venceu).
 import { prettyBankText } from '@/lib/domain/bank-description'
+import { NOTE_FORMAT } from '@/lib/domain/notes'
 import type {
   ActivityEntry,
   Board,
@@ -145,7 +146,7 @@ export const api = {
   rev: { get: () => get<{ rev: number; build?: string; note?: LastNote | null }>('/api/rev') },
   notes: {
     list: (q = '') => get<NotesList>(`/api/notes${q ? `?q=${encodeURIComponent(q)}` : ''}`),
-    sync: (id: string, input: NoteSyncInput) => post<NoteSyncResult>(`/api/notes/${id}/sync`, input),
+    sync: (id: string, input: NoteSyncInput) => post<NoteSyncResult>(`/api/notes/${id}/sync`, { ...input, format: NOTE_FORMAT }),
     update: (id: string, p: { pinned?: boolean; folder_id?: string | null; deleted?: boolean }) => patch<NoteSummary>(`/api/notes/${id}`, p),
     // blank: limpeza da nota em branco; o servidor recusa se ela tiver texto
     remove: (id: string, blank = false) => del(`/api/notes/${id}${blank ? '?vazia=1' : ''}`),

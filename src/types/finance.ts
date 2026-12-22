@@ -422,6 +422,10 @@ export interface NoteSummary {
   folder_id: string | null
   title: string
   preview: string
+  // começo do texto, com as quebras de linha (miniatura da galeria)
+  excerpt: string
+  // etiquetas escritas no texto, sem o #
+  tags: string[]
   pinned: boolean
   edited_at: string
   created_at: string

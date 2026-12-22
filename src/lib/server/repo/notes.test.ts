@@ -142,6 +142,20 @@ describe('lista, apagadas e pastas', () => {
     expect((await listNotes(db, '%x')).notes).toHaveLength(0)
   })
 
+  it('a lista traz etiquetas e o começo do texto; a busca mostra o trecho achado', async () => {
+    const pc = new Device('pc')
+    pc.write('Viagem #férias')
+    for (let i = 0; i < 40; i++) pc.write(`passeio ${i}`)
+    pc.write('levar o cartão de vacinação #saúde')
+    await pc.sync({ create })
+    const [n] = (await listNotes(db)).notes
+    expect(n.tags).toEqual(['férias', 'saúde'])
+    expect(n.excerpt.split('\n').slice(0, 2)).toEqual(['passeio 0', 'passeio 1'])
+    expect(n).not.toHaveProperty('body')
+    expect((await listNotes(db, 'vacinacao')).notes[0].preview).toBe('levar o cartão de vacinação #saúde')
+    expect((await listNotes(db, 'viagem')).notes[0].preview).toBe(n.preview)
+  })
+
   it('nota viva não é apagada de vez; apagada some depois de 30 dias', async () => {
     await salvar('fica')
     expect(await destroyNote(db, ID)).toBe('in_use')

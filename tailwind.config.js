@@ -33,6 +33,14 @@ module.exports = {
         'p-side-active-ink': v('side-active-ink'),
         'p-side-in': v('side-in'),
         'p-side-warn': v('side-warn'),
+        // só nas notas (.notas-tema)
+        'n-side': 'var(--n-side)',
+        'n-hover': 'var(--n-hover)',
+        'n-pick': 'var(--n-pick)',
+        'n-pick-off': 'var(--n-pick-off)',
+        'n-accent': 'var(--n-accent)',
+        'n-accent-ink': 'var(--n-accent-ink)',
+        'n-link': 'var(--n-link)',
       },
       borderRadius: {
         card: '16px', // cartão e folha

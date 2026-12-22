@@ -5,6 +5,7 @@
 // Enquanto o servidor não confirma tudo, o documento fica guardado no aparelho, mesmo com o app fechado.
 import * as Y from 'yjs'
 import { noteText } from '@/lib/domain/note-text'
+import { NOTE_FORMAT } from '@/lib/domain/notes'
 import { api, ApiError, type NoteSyncInput } from './api'
 import { deviceId } from './device'
 import type { NotePlace } from '@/types/finance'
@@ -313,7 +314,7 @@ export class NoteSession {
   leave() {
     this.keep()
     if (this.idle || (!this.dirty && this.movedTo === null)) return
-    const body = JSON.stringify(this.body())
+    const body = JSON.stringify({ ...this.body(), format: NOTE_FORMAT })
     if (body.length > KEEPALIVE_MAX) return void this.sync()
     const { key } = this
     const raw = keptOf(this.id).find((k) => k.key === key)
@@ -322,6 +323,11 @@ export class NoteSession {
       (r) => r.ok && raw && dropKept([raw]),
       () => undefined,
     )
+  }
+
+  // A nota inteira, com o que ainda não subiu; null = ainda não se sabe o que ela tem.
+  copy(): string | null {
+    return this.loaded ? to64(Y.encodeStateAsUpdate(this.doc)) : null
   }
 
   isEmpty(): boolean {
