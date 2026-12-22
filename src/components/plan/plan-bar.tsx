@@ -1,8 +1,6 @@
-import type { PlanSide } from '@/lib/domain/plan'
-import { formatBRL, toCents } from '@/lib/domain/money'
+import { planBlocks, type BlockTone as Tone, type PlanSide } from '@/lib/domain/plan'
+import { formatBRL } from '@/lib/domain/money'
 import { cn } from '@/lib/utils'
-
-type Tone = 'paid' | 'open' | 'reserve' | 'left'
 
 const TONE: Record<Tone, string> = {
   paid: 'bg-p-in',
@@ -18,16 +16,8 @@ export function Swatch({ tone }: { tone: Tone }) {
 // O dinheiro do recebimento repartido: um bloco por conta, do tamanho do valor. Bloco cheio = já paga.
 // Se as contas passam do que entra, um risco mostra onde o dinheiro acaba.
 export function PlanBar({ side, small }: { side: PlanSide; small?: boolean }) {
-  const blocks: Array<{ key: string; cents: number; tone: Tone }> = []
-  for (const l of side.bills) {
-    const paid = toCents(l.paid)
-    if (paid > 0) blocks.push({ key: `${l.item.id}-p`, cents: paid, tone: 'paid' })
-    if (toCents(l.value) > paid) blocks.push({ key: l.item.id, cents: toCents(l.value) - paid, tone: 'open' })
-  }
-  for (const l of side.reserves) blocks.push({ key: l.item.id, cents: toCents(l.value), tone: 'reserve' })
-  const out = blocks.reduce((s, b) => s + b.cents, 0)
-  if (side.left > 0) blocks.push({ key: 'sobra', cents: toCents(side.left), tone: 'left' })
-  const over = side.left < 0 && out > 0
+  const { blocks, limit } = planBlocks(side)
+  const over = limit !== null
   const result = over ? `faltam ${formatBRL(-side.left)}` : `sobram ${formatBRL(side.left)}`
   return (
     <div className="relative" role="img" aria-label={`${formatBRL(side.paid)} pagos, ${formatBRL(side.toPay)} a pagar, ${result}`}>
@@ -41,7 +31,7 @@ export function PlanBar({ side, small }: { side: PlanSide; small?: boolean }) {
           />
         ))}
       </div>
-      {over && <span aria-hidden className="absolute -bottom-1 -top-1 w-[3px] -translate-x-1/2 rounded-pill bg-p-out ring-2 ring-p-surface" style={{ left: `${(toCents(side.income) / out) * 100}%` }} />}
+      {over && <span aria-hidden className="absolute -bottom-1 -top-1 w-[3px] -translate-x-1/2 rounded-pill bg-p-out ring-2 ring-p-surface" style={{ left: `${limit * 100}%` }} />}
     </div>
   )
 }

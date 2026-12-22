@@ -115,6 +115,13 @@ export interface ShortcutInfo {
   last: { at: string; place: string; amount: number } | null
 }
 
+// Widget do iPhone (app Scriptable): o código só serve para baixar o desenho dele
+export interface WidgetInfo {
+  created_at: string
+  // última vez que o iPhone buscou o widget; null = ainda não buscou
+  seen_at: string | null
+}
+
 export type BankStatus = 'ok' | 'reconnect' | 'error'
 
 export interface BankItem {

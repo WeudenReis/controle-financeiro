@@ -133,6 +133,8 @@ export function isPublicPath(pathname: string): boolean {
   if (pathname === '/api/cron/sync') return true
   // o Atalho do iPhone não tem sessão: confere o próprio código e só registra compra
   if (pathname === '/api/shortcut/purchase') return true
+  // o widget do iPhone também não tem sessão: confere o próprio código e só devolve o desenho
+  if (pathname === '/api/widget/image') return true
   if (pathname === '/manifest.json' || pathname === '/sw.js' || pathname === '/offline.html' || pathname === '/favicon.ico') return true
   if (pathname.startsWith('/_next/')) return true
   if (pathname.startsWith('/icons/') || pathname === '/apple-touch-icon.png') return true

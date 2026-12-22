@@ -28,6 +28,7 @@ import type {
   Wallet,
   WalletInput,
   ShortcutInfo,
+  WidgetInfo,
   Snapshot,
   SyncSummary,
   Transaction,
@@ -135,6 +136,11 @@ export const api = {
     get: () => get<{ shortcut: ShortcutInfo | null }>('/api/shortcut'),
     create: (wallet_id: string) => post<{ code: string; shortcut: ShortcutInfo }>('/api/shortcut', { wallet_id }),
     remove: () => del('/api/shortcut'),
+  },
+  widget: {
+    get: () => get<{ widget: WidgetInfo | null }>('/api/widget'),
+    create: () => post<{ script: string; widget: WidgetInfo }>('/api/widget', {}),
+    remove: () => del('/api/widget'),
   },
   rev: { get: () => get<{ rev: number; build?: string; note?: LastNote | null }>('/api/rev') },
   notes: {

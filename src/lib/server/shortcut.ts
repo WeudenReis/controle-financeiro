@@ -1,7 +1,6 @@
 // Compras registradas pelo Atalho do iPhone (automação da Carteira, quando ele aproxima o cartão).
 // O Atalho não tem sessão: usa um código próprio, que só serve para registrar compra numa carteira.
 // Guardamos apenas o hash do código; gerar outro ou desligar invalida o anterior.
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { and, desc, eq, gte } from 'drizzle-orm'
 import type { ShortcutInfo, Transaction } from '@/types/finance'
 import { prettyBankText } from '@/lib/domain/bank-description'
@@ -9,6 +8,7 @@ import { todayBR } from '@/lib/domain/dates'
 import { categoryFromMerchant } from '@/lib/domain/merchants'
 import { normalizeDescription } from '@/lib/domain/normalize'
 import { applyRules } from '@/lib/domain/rules'
+import { hashOf, matches, newCode } from './access-code'
 import type { Db } from './db/client'
 import { appMeta, transactions, wallets } from './db/schema'
 import { listRules } from './repo/rules'
@@ -27,8 +27,6 @@ interface Stored {
   last: ShortcutInfo['last']
 }
 
-const sha = (s: string) => createHash('sha256').update(s).digest()
-
 async function read(db: Db): Promise<Stored | null> {
   const [row] = await db.select({ value: appMeta.value }).from(appMeta).where(eq(appMeta.key, KEY))
   const v = row?.value as Stored | null | undefined
@@ -45,8 +43,8 @@ export async function getShortcutInfo(db: Db): Promise<ShortcutInfo | null> {
 }
 
 export async function createShortcutCode(db: Db, walletId: string): Promise<string> {
-  const code = `poupi-${randomBytes(24).toString('base64url')}`
-  await write(db, { hash: sha(code).toString('hex'), wallet_id: walletId, created_at: new Date().toISOString(), seen_at: null, last: null })
+  const code = newCode()
+  await write(db, { hash: hashOf(code), wallet_id: walletId, created_at: new Date().toISOString(), seen_at: null, last: null })
   return code
 }
 
@@ -56,7 +54,7 @@ export async function removeShortcut(db: Db): Promise<void> {
 
 async function authenticate(db: Db, code: string): Promise<Stored | null> {
   const s = await read(db)
-  return s && timingSafeEqual(sha(code), Buffer.from(s.hash, 'hex')) ? s : null
+  return s && matches(code, s.hash) ? s : null
 }
 
 export type PurchaseResult =
