@@ -12,6 +12,7 @@ import { ySyncPluginKey } from '@tiptap/y-tiptap'
 import StarterKit from '@tiptap/starter-kit'
 import { noteMath } from '@/lib/domain/note-math'
 import { plain, tagSpans } from '@/lib/domain/notes'
+import { LineReminders } from './line-reminders'
 
 export const COLORS = [
   { id: 'roxo', label: 'Roxo' },
@@ -450,7 +451,7 @@ export function safeUrl(raw: string): string | null {
 }
 
 // ── Atalhos do Notas (⌘ vira Ctrl) ──
-export const KEYS: Partial<Record<StyleId | 'tabela' | 'link' | 'destaque', string>> = {
+export const KEYS: Partial<Record<StyleId | 'tabela' | 'link' | 'destaque' | 'lembrete', string>> = {
   titulo: 'Ctrl+Shift+T',
   cabecalho: 'Ctrl+Shift+H',
   subtitulo: 'Ctrl+Shift+J',
@@ -464,6 +465,7 @@ export const KEYS: Partial<Record<StyleId | 'tabela' | 'link' | 'destaque', stri
   tabela: 'Ctrl+Alt+T',
   link: 'Ctrl+K',
   destaque: 'Ctrl+Shift+E',
+  lembrete: 'Ctrl+Alt+R',
 }
 
 // Sem seleção, tabela vazia de 2 x 2. Com texto selecionado, como no Mac, ele vira a tabela: um parágrafo por linha,
@@ -500,10 +502,18 @@ export function insertTable(e: Editor): boolean {
   return true
 }
 
-const Shortcuts = Extension.create<{ onLink: () => void }>({
+// o que o editor pede para a tela abrir
+export interface NoteAsks {
+  onLink: () => void
+  onRemind: () => void
+  // tocou na etiqueta de um lembrete
+  onReminder: (id: string) => void
+}
+
+const Shortcuts = Extension.create<Pick<NoteAsks, 'onLink' | 'onRemind'>>({
   name: 'notaAtalhos',
   priority: 1000,
-  addOptions: () => ({ onLink: () => undefined }),
+  addOptions: () => ({ onLink: () => undefined, onRemind: () => undefined }),
   addKeyboardShortcuts() {
     const e = this.editor
     const style = (s: StyleId) => () => {
@@ -531,6 +541,10 @@ const Shortcuts = Extension.create<{ onLink: () => void }>({
         this.options.onLink()
         return true
       },
+      'Mod-Alt-r': () => {
+        this.options.onRemind()
+        return true
+      },
       Enter: () => moveRow(e, 1),
       'Shift-Enter': () => moveRow(e, -1),
       'Alt-Enter': () => isInTable(e.state) && e.commands.splitBlock(),
@@ -538,7 +552,7 @@ const Shortcuts = Extension.create<{ onLink: () => void }>({
   },
 })
 
-export function noteExtensions(onLink: () => void) {
+export function noteExtensions({ onLink, onRemind, onReminder }: NoteAsks) {
   return [
     // o desfazer é o do Yjs: só desfaz o que foi escrito neste aparelho
     StarterKit.configure({ undoRedo: false, bulletList: false, heading: { levels: [1, 2, 3] }, link: { HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } } }),
@@ -549,6 +563,7 @@ export function noteExtensions(onLink: () => void) {
     TableKit.configure({ table: { resizable: false, cellMinWidth: 80 } }),
     Looks,
     Sections,
-    Shortcuts.configure({ onLink }),
+    LineReminders.configure({ onOpen: onReminder }),
+    Shortcuts.configure({ onLink, onRemind }),
   ]
 }

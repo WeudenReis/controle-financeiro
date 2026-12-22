@@ -378,6 +378,37 @@
 .nota-etiqueta, .nota-nome { color: var(--n-link); }
 .nota-achado { background: #ffe06b; color: #262626; border-radius: 3px; }
 .nota-resultado { margin-left: 0.3em; padding: 0 0.35em; border-radius: 6px; background: var(--p-surface-2); color: var(--n-link); font-weight: 500; cursor: pointer; user-select: none; }
+.nota-lembrete {
+  --sino: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M221.8 175.94C216.25 166.38 208 139.33 208 104a80 80 0 1 0-160 0c0 35.34-8.26 62.38-13.81 71.94A16 16 0 0 0 48 200h40.81a40 40 0 0 0 78.38 0H208a16 16 0 0 0 13.8-24.06ZM128 216a24 24 0 0 1-22.62-16h45.24A24 24 0 0 1 128 216Z'/%3E%3C/svg%3E");
+  margin-left: 0.4em;
+  padding: 1px 8px 1px 6px;
+  border-radius: 999px;
+  background: var(--p-surface-2);
+  color: var(--n-link);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  vertical-align: 0.06em;
+  cursor: pointer;
+  user-select: none;
+}
+.nota-lembrete::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -1px;
+  background: currentColor;
+  mask: var(--sino) center / contain no-repeat;
+  -webkit-mask: var(--sino) center / contain no-repeat;
+}
+.nota-lembrete[data-despertador] {
+  --sino: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M128 40a96 96 0 1 0 96 96 96.11 96.11 0 0 0-96-96Zm48 104h-48a8 8 0 0 1-8-8V88a8 8 0 0 1 16 0v40h40a8 8 0 0 1 0 16ZM61.66 37.66l-32 32a8 8 0 0 1-11.32-11.32l32-32a8 8 0 0 1 11.32 11.32Zm176 32a8 8 0 0 1-11.32 0l-32-32a8 8 0 0 1 11.32-11.32l32 32a8 8 0 0 1 0 11.32Z'/%3E%3C/svg%3E");
+}
+.nota-lembrete[data-atrasado] { background: var(--p-out); color: var(--p-surface); }
 .nota-escondido { display: none; }
 .nota-seta { position: absolute; left: -22px; top: 0; width: 22px; height: 1.27em; opacity: 0; user-select: none; }
 .nota-seta::before {

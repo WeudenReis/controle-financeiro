@@ -1,5 +1,6 @@
 // Validação (Zod 4) do que entra pela API. Mensagens em português.
 import { z } from 'zod'
+import { REMINDER_TEXT_MAX, REPEAT_MIN_MINUTES } from '@/lib/domain/reminders'
 
 const MAX_REAIS = 20_000_000 // 2 bilhões de centavos cabem em integer do Postgres
 
@@ -271,3 +272,65 @@ export const notePatchSchema = z
   .refine(v => Object.keys(v).length > 0, { error: 'Nada para alterar.' })
 
 export const noteFolderSchema = z.object({ name: text('o nome da pasta', 60) })
+
+// ── Lembretes ──
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { error: 'Horário inválido.' })
+const reminderFields = z.object({
+  text: text('o que lembrar', REMINDER_TEXT_MAX),
+  at: z.iso.datetime({ error: 'Escolha o dia e a hora.', offset: true }),
+  every: z.number().int().min(1, { error: 'Escolha um número a partir de 1.' }).max(999, { error: 'Intervalo grande demais.' }).nullable().default(null),
+  unit: z.enum(['minute', 'hour', 'day', 'week', 'month', 'year']).nullable().default(null),
+  weekdays: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+  from: clockTime.nullable().default(null),
+  to: clockTime.nullable().default(null),
+  until: dateSchema.nullable().default(null),
+  alarm: z.boolean().default(false),
+  insist: z.union([z.literal(5), z.literal(10), z.literal(30), z.literal(60)], { error: 'Intervalo inválido.' }).nullable().default(null),
+})
+type ReminderFields = z.infer<typeof reminderFields>
+
+// O que não vale para o tipo escolhido sai: a regra guardada é só a que toca.
+const tidy = <T extends ReminderFields>(r: T): T => {
+  const repeats = r.every !== null && r.unit !== null
+  const short = repeats && (r.unit === 'minute' || r.unit === 'hour')
+  const windowed = short && r.from !== null && r.to !== null && r.from !== r.to
+  return {
+    ...r,
+    every: repeats ? r.every : null,
+    unit: repeats ? r.unit : null,
+    weekdays: repeats && r.unit === 'week' ? Array.from(new Set(r.weekdays)).sort() : [],
+    from: windowed ? r.from : null,
+    to: windowed ? r.to : null,
+    until: repeats ? r.until : null,
+    insist: r.alarm ? null : r.insist,
+  }
+}
+const often = (r: ReminderFields) => r.unit !== 'minute' || r.every === null || r.every >= REPEAT_MIN_MINUTES
+const oftenError = { error: `O menor intervalo é de ${REPEAT_MIN_MINUTES} minutos.` }
+
+export const reminderCreateSchema = reminderFields
+  .extend({ id: z.uuid({ error: 'Lembrete inválido.' }), note_id: z.uuid({ error: 'Nota inválida.' }).nullable().default(null), line: z.boolean().default(false) })
+  .refine(often, oftenError)
+  .transform(tidy)
+export const reminderUpdateSchema = reminderFields.refine(often, oftenError).transform(tidy)
+export const reminderSnoozeSchema = z.object({ until: z.iso.datetime({ error: 'Horário inválido.', offset: true }) })
+
+// Só os serviços de notificação dos navegadores: o servidor não manda nada para outro endereço.
+const PUSH_HOST = /^(web\.push\.apple\.com|fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/
+const pushEndpoint = z
+  .string({ error: 'Aparelho inválido.' })
+  .max(1000)
+  .refine(
+    v => {
+      try {
+        const u = new URL(v)
+        return u.protocol === 'https:' && !u.port && PUSH_HOST.test(u.hostname)
+      } catch {
+        return false
+      }
+    },
+    { error: 'Este navegador usa um serviço de notificação que o Poupi não conhece.' },
+  )
+const pushKey = z.string({ error: 'Aparelho inválido.' }).regex(/^[A-Za-z0-9_-]{16,200}={0,2}$/, { error: 'Aparelho inválido.' })
+export const pushDeviceSchema = z.object({ endpoint: pushEndpoint, keys: z.object({ p256dh: pushKey, auth: pushKey }), old: z.string().max(1000).optional() })
+export const pushEndpointSchema = z.object({ endpoint: pushEndpoint })

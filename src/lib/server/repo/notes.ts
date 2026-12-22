@@ -8,6 +8,7 @@ import type { Db } from '../db/client'
 import { noteFolders, notes } from '../db/schema'
 import { HttpError } from '../http'
 import { COM, SEM, plain } from './activity'
+import { followNote, followStoredNote } from './reminders'
 
 export const TRASH_DAYS = 30
 const STATE_MAX = 4_000_000 // base64: cerca de 3 MB por nota
@@ -91,6 +92,8 @@ export interface SyncInput {
 export interface SyncOutcome extends NoteSyncResult {
   created: boolean
   changed: boolean
+  // algum lembrete da nota mudou junto (texto, item marcado, linha apagada)
+  reminders: boolean
 }
 
 // Soma o que o aparelho escreveu ao que está guardado e devolve o que falta nele.
@@ -140,7 +143,8 @@ export async function syncNote(db: Db, id: string, input: SyncInput, now: Date =
       const place = input.place ? { pos: input.place.pos, at: now.toISOString(), by: input.by } : row.place
       if (input.place) set.place = place
       if (Object.keys(set).length > 0) await t.update(notes).set(set).where(eq(notes.id, id))
-      return { update: text64(missing), have: text64(Y.encodeStateVector(doc)), version: changed ? row.version + 1 : row.version, place, created, changed }
+      const reminders = changed && (await followNote(t as unknown as Db, id, doc, !!row.deleted_at, now))
+      return { reminders, update: text64(missing), have: text64(Y.encodeStateVector(doc)), version: changed ? row.version + 1 : row.version, place, created, changed }
     } finally {
       doc.destroy()
     }
@@ -154,6 +158,8 @@ export async function patchNote(db: Db, id: string, patch: { pinned?: boolean; f
   if (patch.deleted !== undefined) set.deleted_at = patch.deleted ? new Date() : null
   if (patch.deleted) set.pinned = false // nas apagadas a ordem é só por data
   const [row] = await db.update(notes).set(set).where(eq(notes.id, id)).returning(summary)
+  // lembrete de nota apagada não toca; recuperada, ele volta
+  if (row && patch.deleted !== undefined) await followStoredNote(db, id)
   return row ? toSummary(row) : null
 }
 

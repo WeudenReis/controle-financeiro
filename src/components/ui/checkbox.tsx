@@ -22,7 +22,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
         <Check size={16} weight="bold" />
       </span>
       <span className="min-w-0">
-        <span className="block text-base text-p-ink">{label}</span>
+        <span className="block text-base leading-7 text-p-ink">{label}</span>
         {hint && <span className="block text-sm text-p-ink-2">{hint}</span>}
       </span>
     </label>

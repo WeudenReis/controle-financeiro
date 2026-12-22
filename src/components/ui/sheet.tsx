@@ -152,7 +152,7 @@ export function StickyActions({ children, className }: { children: React.ReactNo
   return (
     <div
       className={cn(
-        'sticky bottom-0 -mx-4 mt-5 border-t border-p-line bg-p-surface px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-3 lg:-mx-6 lg:px-6 lg:pb-5',
+        'sticky bottom-0 -mx-4 mt-5 border-t border-p-line bg-p-surface px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-3 lg:-mx-6 lg:rounded-b-card lg:px-6 lg:pb-5',
         className,
       )}
     >

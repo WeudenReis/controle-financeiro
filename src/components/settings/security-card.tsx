@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/section'
 import { toast } from '@/components/ui/toast'
 import { api } from '@/lib/client/api'
+import { disablePush } from '@/lib/client/push'
 import { fullDateTime } from '@/lib/client/relative-time'
 
 // Segurança: sair, as últimas entradas (da Atividade) e como trocar a senha.
@@ -18,6 +19,8 @@ export function SecurityCard({ rev }: { rev: number }) {
   async function leave(all: boolean) {
     setLeaving(true)
     try {
+      // quem sai deixa de receber os lembretes neste aparelho
+      await disablePush().catch(() => undefined)
       await api.gate.logout(all)
       window.location.href = '/entrar'
     } catch (e) {

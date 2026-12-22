@@ -1,8 +1,7 @@
 // Código do widget do iPhone: só serve para baixar o desenho. Gerar outro ou desligar invalida o anterior.
 import { and, eq, sql } from 'drizzle-orm'
 import type { WidgetInfo } from '@/types/finance'
-import { hashOf, matches, newCode } from '../access-code'
-import { getAuthConfig } from '../auth'
+import { hashOf, lockNow, matches, newCode } from '../access-code'
 import { recordChange } from '../changes'
 import type { Db } from '../db/client'
 import { appMeta } from '../db/schema'
@@ -15,11 +14,6 @@ interface Stored extends WidgetInfo {
   hash: string
   // senha com que foi gerado: trocar a senha desliga o widget, como derruba as sessões
   lock: string
-}
-
-function lockNow(): string {
-  const cfg = getAuthConfig()
-  return hashOf(cfg.mode === 'protected' ? cfg.secret : cfg.mode)
 }
 
 async function read(db: Db): Promise<Stored | null> {
