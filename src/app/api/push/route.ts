@@ -1,13 +1,18 @@
 import { NextResponse } from 'next/server'
+import type { PushInfo } from '@/types/finance'
 import { deviceFromRequest, recordChange } from '@/lib/server/changes'
 import { api, jsonError, readBody } from '@/lib/server/http'
-import { getPushInfo, removeDevice, saveDevice } from '@/lib/server/push'
+import { getBillNotices } from '@/lib/server/bill-notices'
+import { getDevices, removeDevice, saveDevice } from '@/lib/server/push'
 import { pushDeviceSchema, pushEndpointSchema } from '@/lib/server/schemas'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-export const GET = api(async (_req, { db }) => NextResponse.json(await getPushInfo(db), { headers: { 'Cache-Control': 'no-store' } }))
+export const GET = api(async (_req, { db }) => {
+  const [devices, bills] = await Promise.all([getDevices(db), getBillNotices(db)])
+  return NextResponse.json({ ...devices, bills } satisfies PushInfo, { headers: { 'Cache-Control': 'no-store' } })
+})
 
 // O aparelho que chama passa a receber notificação. Repetir a chamada só atualiza o endereço dele.
 export const POST = api(async (req, { db }) => {

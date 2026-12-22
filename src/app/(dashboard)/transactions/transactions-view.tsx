@@ -39,15 +39,20 @@ function byNewest(a: Transaction, b: Transaction) {
   return b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at)
 }
 
+// ?dia=2026-12-22 (tocar no dia, na régua do Início, ou no aviso de uma conta) abre só ele. A `key` recomeça a tela quando
+// o endereço muda com ela aberta.
 export function TransactionsView() {
+  const asked = useSearchParams().get('dia')
+  const day = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : null
+  return <DayView key={day ?? ''} day={day} />
+}
+
+function DayView({ day }: { day: string | null }) {
   const { data, isLoading, error, recurringIds, today } = useSnapshot()
   const register = useRegister()
   const detail = useTransactionDetail()
 
   const [filter, setFilter] = useState<Filter>('tudo')
-  // ?dia=2026-12-22 (tocar no dia, na régua do Início) abre só ele
-  const asked = useSearchParams().get('dia')
-  const day = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : null
   const [month, setMonth] = useState<string>(() => (day ? 'custom' : monthKey(today)))
   const [query, setQuery] = useState('')
   const deferred = useDeferredValue(query)

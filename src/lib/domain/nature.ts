@@ -108,3 +108,9 @@ export function countsAsIncome(tx: Pick<Transaction, 'nature' | 'type' | 'status
 export function countsAsExpense(tx: Pick<Transaction, 'nature' | 'type' | 'status'>): boolean {
   return tx.nature === 'comum' && tx.type === 'despesa' && tx.status !== 'agendado'
 }
+
+// Gasto com data marcada que vai sair da conta: o que ele tirou da soma não é conta a pagar, e parcela futura do cartão
+// já vem dentro da fatura.
+export function isScheduledBill(tx: Pick<Transaction, 'nature' | 'type' | 'status' | 'account_id'>, cards: ReadonlySet<string>): boolean {
+  return tx.status === 'agendado' && tx.type === 'despesa' && tx.nature === 'comum' && !(tx.account_id && cards.has(tx.account_id))
+}

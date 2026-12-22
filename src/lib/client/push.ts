@@ -2,7 +2,7 @@
 
 // Notificações neste aparelho: permissão, assinatura do navegador e o registro dela no servidor.
 import useSWR, { mutate } from 'swr'
-import type { PushDevice } from '@/types/finance'
+import type { BillNoticeSettings, PushDevice } from '@/types/finance'
 import { api } from './api'
 
 // install: iPhone fora do app da Tela de Início (só lá a Apple deixa); blocked: a pessoa negou a permissão
@@ -94,10 +94,17 @@ export async function disablePush(): Promise<void> {
   await mutate(KEY)
 }
 
-async function read(): Promise<{ state: PushState; devices: PushDevice[]; mine: string | null }> {
+interface PushView {
+  state: PushState
+  devices: PushDevice[]
+  mine: string | null
+  bills: BillNoticeSettings
+}
+
+async function read(): Promise<PushView> {
   const can = support()
   let info = await api.push.get()
-  const out = (state: PushState) => ({ state, devices: info.devices, mine: mine() })
+  const out = (state: PushState) => ({ state, devices: info.devices, mine: mine(), bills: info.bills })
   if (can !== 'ok') return out(can)
   if (Notification.permission === 'denied') return out('blocked')
   if (Notification.permission !== 'granted' || !mine()) return out('off')
@@ -111,7 +118,22 @@ async function read(): Promise<{ state: PushState; devices: PushDevice[]; mine: 
   return out('on')
 }
 
+let saving: Promise<unknown> = Promise.resolve()
+
 export function usePush() {
   const { data, mutate: reload } = useSWR(KEY, read, { revalidateOnFocus: true })
-  return { state: data?.state, devices: data?.devices ?? [], mine: data?.mine ?? null, reload }
+  // a tela mostra a escolha na hora; as gravações vão em fila, e a última é a que fica
+  const saveBills = async (bills: BillNoticeSettings) => {
+    const show = () => reload((v) => v && { ...v, bills }, { revalidate: false })
+    void show()
+    const mine = (saving = saving.catch(() => undefined).then(() => api.push.bills(bills)))
+    try {
+      await mine
+      if (saving === mine) await show()
+    } catch (e) {
+      await reload()
+      throw e
+    }
+  }
+  return { state: data?.state, devices: data?.devices ?? [], mine: data?.mine ?? null, bills: data?.bills ?? null, reload, saveBills }
 }

@@ -1,6 +1,7 @@
 -- Relógio dos lembretes. Rodar uma vez no Supabase, como `postgres`, depois da migração 0006 (não é migração do Drizzle:
 -- o banco local não tem pg_cron). Rodar de novo só atualiza.
--- De minuto em minuto o próprio banco olha se há lembrete vencido, e só então chama o app com o segredo que a 0006 criou.
+-- De minuto em minuto o próprio banco olha se há lembrete vencido ou se é hora de conferir as contas (uma vez por dia), e só
+-- então chama o app com o segredo que a 0006 criou. Sem a hora gravada, chama uma vez e o app grava.
 begin;
 
 create extension if not exists pg_cron;
@@ -24,6 +25,7 @@ select cron.schedule('poupi-lembretes', '* * * * *', $$
     timeout_milliseconds := 28000
   )
   where exists (select 1 from poupi.reminders where ring_at <= now() and hold is null and done_at is null)
+    or coalesce((select (value ->> 'next_at')::timestamptz from poupi.app_meta where key = 'bill_notices'), '-infinity') <= now()
 $$);
 
 -- o histórico do pg_cron cresce uma linha por minuto

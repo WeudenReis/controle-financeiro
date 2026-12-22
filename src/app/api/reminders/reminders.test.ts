@@ -129,7 +129,7 @@ describe('criar e tocar', () => {
     await ligarAparelho(GOOGLE, 'X11; Linux')
     const { id, status } = await novo()
     expect(status).toBe(201)
-    expect(await json(bater())).toEqual({ rung: 1, sent: 2 })
+    expect(await json(bater())).toMatchObject({ rung: 1, sent: 2 })
     expect(enviados.map((e) => e.endpoint).sort()).toEqual([GOOGLE, APPLE])
     const { corpo, opcoes } = enviados[0]
     // regras do leitor de avisos do iPhone: tipo errado em qualquer campo descarta o aviso inteiro
@@ -143,7 +143,7 @@ describe('criar e tocar', () => {
     expect(opcoes).toMatchObject({ urgency: 'high', topic: id.replace(/-/g, '').length === 32 ? id.slice(0, 32) : '' })
     expect((opcoes.vapidDetails as { subject: string }).subject).toBe(SITE)
     // chamado de novo no mesmo minuto: nada
-    expect(await json(bater())).toEqual({ rung: 0, sent: 0 })
+    expect(await json(bater())).toMatchObject({ rung: 0, sent: 0 })
     expect((await achar(id))?.due_at).not.toBeNull()
   })
 
@@ -424,11 +424,11 @@ describe('aparelhos', () => {
     await ligarAparelho(GOOGLE, 'Linux')
     falha = (e) => (e === APPLE ? 410 : null)
     await novo()
-    expect(await json(bater())).toEqual({ rung: 1, sent: 1 })
+    expect(await json(bater())).toMatchObject({ rung: 1, sent: 1 })
     expect((await info()).devices.map((d) => d.name)).toEqual(['Linux'])
     falha = () => 0
     const { id } = await novo({ text: 'Dois' })
-    expect(await json(bater())).toEqual({ rung: 1, sent: 0 })
+    expect(await json(bater())).toMatchObject({ rung: 1, sent: 0 })
     // três tentativas na hora, antes de deixar para o minuto seguinte
     expect(tentativas.filter((e) => e === GOOGLE)).toHaveLength(1 + 3)
     expect((await info()).devices[0].error).toMatch(/Sem resposta/)
@@ -445,7 +445,7 @@ describe('aparelhos', () => {
     await ligarAparelho(GOOGLE, 'Linux')
     falha = (e) => (e === APPLE ? 503 : null)
     const { id } = await novo()
-    expect(await json(bater())).toEqual({ rung: 1, sent: 1 })
+    expect(await json(bater())).toMatchObject({ rung: 1, sent: 1 })
     expect((await achar(id))?.ring_at).not.toBeNull()
     // com um aparelho já avisado, insiste por 3 minutos, não por 15
     await db.update(reminders).set({ due_at: new Date(Date.now() - 4 * 60_000), ring_at: new Date(Date.now() - 1) })
@@ -461,7 +461,7 @@ describe('aparelhos', () => {
     expect(pego.reminder.id).toBe(id)
     expect(await json(bater())).toMatchObject({ rung: 0 })
     await db.update(reminders).set({ ring_at: new Date(Date.now() - 1) })
-    expect(await json(bater())).toEqual({ rung: 1, sent: 1 })
+    expect(await json(bater())).toMatchObject({ rung: 1, sent: 1 })
     expect(await json(bater())).toMatchObject({ rung: 0 })
   })
 
@@ -469,7 +469,7 @@ describe('aparelhos', () => {
     await ligarAparelho(APPLE)
     const { id } = await novo()
     const tela = vi.spyOn(mudancas, 'announce').mockRejectedValue(new Error('banco ocupado'))
-    expect(await json(bater())).toEqual({ rung: 1, sent: 1 })
+    expect(await json(bater())).toMatchObject({ rung: 1, sent: 1 })
     expect(tela).toHaveBeenCalled()
     tela.mockRestore()
     expect(await achar(id)).toMatchObject({ ring_at: null, due_at: expect.any(String) })

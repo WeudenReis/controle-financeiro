@@ -2,17 +2,20 @@
 
 import { useState } from 'react'
 import { CheckCircle, X } from '@phosphor-icons/react'
+import type { BillNoticeSettings } from '@/types/finance'
 import { useTurnOn, WHY } from '@/components/reminders/push-notice'
 import { Button, IconButton } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Field, Input } from '@/components/ui/field'
 import { Card } from '@/components/ui/section'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
 import { api } from '@/lib/client/api'
 import { disablePush, usePush } from '@/lib/client/push'
 
-// Quais aparelhos recebem os lembretes.
+// Quais aparelhos recebem as notificações, e o aviso das contas.
 export function NotificationCard() {
-  const { state, devices, mine, reload } = usePush()
+  const { state, devices, mine, bills, reload, saveBills } = usePush()
   const { busy, turnOn } = useTurnOn()
   const [testing, setTesting] = useState(false)
 
@@ -90,8 +93,29 @@ export function NotificationCard() {
               ))}
             </ul>
           )}
+          {devices.length > 0 && bills && <BillNotices saved={bills} onSave={(next) => run(() => saveBills(next))} />}
         </div>
       )}
     </Card>
+  )
+}
+
+function BillNotices({ saved, onSave }: { saved: BillNoticeSettings; onSave: (next: BillNoticeSettings) => void }) {
+  // o campo muda a cada tecla: grava quando ele sai do campo
+  const [typed, setTyped] = useState<string | null>(null)
+  const time = typed ?? saved.time
+  function leave() {
+    if (time !== saved.time) onSave({ ...saved, time })
+    setTyped(null)
+  }
+  return (
+    <div className="border-t border-p-line pt-3">
+      <Checkbox label="Avisar das contas" hint="Na véspera, no dia, se alguma ficar em aberto e na hora de guardar." checked={saved.on} onChange={(e) => onSave({ time, on: e.target.checked })} />
+      {saved.on && (
+        <Field label="Horário" className="mt-2 max-w-[160px]">
+          {(p) => <Input {...p} type="time" value={time} onChange={(e) => e.target.value && setTyped(e.target.value)} onBlur={leave} className="appearance-none" />}
+        </Field>
+      )}
+    </div>
   )
 }

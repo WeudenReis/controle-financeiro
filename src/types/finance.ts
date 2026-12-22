@@ -508,8 +508,16 @@ export interface PushDevice {
   error: string | null
 }
 
+// Avisos das contas do plano, uma vez por dia
+export interface BillNoticeSettings {
+  on: boolean
+  // HH:MM
+  time: string
+}
+
 export interface PushInfo {
   // chave pública para o navegador assinar os avisos
   key: string
   devices: PushDevice[]
+  bills: BillNoticeSettings
 }
