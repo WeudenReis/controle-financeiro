@@ -20,7 +20,7 @@ export function WalletReminders({ data, today, className }: { data: Snapshot; to
   return (
     <>
       {reminders.map((r) => (
-        <section key={r.wallet.id} aria-label={r.commissionDue ? 'Comissão da semana' : `Saldo de ${r.wallet.name}`} className={cn('p-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between lg:p-5', className)}>
+        <section key={r.wallet.id} aria-label={r.commissionDue ? 'Comissão da semana' : `Saldo de ${r.wallet.name}`} className={cn('p-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between lg:p-6', className)}>
           <div className="min-w-0">
             <h2 className="text-xl font-semibold">{!r.last ? `Quanto entrou no ${r.wallet.name}?` : r.commissionDue ? `Comissão do ${r.wallet.name}` : `Saldo do ${r.wallet.name}`}</h2>
             {r.last && <p className="mt-0.5 text-base text-p-ink-2">{r.commissionDue ? 'Falta a desta semana' : 'Parado há mais de 7 dias'}</p>}

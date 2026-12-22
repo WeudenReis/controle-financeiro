@@ -28,8 +28,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
       <Sidebar />
       <MobileTopBar />
-      <main id="conteudo" className="lg:min-h-dvh lg:pl-[240px]">
-        <div className="mx-auto w-full max-w-page px-4 pb-[calc(64px+env(safe-area-inset-bottom)+16px)] pt-4 lg:px-8 lg:pb-12 lg:pt-8">{children}</div>
+      <main id="conteudo" className="flex min-h-[calc(100dvh-56px-env(safe-area-inset-top))] flex-col lg:min-h-dvh lg:pl-[240px]">
+        {children}
       </main>
       <MobileBottomBar />
       </ReminderProvider>

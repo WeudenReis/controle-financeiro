@@ -54,7 +54,7 @@ export function CategorySpend({ items, categories, budgets, onOpen }: Props) {
                 </span>
                 <span className="relative mt-2 block h-2 rounded-pill bg-p-surface-2" aria-hidden>
                   <span className="absolute inset-y-0 left-0 flex w-full overflow-hidden rounded-pill">
-                    <span className="h-full bg-p-brand" style={{ width: `${Math.max(c.amount > 0 ? 1 : 0, kept * 100)}%` }} />
+                    <span className="h-full bg-p-regua" style={{ width: `${Math.max(c.amount > 0 ? 1 : 0, kept * 100)}%` }} />
                     {extra > 0 && <span className="h-full bg-p-out" style={{ width: `${extra * 100}%` }} />}
                   </span>
                   {limit !== null && <span className="absolute -bottom-1 -top-1 w-[2px] -translate-x-1/2 rounded-pill bg-p-ink" style={{ left: `${(limit / scale) * 100}%` }} />}

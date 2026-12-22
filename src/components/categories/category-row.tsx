@@ -46,7 +46,7 @@ export function CategoryRow({ category, amount, limit, editable, onOpen }: Categ
             aria-valuenow={pct}
             className="block h-2 overflow-hidden rounded-pill bg-p-surface-2"
           >
-            <span className={cn('block h-full rounded-pill', over ? 'bg-p-out' : 'bg-p-brand')} style={{ width: `${pct}%` }} />
+            <span className={cn('block h-full rounded-pill', over ? 'bg-p-out' : 'bg-p-regua')} style={{ width: `${pct}%` }} />
           </span>
           <span className="mt-1 block text-sm text-p-ink-2">de {formatBRL(limit as number)} de limite</span>
         </span>

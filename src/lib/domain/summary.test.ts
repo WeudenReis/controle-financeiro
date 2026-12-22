@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { buildFixture, FIXTURE_TODAY, makeTx } from './fixtures'
 import { detectRecurrences, recurringTransactionIds } from './recurrence'
-import { cardIds, monthHistory, monthSummary, savingsCapacity } from './summary'
+import { cardIds, dayScale, monthDays, monthHistory, monthSummary, savingsCapacity } from './summary'
+import { fromCents, toCents } from './money'
 
 const T = FIXTURE_TODAY
 
@@ -150,5 +151,49 @@ describe('sobra é dinheiro de verdade', () => {
   it('estorno maior que o que saiu vira dinheiro que entrou', () => {
     const s = monthSummary([makeTx({ description: 'e', amount: 50, type: 'receita', date: '2026-12-04', nature: 'estorno', account_id: 'conta' })], '2026-12', new Set(), T, cards)
     expect(s).toMatchObject({ received: 50, paid: 0, leftover: 50 })
+  })
+})
+
+describe('régua do mês', () => {
+  const sum = (list: number[]) => fromCents(list.reduce((n, v) => n + toCents(v), 0))
+
+  it('os dias somam o mesmo saldo do resumo do mês; sem estorno, os mesmos totais', () => {
+    const fx = buildFixture()
+    const months = Array.from(new Set(fx.map((t) => t.date.slice(0, 7))))
+    for (const m of months) {
+      const totals = (txs: typeof fx) => {
+        const days = monthDays(txs, m)
+        return { in: sum(days.map((d) => d.in)), out: sum(days.map((d) => d.out)), s: monthSummary(txs, m, new Set(), T) }
+      }
+      const all = totals(fx)
+      expect([m, sum([all.in, -all.out])]).toEqual([m, sum([all.s.received, -all.s.paid])])
+      const plain = totals(fx.filter((t) => t.nature !== 'estorno'))
+      expect([m, plain.in, plain.out]).toEqual([m, plain.s.received, plain.s.paid])
+    }
+  })
+
+  it('um lugar por dia do mês, com o que entrou e o que saiu', () => {
+    const days = monthDays(
+      [
+        makeTx({ description: 'x', amount: 1000, type: 'receita', date: '2027-02-05' }),
+        makeTx({ description: 'x', amount: 30.1, type: 'despesa', date: '2027-02-05' }),
+        makeTx({ description: 'x', amount: 0.2, type: 'despesa', date: '2027-02-05' }),
+        makeTx({ description: 'x', amount: 80, type: 'despesa', date: '2027-02-28', status: 'agendado' }),
+        makeTx({ description: 'x', amount: 99, type: 'despesa', date: '2027-03-01' }),
+      ],
+      '2027-02',
+    )
+    expect(days).toHaveLength(28)
+    expect(days[4]).toEqual({ date: '2027-02-05', in: 1000, out: 30.3 })
+    expect(days.filter((d) => d.in || d.out)).toHaveLength(1)
+  })
+
+  it('um dia fora do comum não achata os outros', () => {
+    const day = (out: number) => ({ date: '2026-12-01', in: 0, out })
+    expect(dayScale([])).toBe(0)
+    expect(dayScale([day(0), day(40)])).toBe(40)
+    expect(dayScale([day(20), day(40), day(60), day(80)])).toBe(80)
+    // o aluguel de 3.000 num mês de compras pequenas é cortado
+    expect(dayScale([day(20), day(30), day(40), day(50), day(60), day(3000)])).toBe(125)
   })
 })

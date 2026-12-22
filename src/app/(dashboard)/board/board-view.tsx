@@ -87,14 +87,14 @@ export function BoardView() {
 
   const action = (
     <>
-      <Select aria-label="Quadro" value={board.id} onChange={(e) => go(e.target.value)} className="min-w-0 max-w-[60vw] lg:w-56">
+      <Select aria-label="Quadro" value={board.id} onChange={(e) => go(e.target.value)} className="min-w-0 flex-1 lg:w-56 lg:flex-none">
         {boards.map((b) => (
           <option key={b.id} value={b.id}>
             {b.name}
           </option>
         ))}
       </Select>
-      <Menu label="Opções do quadro" items={menu} />
+      <Menu label="Opções do quadro" items={menu} className="!flex-none" />
     </>
   )
 

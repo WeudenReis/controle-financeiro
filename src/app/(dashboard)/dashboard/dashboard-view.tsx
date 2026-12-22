@@ -6,20 +6,21 @@ import { CheckCircle, Info, Plus, Warning } from '@phosphor-icons/react'
 import type { Goal, Transaction } from '@/types/finance'
 import { WalletReminders } from '@/components/accounts/wallet-reminders'
 import { MoneyPlaces } from '@/components/dashboard/money-places'
-import { MonthBar } from '@/components/dashboard/month-bar'
+import { MonthRuler } from '@/components/dashboard/month-ruler'
+import { NextUp, type NextMoney } from '@/components/dashboard/next-up'
 import { PlanCard } from '@/components/plan/plan-card'
+import { MOMENT_LABEL } from '@/components/plan/plan-utils'
 import { PageShell } from '@/components/layout/page-shell'
 import { useRegister } from '@/components/layout/register-provider'
-import { CategoryTile, TransactionRow, categoryIcon } from '@/components/transactions/tx-parts'
+import { CategoryTile, TransactionRow } from '@/components/transactions/tx-parts'
 import { useTransactionDetail } from '@/components/transactions/detail-provider'
 import { Button } from '@/components/ui/button'
 import { buttonClasses } from '@/components/ui/button-styles'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Badge } from '@/components/ui/badge'
 import { Money } from '@/components/ui/money'
 import { Card } from '@/components/ui/section'
 import { Skeleton } from '@/components/ui/skeleton'
-import { shortDate, monthName, plural } from '@/lib/client/format'
+import { longDay, monthName, plural } from '@/lib/client/format'
 import { useSnapshot } from '@/lib/client/use-snapshot'
 import { addDays, monthKey } from '@/lib/domain/dates'
 import { formatBRL } from '@/lib/domain/money'
@@ -45,22 +46,28 @@ export function DashboardView() {
   const sum = useMemo(() => summary(month), [summary, month])
   const latest = useMemo(() => (data ? data.transactions.filter((t) => t.status !== 'agendado').sort(byNewest).slice(0, LATEST) : []), [data])
 
-  // próximas contas: previsão dos recorrentes + agendados dos próximos 14 dias
-  const next = useMemo(() => {
+  const plan = useMemo(() => {
+    const planned = data?.plan.items.some((i) => i.kind === 'conta') ? snap.planMonth?.(month) : null
+    return planned && planned.billsCount > 0 ? planned : null
+  }, [data, snap, month])
+
+  // dinheiro à vista: os recebimentos do plano; sem plano, a previsão dos recorrentes e os agendados
+  const next = useMemo<NextMoney[]>(() => {
     if (!data) return []
     const end = addDays(today, NEXT_DAYS)
     const scheduled = data.transactions.filter((t) => t.status === 'agendado' && t.type === 'despesa' && t.date >= today && t.date <= end)
-    const scheduledKeys = scheduled.map((t) => ({ key: normalizeDescription(t.description, t.merchant), date: t.date }))
-    const predicted = upcoming(NEXT_DAYS).filter(
-      (u) => u.type === 'despesa' && !scheduledKeys.some((s) => s.key === u.key && Math.abs(Date.parse(s.date) - Date.parse(u.date)) <= 3 * 86400000),
-    )
-    return [
-      ...scheduled.map((t) => ({ id: t.id, date: t.date, label: t.description, amount: t.amount, scheduled: true })),
-      ...predicted.map((u) => ({ id: `${u.key}-${u.date}`, date: u.date, label: u.label, amount: u.amount, scheduled: false })),
-    ]
-      .sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label))
-      .slice(0, 6)
-  }, [data, today, upcoming])
+    const out: NextMoney[] = scheduled.map((t) => ({ id: t.id, date: t.date, label: t.description, amount: t.amount, kind: 'sai' }))
+    if (plan) {
+      for (const s of plan.sides) if (!s.received && s.payday >= today && s.income > 0) out.push({ id: s.moment, date: s.payday, label: MOMENT_LABEL[s.moment], amount: s.income, kind: 'entra' })
+      return out
+    }
+    const known = scheduled.map((t) => ({ key: normalizeDescription(t.description, t.merchant), date: t.date }))
+    for (const u of upcoming(NEXT_DAYS)) {
+      if (u.type !== 'despesa' || known.some((k) => k.key === u.key && Math.abs(Date.parse(k.date) - Date.parse(u.date)) <= 3 * 86400000)) continue
+      out.push({ id: `${u.key}-${u.date}`, date: u.date, label: u.label, amount: u.amount, kind: 'sai' })
+    }
+    return out
+  }, [data, today, upcoming, plan])
 
   // meta em destaque: a mais próxima do prazo (sem prazo vai por último)
   const featured = useMemo<Goal | null>(() => {
@@ -98,12 +105,12 @@ export function DashboardView() {
 
   if (isLoading || !data) {
     return (
-      <PageShell title="Início">
+      <PageShell title="Início" heading={longDay(today)} cover={<div className="h-[330px] lg:h-[214px]" aria-hidden />}>
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:gap-6" aria-busy="true" aria-label="Carregando">
-          <Skeleton className="h-52 lg:col-span-8" />
-          <Skeleton className="h-52 lg:col-span-4" />
-          <Skeleton className="h-72 lg:col-span-8" />
-          <Skeleton className="h-72 lg:col-span-4" />
+          <Skeleton className="h-52 lg:col-span-7" />
+          <Skeleton className="h-52 lg:col-span-5" />
+          <Skeleton className="h-72 lg:col-span-7" />
+          <Skeleton className="h-72 lg:col-span-5" />
         </div>
       </PageShell>
     )
@@ -127,22 +134,32 @@ export function DashboardView() {
   const topCategories = sum.byCategory.slice(0, 5)
   const topAmount = topCategories[0]?.amount ?? 0
   const money = moneyPlaces(data)
-  const planned = data.plan.items.some((i) => i.kind === 'conta') ? snap.planMonth?.(month) : null
-  const plan = planned && planned.billsCount > 0 ? planned : null
   const progress = featured ? goalProgress(featured) : null
 
   return (
-    <PageShell title="Início" action={registerButton}>
-      {/* Celular: uma coluna na ordem do DOM. Computador: 8 + 4 (os wrappers somem no celular com `contents`). */}
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
-        <div className="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-6">
-          <div className="order-1 lg:order-none">
-            <MonthBar month={month} summary={sum} today={today}>
-              {data.accounts.length + data.wallets.length > 0 && <MoneyPlaces places={money.places} total={money.total} invoices={openInvoices(data.accounts)} />}
-            </MonthBar>
+    <PageShell
+      title="Início"
+      heading={longDay(today)}
+      action={registerButton}
+      cover={
+        <div className="flex flex-col gap-6 pt-3 lg:grid lg:grid-cols-12 lg:items-end lg:gap-12 lg:pt-0">
+          {data.accounts.length + data.wallets.length > 0 && (
+            <div className="lg:col-span-6">
+              <MoneyPlaces places={money.places} total={money.total} invoices={openInvoices(data.accounts)} />
+            </div>
+          )}
+          <div className="min-w-0 lg:col-span-6 lg:last:only:col-span-12">
+            <MonthRuler data={data} today={today} summary={sum} />
           </div>
-
+        </div>
+      }
+    >
+      {/* Celular: uma coluna na ordem do DOM. Computador: 7 + 5 (os wrappers somem no celular com `contents`). */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+        <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-6">
           <WalletReminders data={data} today={today} className="order-1 lg:order-none" />
+
+          <NextUp money={next} today={today} until={addDays(today, NEXT_DAYS)} className="order-1 lg:order-none" />
 
           <Card title="Para onde foi" href="/analysis" linkLabel="Ver análise" className="order-2 lg:order-none">
             {topCategories.length === 0 ? (
@@ -161,7 +178,7 @@ export function DashboardView() {
                         </span>
                       </div>
                       <div className="mt-1.5 h-1.5 overflow-hidden rounded-pill bg-p-surface-2" aria-hidden>
-                        <div className="h-full rounded-pill bg-p-brand" style={{ width: `${topAmount > 0 ? Math.max(3, (c.amount / topAmount) * 100) : 0}%` }} />
+                        <div className="h-full rounded-pill bg-p-regua" style={{ width: `${topAmount > 0 ? Math.max(3, (c.amount / topAmount) * 100) : 0}%` }} />
                       </div>
                     </div>
                   </li>
@@ -169,71 +186,6 @@ export function DashboardView() {
               </ul>
             )}
           </Card>
-
-          {unsorted.total > 0 && (
-            <section aria-label="Gastos sem destino" className="p-card order-2 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between lg:order-none lg:p-5">
-              <div className="min-w-0">
-                <h2 className="text-xl font-semibold">{formatBRL(unsorted.total)} sem destino</h2>
-                <p className="mt-0.5 text-base text-p-ink-2">
-                  {unsorted.count} {plural(unsorted.count, 'nome', 'nomes')} sem categoria
-                </p>
-              </div>
-              <Link href="/organize" className={buttonClasses({})}>
-                Organizar
-              </Link>
-            </section>
-          )}
-
-          <Card title="Últimos lançamentos" href="/transactions" linkLabel="Ver todos" className="order-5 lg:order-none" bodyClassName="pb-2 pt-1">
-            <ul className="p-divide">
-              {latest.map((t) => (
-                <li key={t.id}>
-                  <TransactionRow tx={t} categories={data.categories} recurringIds={recurringIds} onOpen={detail.open} />
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </div>
-
-        <div className="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-6">
-          {plan && <PlanCard view={plan} className="order-1 lg:order-none" />}
-
-          {!plan && next.length > 0 && (
-          <Card title="Contas a vencer" className="order-3 lg:order-none">
-            
-              <ul className="p-divide">
-                {next.map((n) => (
-                  <li key={n.id} className="flex items-center gap-3 py-3">
-                    <span className="w-14 shrink-0 text-base tabular-nums text-p-ink-2">{shortDate(n.date)}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-base">{n.label}</span>
-                      {n.scheduled && <Badge tone="warn">Agendado</Badge>}
-                    </span>
-                    <Money value={n.amount} className="shrink-0 text-base font-medium" />
-                  </li>
-                ))}
-              </ul>
-            
-          </Card>
-          )}
-
-          {alerts.length > 0 && (
-            <Card title="Vale olhar" className="order-4 lg:order-none">
-              <ul className="flex flex-col gap-4 pt-1">
-                {alerts.map((a) => (
-                  <li key={a.id} className="flex gap-3">
-                    <span className={a.tone === 'atencao' ? 'text-p-warn' : 'text-p-in'}>
-                      {a.tone === 'atencao' ? <Warning size={22} weight="fill" aria-hidden /> : a.tone === 'bom' ? <CheckCircle size={22} weight="fill" aria-hidden /> : <Info size={22} weight="fill" aria-hidden />}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-base font-semibold">{a.title}</p>
-                      <p className="text-base text-p-ink-2">{a.text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
 
           <Card title="Meta em destaque" href="/goals" linkLabel="Ver metas" className="order-4 lg:order-none">
             {featured && progress ? (
@@ -262,6 +214,52 @@ export function DashboardView() {
                 </Link>
               </EmptyState>
             )}
+          </Card>
+
+          {unsorted.total > 0 && (
+            <section aria-label="Gastos sem destino" className="p-card order-2 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between lg:order-none lg:p-6">
+              <div className="min-w-0">
+                <h2 className="text-xl font-semibold">{formatBRL(unsorted.total)} sem destino</h2>
+                <p className="mt-0.5 text-base text-p-ink-2">
+                  {unsorted.count} {plural(unsorted.count, 'nome', 'nomes')} sem categoria
+                </p>
+              </div>
+              <Link href="/organize" className={buttonClasses({})}>
+                Organizar
+              </Link>
+            </section>
+          )}
+        </div>
+
+        <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-6">
+          {plan && <PlanCard view={plan} className="order-1 lg:order-none" />}
+
+          {alerts.length > 0 && (
+            <Card title="Vale olhar" className="order-4 lg:order-none">
+              <ul className="flex flex-col gap-4 pt-1">
+                {alerts.map((a) => (
+                  <li key={a.id} className="flex gap-3">
+                    <span className={a.tone === 'atencao' ? 'text-p-warn' : 'text-p-in'}>
+                      {a.tone === 'atencao' ? <Warning size={22} weight="fill" aria-hidden /> : a.tone === 'bom' ? <CheckCircle size={22} weight="fill" aria-hidden /> : <Info size={22} weight="fill" aria-hidden />}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-base font-semibold">{a.title}</p>
+                      <p className="text-base text-p-ink-2">{a.text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          <Card title="Últimos lançamentos" href="/transactions" linkLabel="Ver todos" className="order-5 lg:order-none" bodyClassName="pb-2 pt-1">
+            <ul className="p-divide">
+              {latest.map((t) => (
+                <li key={t.id}>
+                  <TransactionRow tx={t} categories={data.categories} recurringIds={recurringIds} onOpen={detail.open} />
+                </li>
+              ))}
+            </ul>
           </Card>
         </div>
       </div>

@@ -83,12 +83,14 @@ export function ActivityView() {
   // espera parar de digitar antes de perguntar ao servidor
   const [q, setQ] = useState('')
   useEffect(() => {
+    const next = query.trim()
+    if (next === q) return
     const t = setTimeout(() => {
-      setQ(query.trim())
+      setQ(next)
       setPage(1)
     }, 300)
     return () => clearTimeout(t)
-  }, [query])
+  }, [query, q])
 
   const filtering = Boolean(q || period.from || period.to || filter !== 'tudo')
   // o rev na chave faz a página atual se atualizar sozinha quando algo muda (tempo real)
@@ -196,7 +198,7 @@ export function ActivityView() {
         ) : (
           <div className="flex flex-col gap-4">
             {groups.map((g) => (
-              <section key={g.day} aria-label={heading(g.day, today)} className="overflow-hidden rounded-card border border-p-line bg-p-surface">
+              <section key={g.day} aria-label={heading(g.day, today)} className="overflow-hidden rounded-card bg-p-surface">
                 <h2 className="bg-p-surface-2 px-4 py-2 text-sm font-semibold lg:px-5">{heading(g.day, today)}</h2>
                 <ul className="p-divide">
                   {g.items.map((e) => (

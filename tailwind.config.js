@@ -24,6 +24,7 @@ module.exports = {
         'p-out': v('out'),
         'p-warn': v('warn'),
         'p-info': v('info'),
+        'p-regua': v('regua'),
         'p-side': v('side'),
         'p-side-2': v('side-2'),
         'p-side-line': v('side-line'),
@@ -43,7 +44,7 @@ module.exports = {
         'n-link': 'var(--n-link)',
       },
       borderRadius: {
-        card: '16px', // cartão e folha
+        card: '20px', // cartão e folha
         ctl: '10px', // botão e campo
         pill: '999px', // pílula e selo
       },

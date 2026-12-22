@@ -2,9 +2,12 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
-import { DotsThreeOutline, House, Plus, ChartLineUp, Target } from '@phosphor-icons/react'
+import { useEffect, useState } from 'react'
+import { ChartLineUp, DotsThreeOutline, House, Plus, Target, type Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { Sheet } from '@/components/ui/sheet'
+import { longDay } from '@/lib/client/format'
+import { useNow } from '@/lib/client/use-reminders'
+import { todayBR } from '@/lib/domain/dates'
 import { cn } from '@/lib/utils'
 import { MORE_NAV, isActive, titleFor } from './nav'
 import { NavGlyph } from './nav-glyph'
@@ -13,16 +16,21 @@ import { TOP_ACTION_ID } from './page-shell'
 import { useTabLink } from './scroll-memory'
 import { SyncStatus } from './sync-status'
 
-// Barra de cima do celular: 56px, título da página e estado da sincronização.
+// Barra de cima do celular: o alto da capa. 56px, título da página (no Início, o dia) e a ação dela.
 export function MobileTopBar() {
   const pathname = usePathname()
+  const now = useNow()
+  // o HTML do servidor não sabe que dia é: só depois de montar
+  const [ready, setReady] = useState(false)
+  useEffect(() => setReady(true), [])
+  const title = !isActive(pathname, '/dashboard') ? titleFor(pathname) : ready ? longDay(todayBR(now)) : ''
   return (
-    <header className="sticky top-0 z-30 border-b border-p-line bg-p-surface pt-safe lg:hidden">
+    <header className="p-capa sticky top-0 z-30 pt-safe lg:hidden">
       <div className="flex h-14 items-center justify-between gap-3 px-4">
-        <span className="font-serif text-[24px] leading-none" aria-hidden>
-          {titleFor(pathname)}
+        <span className="truncate font-serif text-[26px] leading-[1.35]" aria-hidden>
+          {title}
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <SyncStatus />
           <div id={TOP_ACTION_ID} className="flex items-center gap-2" />
         </div>
@@ -33,19 +41,25 @@ export function MobileTopBar() {
 
 const MORE_PATHS = ['/plan', '/debts', '/notes', '/transactions', '/recurring', '/board', '/accounts', '/organize', '/categories', '/activity', '/settings']
 
-function Tab({ href, label, active, children }: { href: string; label: string; active: boolean; children: React.ReactNode }) {
+const TAB = 'mx-auto flex h-14 w-full max-w-[76px] flex-col items-center justify-center gap-1 rounded-ctl text-xs font-medium transition-colors'
+
+// escolhido: pílula sólida atrás do ícone, na cor da barra lateral do computador
+function TabFace({ icon: Glyph, label, active }: { icon: PhosphorIcon; label: string; active: boolean }) {
+  return (
+    <>
+      <span className={cn('flex h-7 w-14 items-center justify-center rounded-pill transition-colors', active && 'bg-p-brand text-p-brand-ink')}>
+        <Glyph size={22} weight="fill" aria-hidden />
+      </span>
+      {label}
+    </>
+  )
+}
+
+function Tab({ href, label, icon, active }: { href: string; label: string; icon: PhosphorIcon; active: boolean }) {
   const tab = useTabLink(href)
   return (
-    <Link
-      {...tab}
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'mx-auto flex h-14 w-full max-w-[72px] flex-col items-center justify-center gap-0.5 rounded-ctl text-xs font-medium transition-colors',
-        active ? 'bg-p-brand text-p-brand-ink' : 'text-p-ink-2',
-      )}
-    >
-      {children}
-      {label}
+    <Link {...tab} aria-current={active ? 'page' : undefined} className={cn(TAB, active ? 'text-p-ink' : 'text-p-ink-2')}>
+      <TabFace icon={icon} label={label} active={active} />
     </Link>
   )
 }
@@ -61,38 +75,23 @@ export function MobileBottomBar() {
 
   return (
     <>
-      <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-30 border-t border-p-line bg-p-surface pb-safe lg:hidden">
+      <nav aria-label="Principal" className="p-capa fixed inset-x-0 bottom-0 z-30 pb-safe lg:hidden">
         <div className="grid h-16 grid-cols-5 items-center px-2">
-          <Tab href="/dashboard" label="Início" active={on('/dashboard')}>
-            <House size={22} weight="fill" aria-hidden />
-          </Tab>
-          <Tab href="/analysis" label="Análise" active={on('/analysis')}>
-            <ChartLineUp size={22} weight="fill" aria-hidden />
-          </Tab>
+          <Tab href="/dashboard" label="Início" icon={House} active={on('/dashboard')} />
+          <Tab href="/analysis" label="Análise" icon={ChartLineUp} active={on('/analysis')} />
           <div className="flex justify-center">
             <button
               type="button"
               onClick={() => register.open()}
               aria-label="Registrar"
-              className="flex h-12 w-12 items-center justify-center rounded-pill bg-p-brand text-p-brand-ink transition-colors hover:bg-p-brand-2"
+              className="flex h-12 w-12 items-center justify-center rounded-pill bg-p-ink text-p-side transition-colors hover:bg-white"
             >
               <Plus size={24} weight="bold" aria-hidden />
             </button>
           </div>
-          <Tab href="/goals" label="Metas" active={on('/goals')}>
-            <Target size={22} weight="fill" aria-hidden />
-          </Tab>
-          <button
-            type="button"
-            onClick={() => setMoreOpen(true)}
-            aria-haspopup="dialog"
-            className={cn(
-              'mx-auto flex h-14 w-full max-w-[72px] flex-col items-center justify-center gap-0.5 rounded-ctl text-xs font-medium transition-colors',
-              moreActive ? 'bg-p-brand text-p-brand-ink' : 'text-p-ink-2',
-            )}
-          >
-            <DotsThreeOutline size={22} weight="fill" aria-hidden />
-            Mais
+          <Tab href="/goals" label="Metas" icon={Target} active={on('/goals')} />
+          <button type="button" onClick={() => setMoreOpen(true)} aria-haspopup="dialog" className={cn(TAB, moreActive ? 'text-p-ink' : 'text-p-ink-2')}>
+            <TabFace icon={DotsThreeOutline} label="Mais" active={moreActive} />
           </button>
         </div>
       </nav>

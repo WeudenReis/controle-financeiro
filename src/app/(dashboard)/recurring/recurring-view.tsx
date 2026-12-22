@@ -10,7 +10,7 @@ import { UpcomingCard } from '@/components/recurring/upcoming-card'
 import { PageShell } from '@/components/layout/page-shell'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Money } from '@/components/ui/money'
+import { BigMoney, Money } from '@/components/ui/money'
 import { Card } from '@/components/ui/section'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatBRL } from '@/lib/domain/money'
@@ -66,11 +66,10 @@ export function RecurringView() {
   }
   if (isLoading || !data) {
     return (
-      <PageShell title="Recorrentes">
+      <PageShell title="Recorrentes" cover={<div className="h-[112px] lg:h-[100px]" aria-hidden />}>
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:gap-6" aria-busy="true" aria-label="Carregando">
-          <Skeleton className="h-40 lg:col-span-8" />
-          <Skeleton className="h-72 lg:col-span-4" />
-          <Skeleton className="h-72 lg:col-span-8" />
+          <Skeleton className="h-96 lg:col-span-8" />
+          <Skeleton className="h-96 lg:col-span-4" />
         </div>
       </PageShell>
     )
@@ -94,31 +93,34 @@ export function RecurringView() {
   }
 
   return (
-    <PageShell title="Recorrentes">
+    <PageShell
+      title="Recorrentes"
+      cover={
+        none ? undefined : (
+          <section aria-label="Resumo dos fixos" className="pt-2 lg:pt-0">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="text-lg text-p-ink-2">Seus fixos somam</span>
+              <BigMoney value={totals.fixed} className="p-money-xl" />
+              <span className="text-lg text-p-ink-2">por mês</span>
+            </div>
+            <p className="mt-2 text-base text-p-ink-2">
+              {totals.installments > 0 && (
+                <>
+                  Mais <Money value={totals.installments} className="font-semibold text-p-ink" /> em parcelas.{' '}
+                </>
+              )}
+              {totals.pctOfIncome !== null && (
+                <>
+                  São <strong className="font-semibold text-p-ink">{totals.pctOfIncome}%</strong> do que você recebe.
+                </>
+              )}
+            </p>
+          </section>
+        )
+      }
+    >
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
         <div className="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-6">
-          {!none && (
-            <section className="p-card order-1 p-4 lg:order-none lg:p-6" aria-label="Resumo dos fixos">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="text-lg text-p-ink-2">Seus fixos somam</span>
-                <Money value={totals.fixed} className="p-money-m" />
-                <span className="text-lg text-p-ink-2">por mês</span>
-              </div>
-              <p className="mt-2 text-base text-p-ink-2">
-                {totals.installments > 0 && (
-                  <>
-                    Mais <Money value={totals.installments} className="font-semibold text-p-ink" /> em parcelas.{' '}
-                  </>
-                )}
-                {totals.pctOfIncome !== null && (
-                  <>
-                    São <strong className="font-semibold text-p-ink">{totals.pctOfIncome}%</strong> do que você recebe.
-                  </>
-                )}
-              </p>
-            </section>
-          )}
-
           <section className="order-3 flex flex-col gap-3 lg:order-none" aria-label="Lista de recorrentes">
             <RecTabs tabs={TABS} value={tab} onChange={setTab} idPrefix="rec" />
             <div id="rec-painel" role="tabpanel" aria-labelledby={`rec-${tab}`} className="p-card overflow-hidden">

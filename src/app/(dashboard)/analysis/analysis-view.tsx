@@ -65,7 +65,7 @@ export function AnalysisView() {
   const hasMonthData = monthsWithData.includes(month)
   const previousWithData = [...monthsWithData].reverse().find((m) => m < month) ?? null
 
-  const switcher = (cls?: string) => <MonthSwitch month={month} current={current} earliest={earliest} onChange={goMonth} className={cls} />
+  const switcher = () => <MonthSwitch month={month} current={current} earliest={earliest} onChange={goMonth} />
 
   if (error && !data) {
     return (
@@ -81,10 +81,8 @@ export function AnalysisView() {
 
   if (isLoading || !data) {
     return (
-      <PageShell title="Análise">
+      <PageShell title="Análise" cover={<div className="h-[250px] lg:h-[150px]" aria-hidden />}>
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:gap-6" aria-busy="true" aria-label="Carregando">
-          <Skeleton className="h-52 lg:col-span-8" />
-          <Skeleton className="h-52 lg:col-span-4" />
           <Skeleton className="h-72 lg:col-span-8" />
           <Skeleton className="h-72 lg:col-span-4" />
         </div>
@@ -101,8 +99,7 @@ export function AnalysisView() {
 
   if (!hasMonthData) {
     return (
-      <PageShell title="Análise" action={switcher()}>
-        <div className="mb-4 lg:hidden">{switcher('w-full')}</div>
+      <PageShell title="Análise" action={switcher()} cover={<div className="pt-2 lg:hidden">{switcher()}</div>}>
         <div className="p-card">
           <EmptyState
             icon="ChartLineUp"
@@ -139,16 +136,19 @@ export function AnalysisView() {
   const hasSpend = sum.byCategory.length > 0
 
   return (
-    <PageShell title="Análise" action={switcher()}>
-      <div className="mb-4 lg:hidden">{switcher('w-full')}</div>
-
+    <PageShell
+      title="Análise"
+      action={switcher()}
+      cover={
+        <div className="flex flex-col gap-5 pt-2 lg:pt-0">
+          <div className="lg:hidden">{switcher()}</div>
+          <MonthBar month={month} summary={sum} today={today} note={note} />
+        </div>
+      }
+    >
       {/* Celular: uma coluna na ordem do DOM. Computador: 8 + 4 (os wrappers somem no celular com `contents`). */}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
         <div className="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-6">
-          <div className="order-1 lg:order-none">
-            <MonthBar month={month} summary={sum} today={today} note={note} />
-          </div>
-
           <Card title="Gasto por categoria" className="order-3 lg:order-none">
             {hasSpend ? (
               <>

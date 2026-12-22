@@ -59,7 +59,7 @@ function AccountRow({ account }: { account: Account }) {
             aria-valuenow={pct}
             className="h-2 overflow-hidden rounded-pill bg-p-surface-2"
           >
-            <div className={cn('h-full rounded-pill', used >= 0.9 ? 'bg-p-out' : 'bg-p-brand')} style={{ width: `${pct}%` }} />
+            <div className={cn('h-full rounded-pill', used >= 0.9 ? 'bg-p-out' : 'bg-p-regua')} style={{ width: `${pct}%` }} />
           </div>
           <p className="mt-1.5 text-sm text-p-ink-2">de {formatBRL(limit)} de limite</p>
         </div>

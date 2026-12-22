@@ -1,47 +1,41 @@
-import { Bank, CreditCard, PiggyBank, Wallet } from '@phosphor-icons/react/dist/ssr'
-import { Money } from '@/components/ui/money'
+import { Bank, PiggyBank } from '@phosphor-icons/react/dist/ssr'
+import { BigMoney, Money } from '@/components/ui/money'
 import { fromCents, toCents } from '@/lib/domain/money'
 import { moneySides, type MoneyPlace } from '@/lib/domain/wallets'
+import { cn } from '@/lib/utils'
 
 // Em cima, os dois números que importam: o guardado e o que está na conta para usar.
 // Embaixo, o que fica fora dos dois (carteira), a fatura que ainda vai sair e o total.
 export function MoneyPlaces({ places, total, invoices }: { places: MoneyPlace[]; total: number; invoices: number }) {
   const { saved, account, wallets } = moneySides(places)
   const missing = fromCents(toCents(invoices) - toCents(account.total))
+  const rest = [
+    ...wallets.map((w) => ({ id: w.id, label: w.label, amount: w.amount })),
+    ...(invoices > 0 ? [{ id: 'fatura', label: 'Fatura aberta', amount: invoices }] : []),
+    { id: 'total', label: invoices > 0 ? 'Tudo, sem a fatura' : 'Tudo junto', amount: total },
+  ]
   return (
-    <>
-      <div className="grid grid-cols-2 divide-x divide-p-line">
-        <Side icon={PiggyBank} label="Guardado" side={saved} className="pr-4 lg:pr-6" />
-        <Side icon={Bank} label="Na conta" side={account} className="pl-4 lg:pl-6" />
+    <div>
+      <div className="grid grid-cols-2 gap-4 lg:gap-8">
+        <Side icon={PiggyBank} label="Guardado" side={saved} />
+        <Side icon={Bank} label="Na conta" side={account} />
       </div>
-      <ul className="mt-4 flex flex-col gap-3 border-t border-p-line pt-4 text-base">
-        {wallets.map((w) => (
-          <li key={w.id} className="flex items-center gap-3">
-            <Wallet size={24} weight="fill" aria-hidden className="shrink-0" />
-            <span className="min-w-0 flex-1 truncate">{w.label}</span>
-            <Money value={w.amount} tone={w.amount < 0 ? 'out' : 'none'} className="shrink-0 font-medium" />
-          </li>
+      <dl className="mt-5 flex flex-wrap gap-x-7 gap-y-3 border-t border-p-line pt-4 lg:mt-7 lg:gap-x-10 lg:pt-5">
+        {rest.map((r) => (
+          <div key={r.id} className="min-w-0">
+            <dt className="truncate text-sm text-p-ink-2">{r.label}</dt>
+            <dd>
+              <Money value={r.amount} tone={r.amount < 0 ? 'out' : 'none'} className="text-base font-medium lg:text-lg" />
+            </dd>
+          </div>
         ))}
-        {invoices > 0 && (
-          <li className="flex items-start gap-3">
-            <CreditCard size={24} weight="fill" aria-hidden className="shrink-0" />
-            <span className="min-w-0 flex-1">
-              Fatura aberta, a pagar
-              {missing > 0 && (
-                <span className="block text-p-warn">
-                  Faltam <Money value={missing} /> na conta
-                </span>
-              )}
-            </span>
-            <Money value={invoices} className="shrink-0 font-medium" />
-          </li>
-        )}
-        <li className="flex items-center gap-3 text-p-ink-2">
-          <span className="min-w-0 flex-1">{invoices > 0 ? 'Ao todo, sem descontar a fatura' : 'Ao todo'}</span>
-          <Money value={total} tone={total < 0 ? 'out' : 'none'} className="shrink-0 font-medium" />
-        </li>
-      </ul>
-    </>
+      </dl>
+      {missing > 0 && (
+        <p className="mt-3 text-base text-p-warn">
+          Faltam <Money value={missing} /> na conta para a fatura
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -49,24 +43,25 @@ interface SideProps {
   icon: typeof Bank
   label: string
   side: { total: number; places: MoneyPlace[] }
-  className: string
 }
 
-function Side({ icon: Glyph, label, side, className }: SideProps) {
+function Side({ icon: Glyph, label, side }: SideProps) {
   return (
-    <div className={`min-w-0 ${className}`}>
+    <div className="min-w-0">
       <p className="flex items-center gap-2 text-base text-p-ink-2">
-        <Glyph size={20} weight="fill" aria-hidden className="shrink-0 text-p-ink" />
+        <Glyph size={20} weight="fill" aria-hidden className="shrink-0 text-p-accent" />
         {label}
       </p>
-      <Money value={side.total} tone={side.total < 0 ? 'out' : 'none'} className="p-money-m mt-1 block" />
+      <BigMoney value={side.total} className={cn('p-money-xl mt-1.5 block', side.total < 0 && 'text-p-out')} />
       {/* um lugar só: basta o nome; vários: cada um com o seu valor */}
-      {side.places.map((p) => (
-        <p key={p.id} className="mt-1 flex flex-wrap justify-between gap-x-2 text-sm text-p-ink-2">
-          <span className="min-w-0 truncate">{p.label}</span>
-          {side.places.length > 1 && <Money value={p.amount} tone={p.amount < 0 ? 'out' : 'none'} />}
-        </p>
-      ))}
+      <div className="mt-1.5 flex flex-col gap-0.5 text-sm text-p-ink-2">
+        {side.places.map((p) => (
+          <p key={p.id} className="flex max-w-[220px] justify-between gap-x-3">
+            <span className="min-w-0 truncate">{p.label}</span>
+            {side.places.length > 1 && <Money value={p.amount} tone={p.amount < 0 ? 'out' : 'none'} />}
+          </p>
+        ))}
+      </div>
     </div>
   )
 }

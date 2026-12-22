@@ -2,7 +2,6 @@
 // É HTML e CSS puros, desenhados antes do JavaScript, para cobrir o carregamento sem atrasá-lo.
 // Sem o script (ou com movimento reduzido) a cobertura nem aparece.
 export const OPENING_KEY = 'poupi-aberto'
-export const OPENING_EVENT = 'poupi:aberto'
 const OPENING_MS = 1500
 export const OPENING_COLOR = '#12211b'
 
@@ -10,8 +9,7 @@ const script = `(function(){var d=document.documentElement;try{
 if(sessionStorage.getItem('${OPENING_KEY}')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
 sessionStorage.setItem('${OPENING_KEY}','1')}catch(e){return}
 d.setAttribute('data-abrindo','');
-document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content='${OPENING_COLOR}'});
-setTimeout(function(){d.removeAttribute('data-abrindo');dispatchEvent(new Event('${OPENING_EVENT}'))},${OPENING_MS})})()`
+setTimeout(function(){d.removeAttribute('data-abrindo')},${OPENING_MS})})()`
 
 export function Opening() {
   return (

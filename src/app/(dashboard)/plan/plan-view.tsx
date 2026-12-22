@@ -50,9 +50,8 @@ export function PlanView() {
 
   if (isLoading || !data || !view || !planInput) {
     return (
-      <PageShell title="Plano">
+      <PageShell title="Plano" cover={<div className="h-[218px] lg:h-[118px]" aria-hidden />}>
         <div className="grid gap-4 lg:grid-cols-2 lg:gap-6" aria-busy="true" aria-label="Carregando">
-          <Skeleton className="h-40 lg:col-span-2" />
           <Skeleton className="h-96" />
           <Skeleton className="h-96" />
         </div>
@@ -68,13 +67,33 @@ export function PlanView() {
       Nova conta
     </Button>
   )
+  const switcher = (cls: string) => <MonthSwitch month={month} current={current} earliest={earliest} latest={addMonths(current, AHEAD)} label="Mês do plano" onChange={setPicked} className={cls} />
   const toggle = (l: PlanLine) => {
     markPlan({ item_id: l.item.id, month, state: l.manual ? null : 'pago', amount: null, date: l.manual ? null : today }).catch(() => undefined)
   }
   const earliest = items.reduce((m, i) => (i.from_month < m ? i.from_month : m), current)
 
   return (
-    <PageShell title="Plano" action={items.length > 0 ? newButton : undefined} actionOnMobile="barra">
+    <PageShell
+      title="Plano"
+      actionOnMobile="barra"
+      action={
+        items.length > 0 ? (
+          <>
+            {switcher('max-lg:hidden')}
+            {newButton}
+          </>
+        ) : undefined
+      }
+      cover={
+        items.length > 0 ? (
+          <div className="flex flex-col gap-5 pt-2 lg:pt-0">
+            {switcher('lg:hidden')}
+            <PlanTop view={view} />
+          </div>
+        ) : undefined
+      }
+    >
       {items.length === 0 ? (
         <div className="p-card">
           <EmptyState icon="ListChecks" title="Monte o plano do mês" text="Diga o que você paga em cada recebimento. O Poupi marca sozinho quando o pagamento aparece no extrato.">
@@ -83,8 +102,6 @@ export function PlanView() {
         </div>
       ) : (
         <div className="flex flex-col gap-4 lg:gap-6">
-          <MonthSwitch month={month} current={current} earliest={earliest} latest={addMonths(current, AHEAD)} label="Mês do plano" onChange={setPicked} />
-          <PlanTop view={view} />
           <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
             {view.sides.map((s) => (
               <SideCard key={`${s.moment}-${month}`} side={s} month={month} flash={flash} onOpen={setOpenId} onToggle={toggle} onCreate={create} />

@@ -3,13 +3,15 @@
 @tailwind utilities;
 
 /* Poupi v2: tokens --p-* do design.md. Claro é o padrão (:root); escuro em .dark.
-   Tudo sólido: sem vidro, sem degradê, sem brilho, sem sombra colorida. */
+   Tudo sólido: sem vidro, sem degradê, sem brilho, sem sombra colorida.
+   A tela é um caderno: capa pinho (.p-capa) e folha clara (.p-folha). A capa usa os tokens do escuro
+   nos dois temas, então qualquer componente funciona dentro dela sem variante. */
 
 @layer base {
   :root {
-    --p-bg: #f3f5f2;
+    --p-bg: #eef1ec;
     --p-surface: #ffffff;
-    --p-surface-2: #e9ede8;
+    --p-surface-2: #e7ece6;
     --p-line: #dde3dd;
     --p-ink: #14201a;
     --p-ink-2: #55635b;
@@ -32,11 +34,12 @@
     --p-side-active-ink: #12211b;
     --p-side-in: #5fbf8f;
     --p-side-warn: #e0b263;
+    --p-regua: #6b8b7a;
     --p-shadow: 0 12px 32px rgba(10, 20, 15, 0.18);
     color-scheme: light;
   }
 
-  .dark {
+  .dark, .p-capa {
     --p-bg: #0e1a15;
     --p-surface: #16261f;
     --p-surface-2: #1d3229;
@@ -52,6 +55,8 @@
     --p-warn: #e0b263;
     --p-info: #8db8dc;
     --p-field-line: #678776;
+    /* dinheiro que saiu, em gráfico: régua do mês, barras de categoria, faixa da Análise */
+    --p-regua: #7f9c8d;
     --p-side: #12211b;
     --p-side-2: #1e3a2f;
     --p-side-line: #2a4035;
@@ -59,12 +64,20 @@
     color-scheme: dark;
   }
 
+  .p-capa {
+    --p-surface: var(--p-side);
+    --p-surface-2: var(--p-side-2);
+    background: var(--p-side);
+    color: var(--p-ink);
+  }
+
   * {
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* pinho atrás de tudo: puxar a página para baixo no iPhone continua a capa */
   html {
-    background: var(--p-bg);
+    background: var(--p-side);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
@@ -76,7 +89,10 @@
     font-size: 15px;
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
-    overflow-x: hidden;
+    /* largura exata das letras: sem isto o Chrome no Linux arredonda e o texto sai com vãos */
+    text-rendering: geometricPrecision;
+    overflow-x: clip;
+    min-height: 100dvh;
   }
 
   h1, h2, h3, h4 {
@@ -132,7 +148,8 @@
   }
   .p-money-s,
   .p-money-m,
-  .p-money-l {
+  .p-money-l,
+  .p-money-xl {
     font-family: var(--font-serif-app), 'Instrument Serif', Georgia, serif;
     font-weight: 400;
     font-variant-numeric: tabular-nums;
@@ -141,19 +158,30 @@
   .p-money-s { font-size: 24px; }
   .p-money-m { font-size: 32px; }
   .p-money-l { font-size: 44px; }
+  .p-money-xl { font-size: 46px; letter-spacing: -0.01em; }
 
   @media (min-width: 1024px) {
     .p-title { font-size: 28px; }
     .p-money-s { font-size: 28px; }
     .p-money-m { font-size: 40px; }
     .p-money-l { font-size: 56px; }
+    .p-money-xl { font-size: 64px; }
   }
 
-  /* bloco: um por função, sem sombra */
+  /* bloco: um por função, sem borda nem sombra; o branco sobre a folha já separa */
   .p-card {
     background: var(--p-surface);
-    border: 1px solid var(--p-line);
-    border-radius: 16px;
+    border-radius: 20px;
+  }
+
+  /* folha: a página clara que entra por baixo da capa; no computador só o canto de dentro arredonda */
+  .p-folha {
+    position: relative;
+    background: var(--p-bg);
+    border-radius: 24px 24px 0 0;
+  }
+  @media (min-width: 1024px) {
+    .p-folha { border-radius: 28px 0 0 0; }
   }
 
   .p-divide > * + * {
@@ -203,10 +231,18 @@
 .p-anim-pop { animation: p-pop 160ms ease-out both; }
 .p-anim-fade { animation: p-fade 160ms ease-out both; }
 .p-anim-flash { animation: p-flash 1500ms ease-out both; }
+/* traço da régua do mês: sobe da linha de base; durante a abertura do app, espera ela sair */
+@keyframes p-traco {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0); }
+}
+.p-anim-traco { animation: p-traco 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+[data-abrindo] .p-anim-traco { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

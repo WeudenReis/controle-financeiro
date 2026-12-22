@@ -15,14 +15,16 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Icon } from '@/components/ui/icon'
-import { Money } from '@/components/ui/money'
+import { BigMoney, Money } from '@/components/ui/money'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
 import { useFlashIds } from '@/lib/client/use-flash'
 import { useSnapshot } from '@/lib/client/use-snapshot'
 import { goalsPlan } from '@/lib/domain/goals'
-import { formatBRL } from '@/lib/domain/money'
+import { formatBRL, fromCents, toCents } from '@/lib/domain/money'
 import { cn } from '@/lib/utils'
+
+const sumOf = (list: number[]) => fromCents(list.reduce((s, v) => s + toCents(v), 0))
 
 type Form = { goalId: string | null; preset: { name: string; icon: string } | null }
 
@@ -80,9 +82,8 @@ export function GoalsView() {
 
   if (isLoading || !data) {
     return (
-      <PageShell title="Metas">
+      <PageShell title="Metas" cover={<div className="h-[200px] lg:h-[122px]" aria-hidden />}>
         <div className="flex flex-col gap-4 lg:gap-6" aria-busy="true" aria-label="Carregando">
-          <Skeleton className="h-24" />
           <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
             <Skeleton className="h-72" />
             <Skeleton className="h-72" />
@@ -95,7 +96,34 @@ export function GoalsView() {
   const showPlan = plan.totalRequiredPerMonth > 0 && plan.capacity > 0
 
   return (
-    <PageShell title="Metas" action={goals.length > 0 ? newButton : undefined} actionOnMobile="barra">
+    <PageShell
+      title="Metas"
+      action={goals.length > 0 ? newButton : undefined}
+      actionOnMobile="barra"
+      cover={
+        active.length > 0 ? (
+          <section aria-label="Resumo das metas" className="flex flex-col gap-4 pt-2 lg:flex-row lg:items-end lg:gap-16 lg:pt-0">
+            <div className="shrink-0">
+              <p className="text-base text-p-ink-2">Guardado para as metas</p>
+              <BigMoney value={sumOf(active.map((g) => goalProgress(g).saved))} className="p-money-xl mt-1 block" />
+              <p className="mt-1 text-base text-p-ink-2">de {formatBRL(sumOf(active.map((g) => g.target)))}</p>
+            </div>
+            {showPlan && (
+              <div className="border-t border-p-line pt-3 text-base text-p-ink-2 lg:border-0 lg:pt-0">
+                <p>
+                  Elas pedem <strong className="whitespace-nowrap font-semibold tabular-nums text-p-ink">{formatBRL(plan.totalRequiredPerMonth)}</strong> por mês, e sobram em média{' '}
+                  <strong className="whitespace-nowrap font-semibold tabular-nums text-p-ink">{formatBRL(plan.capacity)}</strong>.
+                </p>
+                <p className={cn('mt-1 flex items-start gap-2 font-medium', plan.feasible ? 'text-p-in' : 'text-p-warn')}>
+                  {plan.feasible ? <CheckCircle size={20} weight="fill" aria-hidden className="mt-0.5 shrink-0" /> : <Warning size={20} weight="fill" aria-hidden className="mt-0.5 shrink-0" />}
+                  {plan.feasible ? 'O que sobra cobre todas' : `Faltam ${formatBRL(plan.gap)} por mês para cumprir todos os prazos`}
+                </p>
+              </div>
+            )}
+          </section>
+        ) : undefined
+      }
+    >
       {goals.length === 0 ? (
         <div className="p-card">
           <EmptyState icon="Target" title="Nenhuma meta ainda" text="Escolha uma sugestão para começar ou crie a sua.">
@@ -110,19 +138,6 @@ export function GoalsView() {
         </div>
       ) : (
         <div className="flex flex-col gap-4 lg:gap-6">
-          {showPlan && (
-            <section className="p-card flex flex-col gap-2 p-4 lg:p-5" aria-label="Resumo das metas">
-              <p className="text-lg">
-                Suas metas pedem <strong className="font-semibold tabular-nums">{formatBRL(plan.totalRequiredPerMonth)}</strong> por mês. Sua sobra média é{' '}
-                <strong className="font-semibold tabular-nums">{formatBRL(plan.capacity)}</strong>.
-              </p>
-              <p className={cn('flex items-center gap-2 text-base font-medium', plan.feasible ? 'text-p-in' : 'text-p-warn')}>
-                {plan.feasible ? <CheckCircle size={20} weight="fill" aria-hidden /> : <Warning size={20} weight="fill" aria-hidden />}
-                {plan.feasible ? 'Sua sobra cobre todas as metas' : `Faltam ${formatBRL(plan.gap)} por mês para cumprir todos os prazos`}
-              </p>
-            </section>
-          )}
-
           {active.length > 0 ? (
             <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
               {active.map((g) => (

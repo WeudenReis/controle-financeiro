@@ -18,6 +18,8 @@ function groupByMonth(txs: Transaction[]): Map<string, Transaction[]> {
   return map
 }
 
+const NO_CARDS: ReadonlySet<string> = new Set()
+
 // Só dinheiro (centavos): o que entrou e saiu das contas, das carteiras e das mãos. Lançamento de cartão
 // não mexe no saldo; a fatura paga mexe. É daqui que sai a sobra, para ela bater com o saldo de hoje.
 // Pix para uma conta sua que o Poupi não vê também sai (e o que vem de lá entra): `own`.
@@ -59,12 +61,43 @@ function cashOf(list: Transaction[], cards: ReadonlySet<string>, outside: Readon
   return { received: received + ownIn, paid: paid + ownOut, invoice, ownIn, ownOut }
 }
 
+export interface DayFlow {
+  date: string
+  in: number
+  out: number
+}
+
+// O mês dia a dia, na mesma conta do recebido e do pago do resumo: só dinheiro que mexeu no saldo.
+// O estorno que no mês abate do gasto, num dia sem gasto é dinheiro que entrou: o saldo é o mesmo.
+export function monthDays(txs: Transaction[], month: string, cards: ReadonlySet<string> = NO_CARDS): DayFlow[] {
+  const outside = outsideTransferIds(txs, cards)
+  const byDay = new Map<string, Transaction[]>()
+  for (const t of txs) {
+    if (monthKey(t.date) !== month) continue
+    const list = byDay.get(t.date)
+    if (list) list.push(t)
+    else byDay.set(t.date, [t])
+  }
+  return Array.from({ length: daysInMonth(month) }, (_, i) => {
+    const date = `${month}-${String(i + 1).padStart(2, '0')}`
+    const cash = cashOf(byDay.get(date) ?? [], cards, outside)
+    return { date, in: fromCents(cash.received), out: fromCents(cash.paid) }
+  })
+}
+
+// Até onde a escala dos dias vai. Um dia muito fora do comum (o do aluguel) deixaria os outros invisíveis:
+// ele é cortado no alto, e a tela mostra o corte.
+export function dayScale(days: DayFlow[]): number {
+  const out = days.map((d) => d.out).filter((v) => v > 0).sort((a, b) => a - b)
+  if (out.length === 0) return 0
+  const usual = out[Math.floor((out.length - 1) * 0.75)]
+  return Math.min(out[out.length - 1], usual * 2.5)
+}
+
 // Contas de cartão de crédito: não guardam dinheiro
 export function cardIds(accounts: Pick<Account, 'id' | 'type'>[]): Set<string> {
   return new Set(accounts.filter((a) => a.type === 'CREDIT').map((a) => a.id))
 }
-
-const NO_CARDS: ReadonlySet<string> = new Set()
 
 // Recebido e gasto (centavos) de um mês: só natureza comum, sem agendado; estorno abate
 function totalsOf(list: Transaction[]): { income: number; expenses: number; moved: boolean } {
