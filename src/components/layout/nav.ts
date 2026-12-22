@@ -12,6 +12,7 @@ export type NavIconName =
   | 'GearSix'
   | 'ListChecks'
   | 'Note'
+  | 'HandCoins'
 
 export interface NavItem {
   href: string
@@ -25,6 +26,7 @@ export const MAIN_NAV: NavItem[] = [
   { href: '/transactions', label: 'Lançamentos', icon: 'Receipt' },
   { href: '/recurring', label: 'Recorrentes', icon: 'ArrowsClockwise' },
   { href: '/goals', label: 'Metas', icon: 'Target' },
+  { href: '/debts', label: 'Dívidas', icon: 'HandCoins' },
   { href: '/notes', label: 'Notas', icon: 'Note' },
   { href: '/board', label: 'Quadro', icon: 'Kanban' },
   { href: '/accounts', label: 'Contas', icon: 'Bank' },
@@ -38,6 +40,7 @@ export const FOOT_NAV: NavItem[] = [
 
 // folha "Mais" do celular
 export const MORE_NAV: NavItem[] = [
+  { href: '/debts', label: 'Dívidas', icon: 'HandCoins' },
   { href: '/notes', label: 'Notas', icon: 'Note' },
   { href: '/transactions', label: 'Lançamentos', icon: 'Receipt' },
   { href: '/recurring', label: 'Recorrentes', icon: 'ArrowsClockwise' },
@@ -55,6 +58,7 @@ const TITLES: Record<string, string> = {
   '/transactions': 'Lançamentos',
   '/recurring': 'Recorrentes',
   '/goals': 'Metas',
+  '/debts': 'Dívidas',
   '/board': 'Quadro',
   '/notes': 'Notas',
   '/accounts': 'Contas',

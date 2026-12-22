@@ -172,6 +172,39 @@ export const goalContributions = poupi
   )
   .enableRLS()
 
+// ── Dívidas: quanto devo a alguém e cada pagamento feito ──
+export const debts = poupi
+  .table(
+    'debts',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      name: text('name').notNull(),
+      total_cents: integer('total_cents').notNull(),
+      // quanto combinei de pagar por mês; null = sem combinado
+      monthly_cents: integer('monthly_cents'),
+      note: text('note'),
+      created_at: createdAt(),
+    },
+    t => [check('debts_total_positive', sql`${t.total_cents} > 0`)],
+  )
+  .enableRLS()
+
+export const debtPayments = poupi
+  .table(
+    'debt_payments',
+    {
+      id: uuid('id').primaryKey().defaultRandom(),
+      debt_id: uuid('debt_id')
+        .notNull()
+        .references(() => debts.id, { onDelete: 'cascade' }),
+      amount_cents: integer('amount_cents').notNull(),
+      date: date('date', { mode: 'string' }).notNull(),
+      note: text('note'),
+    },
+    t => [check('debt_payments_amount_positive', sql`${t.amount_cents} > 0`), index('debt_payments_debt_id_idx').on(t.debt_id)],
+  )
+  .enableRLS()
+
 export const budgets = poupi
   .table('budgets', {
     category: text('category').primaryKey(),

@@ -11,6 +11,9 @@ import type {
   BoardColumn,
   Budget,
   Category,
+  Debt,
+  DebtInput,
+  DebtPayment,
   Goal,
   GoalContribution,
   GoalInput,
@@ -482,6 +485,48 @@ export const snapshotActions = {
     return run({
       optimistic: (s) => ({ ...s, goals: s.goals.map((g) => (g.id === goalId ? { ...g, contributions: g.contributions.filter((c) => c.id !== contributionId) } : g)) }),
       request: () => api.goals.removeContribution(goalId, contributionId),
+    })
+  },
+
+  // ── dívidas ──
+  addDebt(input: DebtInput) {
+    const id = tmpId()
+    return run<Debt>({
+      optimistic: (s) => ({ ...s, debts: [...s.debts, { id, name: input.name, total: input.total, monthly: input.monthly ?? null, note: input.note ?? null, created_at: nowIso(), payments: [] }] }),
+      request: () => api.debts.create(input),
+      commit: (s, d) => ({ ...s, debts: s.debts.map((x) => (x.id === id ? d : x)) }),
+    })
+  },
+
+  updateDebt(id: string, patch: Partial<DebtInput>) {
+    return run<Debt>({
+      optimistic: (s) => ({ ...s, debts: s.debts.map((d) => (d.id === id ? { ...d, ...patch } : d)) }),
+      request: () => api.debts.update(id, patch),
+      commit: (s, d) => ({ ...s, debts: s.debts.map((x) => (x.id === id ? d : x)) }),
+    })
+  },
+
+  deleteDebt(id: string) {
+    return run({
+      optimistic: (s) => ({ ...s, debts: s.debts.filter((d) => d.id !== id) }),
+      request: () => api.debts.remove(id),
+    })
+  },
+
+  addDebtPayment(debtId: string, input: { amount: number; date?: string; note?: string | null }) {
+    const id = tmpId()
+    const edit = (s: Snapshot, change: (p: DebtPayment[]) => DebtPayment[]): Snapshot => ({ ...s, debts: s.debts.map((d) => (d.id === debtId ? { ...d, payments: change(d.payments) } : d)) })
+    return run<DebtPayment>({
+      optimistic: (s) => edit(s, (p) => [...p, { id, debt_id: debtId, amount: input.amount, date: input.date ?? todayBR(), note: input.note ?? null }]),
+      request: () => api.debts.addPayment(debtId, input),
+      commit: (s, c) => edit(s, (p) => p.map((x) => (x.id === id ? c : x))),
+    })
+  },
+
+  removeDebtPayment(debtId: string, paymentId: string) {
+    return run({
+      optimistic: (s) => ({ ...s, debts: s.debts.map((d) => (d.id === debtId ? { ...d, payments: d.payments.filter((p) => p.id !== paymentId) } : d)) }),
+      request: () => api.debts.removePayment(debtId, paymentId),
     })
   },
 

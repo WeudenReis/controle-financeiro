@@ -114,6 +114,27 @@ export const contributionSchema = z.object({
   note: z.string().trim().max(300, { error: 'A anotação é longa demais.' }).nullable().optional(),
 })
 
+// ── Dívidas ──
+const debtNote = z.string().trim().max(500, { error: 'A anotação é longa demais.' }).nullable()
+
+export const debtInputSchema = z.object({
+  name: text('para quem é', 80),
+  total: positiveMoney,
+  monthly: positiveMoney.nullable().optional(),
+  note: debtNote.optional(),
+})
+
+export const debtPatchSchema = z
+  .object({ name: text('para quem é', 80), total: positiveMoney, monthly: positiveMoney.nullable(), note: debtNote })
+  .partial()
+  .refine(v => Object.values(v).some(x => x !== undefined), { error: 'Nada para alterar.' })
+
+export const debtPaymentSchema = z.object({
+  amount: positiveMoney,
+  date: dateSchema.optional(),
+  note: z.string().trim().max(300, { error: 'A anotação é longa demais.' }).nullable().optional(),
+})
+
 // ── Quadro ──
 const cardLabel = z.enum(['verde', 'ambar', 'vermelho', 'azul', 'cinza'], { error: 'Etiqueta inválida.' })
 const position = z.number({ error: 'Posição inválida.' }).finite({ error: 'Posição inválida.' })

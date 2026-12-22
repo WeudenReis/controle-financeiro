@@ -8,6 +8,9 @@ import type {
   BoardColumn,
   Budget,
   Category,
+  Debt,
+  DebtInput,
+  DebtPayment,
   Goal,
   GoalContribution,
   GoalInput,
@@ -187,6 +190,13 @@ export const api = {
     addContribution: (id: string, input: { amount: number; date?: string; note?: string | null }) =>
       post<GoalContribution>(`/api/goals/${id}/contributions`, input),
     removeContribution: (id: string, cid: string) => del(`/api/goals/${id}/contributions/${cid}`),
+  },
+  debts: {
+    create: (input: DebtInput) => post<Debt>('/api/debts', input),
+    update: (id: string, p: Partial<DebtInput>) => patch<Debt>(`/api/debts/${id}`, p),
+    remove: (id: string) => del(`/api/debts/${id}`),
+    addPayment: (id: string, input: { amount: number; date?: string; note?: string | null }) => post<DebtPayment>(`/api/debts/${id}/payments`, input),
+    removePayment: (id: string, pid: string) => del(`/api/debts/${id}/payments/${pid}`),
   },
   boards: {
     create: (name: string) => post<Board>('/api/boards', { name }),

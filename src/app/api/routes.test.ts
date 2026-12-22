@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { ActivityEntry, Board, Goal, Snapshot, Transaction } from '@/types/finance'
+import type { ActivityEntry, Board, Debt, Goal, Snapshot, Transaction } from '@/types/finance'
 import { createTestDb, setDbForTests, type Db } from '@/lib/server/db/client'
 import { getRev } from '@/lib/server/changes'
 import { listActivity } from '@/lib/server/repo/activity'
@@ -18,6 +18,10 @@ import { PATCH as catPATCH, DELETE as catDELETE } from './categories/[id]/route'
 import { PUT as budgetPUT } from './budgets/route'
 import { PUT as settingsPUT } from './settings/route'
 import { PUT as recPUT } from './recurrences/route'
+import { POST as debtPOST } from './debts/route'
+import { PATCH as debtPATCH, DELETE as debtDELETE } from './debts/[id]/route'
+import { POST as payPOST } from './debts/[id]/payments/route'
+import { DELETE as payDELETE } from './debts/[id]/payments/[pid]/route'
 import { POST as goalPOST } from './goals/route'
 import { PATCH as goalPATCH, DELETE as goalDELETE } from './goals/[id]/route'
 import { POST as contribPOST } from './goals/[id]/contributions/route'
@@ -215,6 +219,30 @@ describe('categorias, orçamento, configurações, recorrência', () => {
     expect(del.status).toBe(200)
     snap = await json<Snapshot>(await snapshotGET(req('GET', '/api/snapshot'), none))
     expect(snap.recurrence_overrides).toEqual([])
+  })
+})
+
+describe('dívidas', () => {
+  it('cria, paga, apaga pagamento, edita e apaga; tudo avisa e fica na atividade', async () => {
+    const d = await json<Debt>(await oneBump(() => debtPOST(req('POST', '/api/debts', { name: 'Ana', total: 1000.5, monthly: 200, note: 'Curso' }), none)))
+    expect(d).toMatchObject({ name: 'Ana', total: 1000.5, monthly: 200, note: 'Curso', payments: [] })
+    const pay = (body: unknown, id = d.id) => payPOST(req('POST', `/api/debts/${id}/payments`, body), withId(id))
+    const p1 = await json<{ id: string }>(await oneBump(() => pay({ amount: 70, date: '2026-09-06' })))
+    expect((await lastSummary()).summary).toBe('Pagamento de R$ 70,00 na dívida Ana')
+    await oneBump(() => pay({ amount: 34.45, date: '2026-11-12' }))
+    for (const amount of [0, -5]) expect((await pay({ amount })).status).toBe(400)
+    expect((await pay({ amount: 5 }, '00000000-0000-4000-8000-000000000000')).status).toBe(404)
+    expect((await debtPOST(req('POST', '/api/debts', { name: '', total: 10 }), none)).status).toBe(400)
+
+    const cut = (did: string) => payDELETE(req('DELETE', `/api/debts/${did}/payments/${p1.id}`), { params: Promise.resolve({ id: did, pid: p1.id }) })
+    await oneBump(() => cut(d.id))
+    expect((await cut(d.id)).status).toBe(404)
+    const edited = await json<Debt>(await oneBump(() => debtPATCH(req('PATCH', `/api/debts/${d.id}`, { monthly: null }), withId(d.id))))
+    expect(edited).toMatchObject({ total: 1000.5, monthly: null, note: 'Curso' })
+    const snap = await json<Snapshot>(await snapshotGET(req('GET', '/api/snapshot'), none))
+    expect(snap.debts.find(x => x.id === d.id)?.payments.map(p => p.amount)).toEqual([34.45])
+    await oneBump(() => debtDELETE(req('DELETE', `/api/debts/${d.id}`), withId(d.id)))
+    expect((await debtDELETE(req('DELETE', `/api/debts/${d.id}`), withId(d.id))).status).toBe(404)
   })
 })
 
