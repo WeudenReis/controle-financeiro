@@ -14,7 +14,7 @@ import { listGoals } from './goals'
 import { getPlan } from './plan'
 import { listRecurrenceOverrides } from './recurrences'
 import { listRules } from './rules'
-import { getSettings } from './settings'
+import { getSettings, getVault } from './settings'
 import { listRecentTransactions } from './transactions'
 import { listWallets } from './wallets'
 
@@ -70,7 +70,7 @@ export async function buildSnapshot(db: Db): Promise<Snapshot> {
   // Antes de tudo o mais: quem grava muda o dado e só depois sobe o rev. Lendo o rev primeiro, o pior caso é
   // a tela recarregar à toa; lendo junto, ela podia receber dado velho com rev novo e achar que estava em dia.
   const rev = await getRev(db)
-  const [transactions, accs, wallets, banks, categories, rules, overrides, goals, debts, plan, budgets, settings, boards, last] = await Promise.all([
+  const [transactions, accs, wallets, banks, categories, rules, overrides, goals, debts, plan, budgets, settings, vault, boards, last] = await Promise.all([
     listRecentTransactions(db),
     listAccounts(db),
     listWallets(db),
@@ -83,6 +83,7 @@ export async function buildSnapshot(db: Db): Promise<Snapshot> {
     getPlan(db),
     listBudgets(db),
     getSettings(db),
+    getVault(db),
     listBoards(db),
     lastSyncAt(db),
   ])
@@ -99,6 +100,7 @@ export async function buildSnapshot(db: Db): Promise<Snapshot> {
     plan,
     budgets,
     settings,
+    vault,
     boards,
     last_sync_at: last,
     pluggy_configured: isPluggyConfigured(),

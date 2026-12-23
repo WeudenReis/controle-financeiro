@@ -91,3 +91,27 @@ describe('hora do aviso', () => {
     expect(secondsLeft('2026-12-22', new Date('2026-12-23T02:59:50Z'))).toBe(60)
   })
 })
+
+describe('aviso do cofre', () => {
+  const tirou = (amount: number, date: string, visto: string, over: Partial<Transaction> = {}) => makeTx({ description: 'Resgate RDB', amount, date, type: 'receita', nature: 'investimento', created_at: visto, ...over })
+  const com = (transactions: Transaction[], ok: string[] = [], since: string | null = '2026-12-01') => ({ ...snap([], transactions), vault: { since, ok } }) as unknown as Snapshot
+  // conferência das 9h em Brasília do dia 12
+  const desde = new Date('2026-12-11T12:00:00.000Z')
+  const avisos = (s: Snapshot, dia = '2026-12-12') => billNotices(s, dia, desde).map((n) => [n.topic, real(n.title), real(n.body), n.path])
+
+  it('fala do que apareceu desde a última conferência, uma vez', () => {
+    const novo = tirou(120, '2026-12-11', '2026-12-12T01:00:00.000Z')
+    const velho = tirou(30, '2026-12-10', '2026-12-11T01:00:00.000Z')
+    expect(avisos(com([velho, novo]))).toEqual([['cofre', 'Saíram R$ 120,00 do cofre', 'Faltam R$ 150,00 para ele voltar ao que era. Era para tirar? Marque no Poupi.', '/dashboard?cofre=1']])
+    expect(avisos(com([velho]))).toEqual([])
+  })
+
+  it('cala com o cofre aberto, com a retirada já marcada e com a que é anterior a ele', () => {
+    const t = tirou(120, '2026-12-11', '2026-12-12T01:00:00.000Z')
+    expect(avisos(com([t], [], null))).toEqual([])
+    expect(avisos(com([t], [t.id]))).toEqual([])
+    expect(avisos(com([t], [], '2026-12-11'))).toEqual([])
+    // extrato antigo importado hoje
+    expect(avisos(com([tirou(120, '2026-12-02', '2026-12-12T01:00:00.000Z')]))).toEqual([])
+  })
+})

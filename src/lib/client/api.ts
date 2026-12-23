@@ -31,6 +31,7 @@ import type {
   Reminder,
   ReminderInput,
   Settings,
+  Vault,
   Wallet,
   WalletInput,
   ShortcutInfo,
@@ -212,6 +213,10 @@ export const api = {
   },
   settings: {
     save: (s: Settings) => put<Settings>('/api/settings', s),
+  },
+  vault: {
+    close: (closed: boolean) => put<Vault>('/api/vault', { closed }),
+    mark: (transaction_id: string, meant: boolean) => put<Vault>('/api/vault', { transaction_id, meant }),
   },
   recurrences: {
     set: (input: { key: string; decision: 'sim' | 'nao' | null; label?: string | null }) =>

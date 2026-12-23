@@ -26,6 +26,8 @@ const TONE: Record<BlockTone, string> = { paid: '#5fbf8f', open: 'rgba(238, 242,
 
 // Phosphor, peso fill
 const ICON = {
+  coins:
+    'M184,89.57V84c0-25.08-37.83-44-88-44S8,58.92,8,84v40c0,20.89,26.25,37.49,64,42.46V172c0,25.08,37.83,44,88,44s88-18.92,88-44V132C248,111.3,222.58,94.68,184,89.57ZM56,146.87C36.41,141.4,24,132.39,24,124V109.93c8.16,5.78,19.09,10.44,32,13.57Zm80-23.37c12.91-3.13,23.84-7.79,32-13.57V124c0,8.39-12.41,17.4-32,22.87Zm-16,71.37C100.41,189.4,88,180.39,88,172v-4.17c2.63.1,5.29.17,8,.17,3.88,0,7.67-.13,11.39-.35A121.92,121.92,0,0,0,120,171.41Zm0-44.62A163,163,0,0,1,96,152a163,163,0,0,1-24-1.75V126.46A183.74,183.74,0,0,0,96,128a183.74,183.74,0,0,0,24-1.54Zm64,48a165.45,165.45,0,0,1-48,0V174.4a179.48,179.48,0,0,0,24,1.6,183.74,183.74,0,0,0,24-1.54ZM232,172c0,8.39-12.41,17.4-32,22.87V171.5c12.91-3.13,23.84-7.79,32-13.57Z',
   bank: 'M248,208a8,8,0,0,1-8,8H16a8,8,0,0,1,0-16H240A8,8,0,0,1,248,208ZM16.3,98.18a8,8,0,0,1,3.51-9l104-64a8,8,0,0,1,8.38,0l104,64A8,8,0,0,1,232,104H208v64h16a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16H48V104H24A8,8,0,0,1,16.3,98.18ZM144,160a8,8,0,0,0,16,0V112a8,8,0,0,0-16,0Zm-48,0a8,8,0,0,0,16,0V112a8,8,0,0,0-16,0Z',
   piggy:
     'M226,88.08c-.4-1-.82-2-1.25-3a87.93,87.93,0,0,0-30.17-37H216a8,8,0,0,0,0-16H112a88.12,88.12,0,0,0-87.72,81A32,32,0,0,0,0,144a8,8,0,0,0,16,0,16,16,0,0,1,8.57-14.16A87.69,87.69,0,0,0,46,178.22l12.56,35.16A16,16,0,0,0,73.64,224H86.36a16,16,0,0,0,15.07-10.62l1.92-5.38h57.3l1.92,5.38A16,16,0,0,0,177.64,224h12.72a16,16,0,0,0,15.07-10.62L221.64,168H224a24,24,0,0,0,24-24V112A24,24,0,0,0,226,88.08ZM152,72H112a8,8,0,0,1,0-16h40a8,8,0,0,1,0,16Zm28,56a12,12,0,1,1,12-12A12,12,0,0,1,180,128Z',
@@ -123,15 +125,30 @@ function Side({ side, width }: { side: WidgetSide; width: number }) {
 
 const Nothing = () => <span style={text(13, 500, INK_2)}>Nenhuma conta a pagar</span>
 
-function Small({ data, width }: { data: WidgetData; width: number }) {
+// Um saldo em uma linha, só com o ícone
+const Line = ({ icon, value, style }: { icon: keyof typeof ICON; value: number; style?: CSSProperties }) => (
+  <Row style={style}>
+    <Icon name={icon} size={15} />
+    <span style={{ ...text(13, 500, value < 0 ? OUT : INK), marginLeft: px(5) }}>{`${value < 0 ? '- ' : ''}R$ ${amountText(value)}`}</span>
+  </Row>
+)
+
+// O número da frente: quanto dá para gastar hoje, com os saldos embaixo. Sem ele, o saldo da conta.
+function Front({ data, width }: { data: WidgetData; width: number }) {
+  if (data.today === null) return <Place icon="bank" label="Na conta" value={data.account} size={34} width={width} />
+  return <Place icon="coins" label={width < 125 ? 'Hoje' : 'Para gastar hoje'} value={data.today} size={34} width={width} />
+}
+
+function Small({ data, width, height }: { data: WidgetData; width: number; height: number }) {
   const side = data.sides[0]
+  const both = data.today !== null && height >= 134
   return (
     <Col style={{ flexGrow: 1, justifyContent: 'space-between' }}>
-      <Place icon="bank" label="Na conta" value={data.account} size={34} width={width} />
-      <Row>
-        <Icon name="piggy" size={15} />
-        <span style={{ ...text(13, 500), marginLeft: px(5) }}>{`R$ ${amountText(data.saved)}`}</span>
-      </Row>
+      <Front data={data} width={width} />
+      <Col>
+        {data.today !== null && <Line icon="bank" value={data.account} />}
+        {(data.today === null || both) && <Line icon="piggy" value={data.saved} style={{ marginTop: px(both ? 3 : 0) }} />}
+      </Col>
       {side ? (
         <Col>
           <Bar side={side} width={width} height={12} />
@@ -154,8 +171,15 @@ function Medium({ data, width }: { data: WidgetData; width: number }) {
   return (
     <Row style={{ flexGrow: 1, alignItems: 'stretch' }}>
       <Col style={{ width: px(left), justifyContent: 'space-between' }}>
-        <Place icon="bank" label="Na conta" value={data.account} size={34} width={left} />
-        <Place icon="piggy" label="Guardado" value={data.saved} size={26} width={left} />
+        <Front data={data} width={left} />
+        {data.today === null ? (
+          <Place icon="piggy" label="Guardado" value={data.saved} size={26} width={left} />
+        ) : (
+          <Col>
+            <Line icon="bank" value={data.account} />
+            <Line icon="piggy" value={data.saved} style={{ marginTop: px(5) }} />
+          </Col>
+        )}
       </Col>
       <div style={{ width: px(1), backgroundColor: LINE, marginLeft: px(gap), marginRight: px(gap - 1) }} />
       <Col style={{ width: px(right), justifyContent: data.sides.length > 1 ? 'space-between' : 'center' }}>
@@ -186,7 +210,11 @@ function Large({ data, width, height }: { data: WidgetData; width: number; heigh
   const gap = 24
   const half = (width - gap) / 2
   const line = { height: px(1), backgroundColor: LINE, marginTop: px(13), marginBottom: px(13) }
-  const wallets = data.wallets.slice(0, 2)
+  // o dia vem primeiro, na mesma linha das carteiras
+  const wallets: Array<{ label: string; amount: number; icon: keyof typeof ICON }> = [
+    ...(data.today === null ? [] : [{ label: 'Hoje', amount: data.today, icon: 'coins' as const }]),
+    ...data.wallets.map((w) => ({ ...w, icon: 'wallet' as const })),
+  ].slice(0, 2)
   // o que sobra embaixo dos números (58), das carteiras (26), das barras (57) e das duas linhas (27 cada)
   const room = height - 58 - (wallets.length ? 26 : 0) - 57 - 54 + 6
   const fits = Math.floor(room / ROW_MIN)
@@ -203,7 +231,7 @@ function Large({ data, width, height }: { data: WidgetData; width: number; heigh
         <Row style={{ marginTop: px(9), justifyContent: 'space-between' }}>
           {wallets.map((w) => (
             <Row key={w.label} style={{ width: px(wallets.length > 1 ? half : width) }}>
-              <Icon name="wallet" size={15} />
+              <Icon name={w.icon} size={15} />
               <span style={{ ...text(13, 500, INK_2), marginLeft: px(5), flexShrink: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>{drawable(w.label) || 'Carteira'}</span>
               <span style={{ ...text(13, 500, w.amount < 0 ? OUT : INK), marginLeft: px(6), flexShrink: 0 }}>{`${w.amount < 0 ? '- ' : ''}R$ ${amountText(w.amount)}`}</span>
             </Row>

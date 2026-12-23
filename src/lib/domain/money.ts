@@ -10,7 +10,21 @@ export function fromCents(cents: number): number {
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
-// "R$ 1.234,56" (com espaço comum, sem o espaço inquebrável do Intl, para comparar em teste e tela)
+// "R$ 1.234,56" (com espaço comum, sem o espaço inquebrável do Intl, para comparar em teste e tela).
+// Sempre o valor de verdade: arquivos exportados, campos de edição e busca.
+export function plainBRL(reais: number): string {
+  return BRL.format(Number(reais) || 0).replace(/\u00a0/g, ' ')
+}
+
+// Modo discreto: no aparelho em que está ligado, as telas mostram o valor coberto.
+// Só o navegador liga (lib/client/discreet); no servidor fica sempre desligado.
+export const COVERED = 'R$ ••••'
+let covered = false
+export const isCovered = () => covered
+export function setCovered(on: boolean) {
+  covered = on
+}
+
 export function formatBRL(reais: number): string {
-  return BRL.format(Number(reais) || 0).replace(/ /g, ' ')
+  return covered ? COVERED : plainBRL(reais)
 }

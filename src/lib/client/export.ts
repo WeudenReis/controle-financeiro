@@ -1,6 +1,6 @@
 // Exportar: tudo é gerado no navegador (CSV, PDF e backup em JSON). Nada sai para servidor nenhum.
 import type { Account, Snapshot, Transaction } from '@/types/finance'
-import { formatBRL } from '@/lib/domain/money'
+import { plainBRL } from '@/lib/domain/money'
 import { todayBR } from '@/lib/domain/dates'
 import { fullDate, monthTitle } from './format'
 
@@ -143,9 +143,9 @@ export async function downloadPdf(snap: Snapshot, p: Period): Promise<number> {
 
   // resumo
   const boxes: Array<[string, string, [number, number, number]]> = [
-    ['Recebido', formatBRL(income), IN],
-    ['Gasto', formatBRL(spent), OUT],
-    ['Resultado', formatBRL(result), result >= 0 ? IN : OUT],
+    ['Recebido', plainBRL(income), IN],
+    ['Gasto', plainBRL(spent), OUT],
+    ['Resultado', plainBRL(result), result >= 0 ? IN : OUT],
   ]
   boxes.forEach(([label, value, color], i) => {
     const x = M + i * 61
@@ -210,7 +210,7 @@ export async function downloadPdf(snap: Snapshot, p: Period): Promise<number> {
     doc.text(fit(t.category, 34), colCat, y)
     const counts = t.nature === 'comum' || t.nature === 'estorno'
     doc.setTextColor(...(counts ? (t.type === 'receita' || t.nature === 'estorno' ? IN : OUT) : SOFT))
-    doc.text(`${t.type === 'despesa' && t.nature !== 'estorno' ? '-' : '+'} ${formatBRL(t.amount)}`, colAmt, y, { align: 'right' })
+    doc.text(`${t.type === 'despesa' && t.nature !== 'estorno' ? '-' : '+'} ${plainBRL(t.amount)}`, colAmt, y, { align: 'right' })
     doc.setDrawColor(...LINE)
     doc.setLineWidth(0.15)
     doc.line(M, y + 2.2, W - M, y + 2.2)

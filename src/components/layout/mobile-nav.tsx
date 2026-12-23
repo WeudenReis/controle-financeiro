@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { ChartLineUp, DotsThreeOutline, House, Plus, Target, type Icon as PhosphorIcon } from '@phosphor-icons/react'
+import { DiscreetToggle } from '@/components/ui/discreet-toggle'
 import { Sheet } from '@/components/ui/sheet'
 import { longDay } from '@/lib/client/format'
 import { useNow } from '@/lib/client/use-reminders'
@@ -32,6 +33,7 @@ export function MobileTopBar() {
         </span>
         <div className="flex shrink-0 items-center gap-2">
           <SyncStatus />
+          {!isActive(pathname, '/notes') && <DiscreetToggle className="-mr-2.5" />}
           <div id={TOP_ACTION_ID} className="flex items-center gap-2" />
         </div>
       </div>

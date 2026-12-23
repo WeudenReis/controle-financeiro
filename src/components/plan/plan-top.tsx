@@ -28,6 +28,7 @@ export function PlanTop({ view }: { view: PlanMonth }) {
             <Money value={done ? view.saved : view.save} className="p-money-s block lg:hidden" />
             <BigMoney value={done ? view.saved : view.save} className="p-money-xl hidden lg:block" />
             {!done && view.saved > 0 && <span className="mt-1 block text-sm text-p-ink-2">Já foram {formatBRL(view.saved)}</span>}
+            {!done && view.owed > 0 && <span className="mt-1 block text-sm text-p-ink-2">{formatBRL(view.owed)} devolvem o que saiu do cofre</span>}
           </div>
         )}
       </div>

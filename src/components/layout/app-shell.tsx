@@ -1,7 +1,9 @@
 'use client'
 
+import { Fragment } from 'react'
 import { useBankSync } from '@/lib/client/use-bank-sync'
 import { useContinueNote } from '@/lib/client/use-continue-note'
+import { useDiscreet } from '@/lib/client/discreet'
 import { useRealtime } from '@/lib/client/use-realtime'
 import { MobileBottomBar, MobileTopBar } from './mobile-nav'
 import { TransactionDetailProvider } from '@/components/transactions/detail-provider'
@@ -16,6 +18,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useBankSync()
   useContinueNote()
   useScrollMemory()
+  const covered = useDiscreet()
   return (
     <RegisterProvider>
       <TransactionDetailProvider>
@@ -29,7 +32,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Sidebar />
       <MobileTopBar />
       <main id="conteudo" className="flex min-h-[calc(100dvh-56px-env(safe-area-inset-top))] flex-col lg:min-h-dvh lg:pl-[240px]">
-        {children}
+        {/* esconder ou mostrar os valores redesenha a tela inteira */}
+        <Fragment key={covered ? 'coberto' : 'aberto'}>{children}</Fragment>
       </main>
       <MobileBottomBar />
       </ReminderProvider>

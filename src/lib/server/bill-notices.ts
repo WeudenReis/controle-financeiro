@@ -2,7 +2,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import type { BillNoticeSettings } from '@/types/finance'
 import { billNotices, nextCheck, secondsLeft, tooLate, type BillNotice } from '@/lib/domain/bill-notices'
-import { monthKey, todayBR } from '@/lib/domain/dates'
+import { addDays, monthKey, todayBR } from '@/lib/domain/dates'
 import { instant } from '@/lib/domain/reminders'
 import type { Db } from './db/client'
 import { appMeta } from './db/schema'
@@ -76,7 +76,7 @@ export async function ringBills(db: Db, site: string, now: Date = new Date()): P
   const { stored, due, lease } = got
   const today = todayBR(now)
   const month = monthKey(today)
-  const list = billNotices(await buildSnapshot(db), today).filter((n) => n.topic !== 'guardar' || stored.saved !== month)
+  const list = billNotices(await buildSnapshot(db), today, instant(addDays(today, -1), stored.time)).filter((n) => n.topic !== 'guardar' || stored.saved !== month)
   const results = await Promise.all(list.map((n) => send(db, n, site, secondsLeft(today, now))))
   const sent = results.reduce((s, r) => s + r.sent, 0)
   const again = results.some((r) => r.failed > 0) && now.getTime() - due.getTime() < (sent > 0 ? RETRY_SOME_MS : RETRY_FOR_MS)

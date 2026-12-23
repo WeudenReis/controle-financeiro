@@ -34,12 +34,14 @@ import { isPersonTransfer, sameParty } from '@/lib/domain/merchants'
 import { normalizeDescription } from '@/lib/domain/normalize'
 import { monthKey, todayBR } from '@/lib/domain/dates'
 import { buildInsights } from '@/lib/domain/insights'
+import { dailySpend, type Daily } from '@/lib/domain/daily'
 import { goalProgress } from '@/lib/domain/goals'
 import { planMonth, type PlanInput, type PlanMonth } from '@/lib/domain/plan'
 import { detectRecurrences, recurringTransactionIds, upcoming as upcomingOf } from '@/lib/domain/recurrence'
 import { cardIds, monthHistory, monthSummary, savingsCapacity } from '@/lib/domain/summary'
 import type { GoalProgress, Insight, MonthPoint, MonthSummary, Recurrence, UpcomingCharge } from '@/lib/domain/types'
 import { toast } from '@/components/ui/toast'
+import { useDiscreet } from './discreet'
 import { api, ApiError, type CardInput, type CardPatch, type GoalPatch, type WalletCheckin } from './api'
 
 export const SNAPSHOT_KEY = '/api/snapshot'
@@ -48,6 +50,7 @@ export const SNAPSHOT_KEY = '/api/snapshot'
 
 interface Derived {
   today: string
+  covered: boolean
   month: string
   recurrences: Recurrence[]
   recurringIds: Set<string>
@@ -61,14 +64,17 @@ interface Derived {
   goalProgress: (goal: Goal) => GoalProgress
   planInput: PlanInput
   planMonth: (month: string) => PlanMonth
+  // quanto dá para gastar hoje; null sem recebimento no plano
+  daily: Daily | null
 }
 
 const derivedCache = new WeakMap<Snapshot, Derived>()
 
-function derive(snap: Snapshot): Derived {
+function derive(snap: Snapshot, covered: boolean): Derived {
   const today = todayBR()
   const hit = derivedCache.get(snap)
-  if (hit && hit.today === today) return hit
+  // os textos prontos (dicas) levam o valor escrito: cobrir ou mostrar refaz
+  if (hit && hit.today === today && hit.covered === covered) return hit
 
   const txs = snap.transactions
   const recurrences = detectRecurrences(txs, snap.recurrence_overrides, today)
@@ -82,10 +88,12 @@ function derive(snap: Snapshot): Derived {
   const histories = new Map<string, MonthPoint[]>()
   const monthInsights = new Map<string, Insight[]>()
   const plans = new Map<string, PlanMonth>()
-  const planInput: PlanInput = { plan: snap.plan, txs, debts: snap.debts, cards, today }
+  const planInput: PlanInput = { plan: snap.plan, txs, debts: snap.debts, cards, today, vault: snap.vault }
+  let daily: Daily | null | undefined
 
   const d: Derived = {
     today,
+    covered,
     month,
     recurrences,
     recurringIds,
@@ -133,6 +141,10 @@ function derive(snap: Snapshot): Derived {
         plans.set(m, p)
       }
       return p
+    },
+    get daily() {
+      if (daily === undefined) daily = dailySpend({ accounts: snap.accounts, banks: snap.banks, plan: planInput, planOf: d.planMonth })
+      return daily
     },
     goalProgress(goal) {
       let p = progress.get(goal.id)
@@ -357,6 +369,22 @@ export const snapshotActions = {
       optimistic: (s) => ({ ...s, settings }),
       request: () => api.settings.save(settings),
       commit: (s, saved) => ({ ...s, settings: saved }),
+    })
+  },
+
+  closeVault(closed: boolean) {
+    return run({
+      optimistic: (s) => ({ ...s, vault: { ...s.vault, since: closed ? todayBR() : null } }),
+      request: () => api.vault.close(closed),
+      commit: (s, vault) => ({ ...s, vault }),
+    })
+  },
+
+  markWithdrawal(id: string, meant: boolean) {
+    return run({
+      optimistic: (s) => ({ ...s, vault: { ...s.vault, ok: meant ? [...s.vault.ok, id] : s.vault.ok.filter((x) => x !== id) } }),
+      request: () => api.vault.mark(id, meant),
+      commit: (s, vault) => ({ ...s, vault }),
     })
   },
 
@@ -711,7 +739,8 @@ export function useSnapshot() {
     dedupingInterval: 2000,
   })
 
-  const derived = useMemo(() => (data ? derive(data) : null), [data])
+  const covered = useDiscreet()
+  const derived = useMemo(() => (data ? derive(data, covered) : null), [data, covered])
 
   return {
     data,
@@ -731,6 +760,10 @@ export function useSnapshot() {
     summary: (month: string): MonthSummary => (derived ? derived.summary(month) : monthSummary([], month)),
     upcoming: (days: number): UpcomingCharge[] => (derived ? derived.upcoming(days) : (EMPTY_ARRAY as UpcomingCharge[])),
     planMonth: derived?.planMonth ?? null,
+    // só faz a conta quem usa
+    get daily() {
+      return derived?.daily ?? null
+    },
     planInput: derived?.planInput ?? null,
     goalProgress: (goal: Goal): GoalProgress => (derived ? derived.goalProgress(goal) : goalProgress(goal, 0)),
   }

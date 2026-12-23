@@ -246,3 +246,39 @@ describe('contas do mês', () => {
     expect(['2026-09', '2026-10', '2026-11', '2026-12', '2027-01'].map(fifthBusinessDay)).toEqual(['2026-09-04', '2026-10-06', '2026-11-06', '2026-12-04', '2027-01-07'])
   })
 })
+
+describe('o cofre no quanto guardar', () => {
+  const ganhos = [item('salario', 2000, ['EMPRESA'], { kind: 'entrada' }), item('vendas', 1000, ['VENDAS'], { kind: 'entrada', moment: 'comissao' }), item('aluguel', 2000, ['ALUGUEL'])]
+  const base = [tx('2026-12-04', 'Empresa', 2000, { type: 'receita' }), tx('2026-12-05', 'Aluguel', 2000)]
+  const vendas = tx('2026-12-20', 'Vendas', 1000, { type: 'receita' })
+  const caixinha = (date: string, amount: number, type: 'receita' | 'despesa', id?: string) => tx(date, type === 'receita' ? 'Resgate RDB' : 'Aplicação RDB', amount, { type, nature: 'investimento', ...(id && { id }) })
+  const ver = (txs: Transaction[], vault?: PlanInput['vault'], month = '2026-12') => {
+    const { save, saved, owed } = run(ganhos, [...base, ...txs], { vault, month }).view
+    return { save, saved, owed }
+  }
+  const fechado = { since: '2026-12-01', ok: [] }
+
+  it('o que saiu antes da comissão entra no que guardar, só com o cofre fechado e só neste mês', () => {
+    const txs = [caixinha('2026-12-10', 100, 'receita')]
+    expect(ver(txs)).toEqual({ save: 800, saved: 0, owed: 0 })
+    expect(ver(txs, fechado)).toEqual({ save: 900, saved: 0, owed: 100 })
+    expect(ver([...txs, vendas], fechado)).toEqual({ save: 900, saved: 0, owed: 100 })
+    expect(ver(txs, fechado, '2027-01')).toMatchObject({ save: 800, owed: 0 })
+  })
+
+  it('nunca manda guardar mais do que sobra', () => {
+    expect(ver([caixinha('2026-12-10', 700, 'receita'), vendas], fechado)).toEqual({ save: 1000, saved: 0, owed: 200 })
+  })
+
+  it('tirar depois da comissão aumenta o que falta; guardar diminui', () => {
+    const tirou = caixinha('2026-12-21', 50, 'receita')
+    expect(ver([vendas, tirou], fechado)).toEqual({ save: 850, saved: 0, owed: 50 })
+    expect(ver([vendas, tirou, caixinha('2026-12-22', 800, 'despesa')], fechado)).toEqual({ save: 800, saved: 750, owed: 0 })
+  })
+
+  it('retirada que era para acontecer não desconta do guardado', () => {
+    const txs = [vendas, caixinha('2026-12-20', 800, 'despesa'), caixinha('2026-12-21', 60, 'receita', 'netflix')]
+    expect(ver(txs)).toMatchObject({ saved: 740 })
+    expect(ver(txs, { since: null, ok: ['netflix'] })).toMatchObject({ save: 800, saved: 800 })
+  })
+})

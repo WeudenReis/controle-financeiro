@@ -1,6 +1,7 @@
 // O que o widget do iPhone mostra, tirado do mesmo snapshot e das mesmas contas das telas.
 import type { PlanMoment, Snapshot } from '@/types/finance'
 import { addMonths, monthKey } from '@/lib/domain/dates'
+import { dailySpend } from '@/lib/domain/daily'
 import { fromCents, toCents } from '@/lib/domain/money'
 import { planBlocks, planMonth, type PlanBlock, type PlanInput, type PlanSide } from '@/lib/domain/plan'
 import { cardIds } from '@/lib/domain/summary'
@@ -24,6 +25,8 @@ export interface WidgetBill {
 }
 
 export interface WidgetData {
+  // o que ainda dá para gastar hoje; null sem recebimento no plano
+  today: number | null
   account: number
   saved: number
   wallets: Array<{ label: string; amount: number }>
@@ -37,7 +40,7 @@ const SIDES = 2
 
 export function widgetData(snap: Snapshot, today: string): WidgetData {
   const { saved, account, wallets } = moneySides(moneyPlaces(snap).places)
-  const input: PlanInput = { plan: snap.plan, txs: snap.transactions, debts: snap.debts, cards: cardIds(snap.accounts), today }
+  const input: PlanInput = { plan: snap.plan, txs: snap.transactions, debts: snap.debts, cards: cardIds(snap.accounts), today, vault: snap.vault }
   const month = monthKey(today)
   // o que já foi pago sai da frente e dá lugar ao próximo recebimento
   const open: PlanSide[] = [month, addMonths(month, 1), addMonths(month, 2)]
@@ -45,6 +48,7 @@ export function widgetData(snap: Snapshot, today: string): WidgetData {
     .filter((s) => s.toPay > 0)
     .slice(0, SIDES)
   return {
+    today: dailySpend({ accounts: snap.accounts, banks: snap.banks, plan: input })?.left ?? null,
     account: account.total,
     saved: saved.total,
     wallets: wallets.map((w) => ({ label: w.label, amount: w.amount })),

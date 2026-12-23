@@ -1,11 +1,12 @@
 // Plano do mês: casa os lançamentos do extrato com as contas planejadas e calcula o que sobra em cada
 // recebimento. Função pura: recebe o plano e os lançamentos, devolve o que mostrar.
-import type { Debt, Plan, PlanItem, PlanMark, PlanMoment, Transaction } from '@/types/finance'
+import type { Debt, Plan, PlanItem, PlanMark, PlanMoment, Transaction, Vault } from '@/types/finance'
 import { addDays, addMonths, dateInMonth, daysInMonth, diffDays, monthKey } from './dates'
 import { sameParty } from './merchants'
 import { fromCents, toCents } from './money'
 import { normalizeDescription } from './normalize'
 import { outsideTransferIds } from './own-transfers'
+import { owedCents } from './vault'
 
 export const MOMENTS: PlanMoment[] = ['salario', 'comissao']
 export const COMMISSION_DAY = 20
@@ -16,6 +17,7 @@ export interface PlanInput {
   debts: Debt[]
   cards: ReadonlySet<string>
   today: string
+  vault?: Vault
 }
 
 export interface PlanPayment {
@@ -69,6 +71,8 @@ export interface PlanMonth {
   left: number
   // quanto guardar depois da comissão
   save: number
+  // a parte de `save` que devolve o que saiu do cofre
+  owed: number
   // quanto já foi guardado desde a comissão
   saved: number
 }
@@ -470,14 +474,20 @@ export function planMonth(o: PlanInput, month: string): PlanMonth {
   const commission = sides.find((s) => s.moment === 'comissao')
   // marcada na mão, a data é a do toque e não a de quando chegou: vale a segunda parte do mês inteira
   const since = commission?.received ? commission.incomes.map((l) => (l.manual ? `${month}-11` : l.date)).filter((d): d is string => d !== null).sort()[0] : undefined
+  const meant = new Set(o.vault?.ok)
   let savedC = 0
   if (since) {
     const end = `${month}-${daysInMonth(month)}`
     for (const t of o.txs) {
-      if (t.nature !== 'investimento' || t.status === 'agendado' || t.date < since || t.date > end) continue
+      if (t.nature !== 'investimento' || t.status === 'agendado' || t.date < since || t.date > end || meant.has(t.id)) continue
       savedC += t.type === 'despesa' ? toCents(t.amount) : -toCents(t.amount)
     }
   }
+  // O que saiu do cofre volta na comissão, sem passar do que sobra. Tirado depois dela, aumenta o que falta guardar.
+  const base = toCents(suggestSaving(left))
+  const closed = o.vault?.since && month === monthKey(o.today) ? o.vault : null
+  const hole = closed ? owedCents(o.txs, closed, since ? addDays(since, -1) : o.today) + Math.max(0, -savedC) : 0
+  const save = Math.min(base + hole, Math.max(base, toCents(left)))
   return {
     month,
     sides,
@@ -485,7 +495,8 @@ export function planMonth(o: PlanInput, month: string): PlanMonth {
     billsCount: bills.length,
     billsPaid: bills.filter((l) => l.state === 'pago').length,
     left,
-    save: suggestSaving(left),
+    save: fromCents(save),
+    owed: fromCents(save - base),
     saved: fromCents(Math.max(0, savedC)),
   }
 }

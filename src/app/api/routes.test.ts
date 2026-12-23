@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ActivityEntry, Board, Debt, Goal, PlanItem, Snapshot, Transaction } from '@/types/finance'
 import { createTestDb, setDbForTests, type Db } from '@/lib/server/db/client'
@@ -19,6 +19,7 @@ import { POST as catPOST } from './categories/route'
 import { PATCH as catPATCH, DELETE as catDELETE } from './categories/[id]/route'
 import { PUT as budgetPUT } from './budgets/route'
 import { PUT as settingsPUT } from './settings/route'
+import { PUT as vaultPUT } from './vault/route'
 import { PUT as recPUT } from './recurrences/route'
 import { POST as debtPOST } from './debts/route'
 import { PATCH as debtPATCH, DELETE as debtDELETE } from './debts/[id]/route'
@@ -171,6 +172,7 @@ describe('lançamentos', () => {
       budgetPUT(req('PUT', '/api/budgets', { category: 'X', limit: 1 }, evil), none),
       settingsPUT(req('PUT', '/api/settings', { full_name: 'x', monthly_income: 1 }, evil), none),
       recPUT(req('PUT', '/api/recurrences', { key: 'X', decision: 'sim' }, evil), none),
+      vaultPUT(req('PUT', '/api/vault', { closed: true }, evil), none),
       goalPOST(req('POST', '/api/goals', { name: 'X', target: 1 }, evil), none),
       boardPOST(req('POST', '/api/boards', { name: 'X' }, evil), none),
       cardPOST(req('POST', '/api/board-cards', {}, evil), none),
@@ -225,6 +227,35 @@ describe('categorias, orçamento, configurações, recorrência', () => {
     expect(del.status).toBe(200)
     snap = await json<Snapshot>(await snapshotGET(req('GET', '/api/snapshot'), none))
     expect(snap.recurrence_overrides).toEqual([])
+  })
+})
+
+describe('cofre', () => {
+  const put = (body: unknown) => vaultPUT(req('PUT', '/api/vault', body), none)
+  const criar = async (over: Record<string, unknown>) => (await json<Transaction>(await txPOST(req('POST', '/api/transactions', { description: 'Resgate RDB', amount: 80, type: 'receita', category: 'Outros', date: todayBR(), ...over }), none))).id
+
+  it('fecha hoje, não recomeça ao fechar de novo e abre', async () => {
+    expect(await json(await oneBump(() => put({ closed: true })))).toEqual({ since: todayBR(), ok: [] })
+    expect((await lastSummary()).summary).toBe('Cofre fechado')
+    await db.execute(sql`update poupi.settings set value = '{"since":"2026-01-05","ok":[]}' where key = 'vault'`)
+    expect(await json(await put({ closed: true }))).toMatchObject({ since: '2026-01-05' })
+    const snap = await json<Snapshot>(await snapshotGET(req('GET', '/api/snapshot'), none))
+    expect(snap.vault.since).toBe('2026-01-05')
+    expect(await json(await put({ closed: false }))).toMatchObject({ since: null })
+  })
+
+  it('marca e desmarca a retirada, só se for mesmo uma retirada da caixinha', async () => {
+    const [a, b] = [await criar({}), await criar({ amount: 30 })]
+    expect((await put({ transaction_id: a, meant: true })).status).toBe(404)
+    for (const id of [a, b]) await txPATCH(req('PATCH', `/api/transactions/${id}`, { nature: 'investimento' }), withId(id))
+    await oneBump(() => put({ transaction_id: a, meant: true }))
+    // dois toques ao mesmo tempo não se apagam
+    await Promise.all([put({ transaction_id: b, meant: true }), put({ transaction_id: a, meant: true })])
+    const v = await json<Snapshot>(await snapshotGET(req('GET', '/api/snapshot'), none))
+    expect([...v.vault.ok].sort()).toEqual([a, b].sort())
+    expect(await json(await put({ transaction_id: a, meant: false }))).toMatchObject({ ok: [b] })
+    for (const ruim of [{}, { closed: 'sim' }, { transaction_id: 'x', meant: true }, { transaction_id: a }]) expect((await put(ruim)).status).toBe(400)
+    for (const id of [a, b]) await txDELETE(req('DELETE', `/api/transactions/${id}`), withId(id))
   })
 })
 

@@ -81,6 +81,8 @@ export const settingsSchema = z.object({
   monthly_income: z.number({ error: 'Informe a renda mensal.' }).finite().min(0, { error: 'A renda não pode ser negativa.' }).max(MAX_REAIS, { error: 'Valor alto demais.' }),
 })
 
+export const vaultSchema = z.union([z.object({ closed: z.boolean() }), z.object({ transaction_id: z.uuid({ error: 'Lançamento inválido.' }), meant: z.boolean() })], { error: 'Pedido inválido.' })
+
 export const recurrenceSchema = z.object({
   key: text('a chave', 200),
   decision: z.enum(['sim', 'nao'], { error: 'Decisão inválida: use sim, nao ou null.' }).nullable(),

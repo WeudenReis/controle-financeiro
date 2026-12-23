@@ -119,6 +119,7 @@ describe('perdeu o iPhone ou trocou a senha', () => {
 
 describe('nomes no desenho', () => {
   const nomes = (label: string, name: string): WidgetData => ({
+    today: null,
     account: 10,
     saved: 10,
     wallets: [{ label, amount: -1234.56 }, { label: 'Outra', amount: 5 }],

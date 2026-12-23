@@ -13,7 +13,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { toast } from '@/components/ui/toast'
 import { monthName, shortDate } from '@/lib/client/format'
 import { useSnapshot } from '@/lib/client/use-snapshot'
-import { formatBRL, toCents } from '@/lib/domain/money'
+import { formatBRL, plainBRL, toCents } from '@/lib/domain/money'
 import { fold } from '@/lib/domain/normalize'
 import { planCandidates, type PlanInput, type PlanLine, type PlanMonth } from '@/lib/domain/plan'
 
@@ -172,7 +172,7 @@ function Picker({ line, view, input, onPick }: { line: PlanLine; view: PlanMonth
   const all = useMemo(() => planCandidates(input, view, line), [input, view, line])
   const list = useMemo(() => {
     const q = fold(query.trim())
-    return q ? all.filter((t) => fold(`${t.description} ${t.notes ?? ''} ${formatBRL(t.amount)}`).includes(q)) : all
+    return q ? all.filter((t) => fold(`${t.description} ${t.notes ?? ''} ${plainBRL(t.amount)}`).includes(q)) : all
   }, [all, query])
   return (
     <div className="flex flex-col gap-3 pb-2">

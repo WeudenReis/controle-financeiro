@@ -295,6 +295,13 @@ export interface Settings {
   monthly_income: number
 }
 
+// Cofre: o compromisso de não tirar da caixinha. `since` = dia em que ele fechou (null = aberto);
+// `ok` = retiradas que já eram para acontecer (id do lançamento).
+export interface Vault {
+  since: string | null
+  ok: string[]
+}
+
 // ── Quadro (kanban) ──
 export type CardLabel = 'verde' | 'ambar' | 'vermelho' | 'azul' | 'cinza'
 
@@ -384,6 +391,7 @@ export interface Snapshot {
   plan: Plan
   budgets: Budget[]
   settings: Settings
+  vault: Vault
   boards: Board[]
   last_sync_at: string | null
   pluggy_configured: boolean
