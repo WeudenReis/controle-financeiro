@@ -1,12 +1,14 @@
-import { planBlocks, type BlockTone as Tone, type PlanSide } from '@/lib/domain/plan'
+import { planBlocks, planFate, type BlockTone as Tone, type PlanMonth, type PlanSide } from '@/lib/domain/plan'
 import { formatBRL } from '@/lib/domain/money'
 import { cn } from '@/lib/utils'
 
 const TONE: Record<Tone, string> = {
   paid: 'bg-p-in',
   open: 'bg-p-surface-2 border border-p-field',
+  // champagne é só o que vai para a caixinha; o que fica para gastar é cinza
   reserve: 'bg-p-field',
-  left: 'bg-p-accent',
+  save: 'bg-p-accent',
+  left: 'bg-p-field',
 }
 
 export function Swatch({ tone }: { tone: Tone }) {
@@ -15,10 +17,14 @@ export function Swatch({ tone }: { tone: Tone }) {
 
 // O dinheiro do recebimento repartido: um bloco por conta, do tamanho do valor. Bloco cheio = já paga.
 // Se as contas passam do que entra, um risco mostra onde o dinheiro acaba.
-export function PlanBar({ side, small }: { side: PlanSide; small?: boolean }) {
-  const { blocks, limit } = planBlocks(side)
+export function PlanBar({ side, view, small }: { side: PlanSide; view: PlanMonth; small?: boolean }) {
+  const { blocks, limit } = planBlocks(side, view)
   const over = limit !== null
-  const result = over ? `faltam ${formatBRL(-side.left)}` : `sobram ${formatBRL(side.left)}`
+  const fate = planFate(view)
+  const last = side.moment === 'comissao'
+  const left = last ? fate.stay : side.left
+  const box = last && fate.box > 0 ? `${formatBRL(fate.box)} para a caixinha, ` : ''
+  const result = `${box}${left < 0 ? `faltam ${formatBRL(-left)}` : `ficam ${formatBRL(left)}`}`
   return (
     <div className="relative" role="img" aria-label={`${formatBRL(side.paid)} pagos, ${formatBRL(side.toPay)} a pagar, ${result}`}>
       <div className={cn('flex gap-[3px]', small ? 'h-3' : 'h-8')}>

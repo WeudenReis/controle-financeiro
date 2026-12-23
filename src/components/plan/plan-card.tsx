@@ -21,7 +21,7 @@ export function PlanCard({ view, className }: { view: PlanMonth; className?: str
                 </span>
                 <span className={`tabular-nums ${s.toPay > 0 ? 'font-medium' : 'text-p-in'}`}>{s.toPay > 0 ? `${formatBRL(s.toPay)} a pagar` : 'Tudo pago'}</span>
               </div>
-              <PlanBar side={s} small />
+              <PlanBar side={s} view={view} small />
             </li>
           ))}
       </ul>

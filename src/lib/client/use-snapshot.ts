@@ -3,7 +3,7 @@
 // Estado do app: um snapshot (GET /api/snapshot) em SWR, com contas derivadas memorizadas e ações
 // com atualização otimista. Toda tela lê daqui; nenhuma conta de análise é refeita na tela.
 import { useMemo } from 'react'
-import useSWR, { mutate as globalMutate } from 'swr'
+import useSWR from 'swr'
 import type {
   Account,
   Board,
@@ -34,13 +34,16 @@ import { isPersonTransfer, sameParty } from '@/lib/domain/merchants'
 import { normalizeDescription } from '@/lib/domain/normalize'
 import { monthKey, todayBR } from '@/lib/domain/dates'
 import { buildInsights } from '@/lib/domain/insights'
+import { dailySpend, type Daily } from '@/lib/domain/daily'
 import { goalProgress } from '@/lib/domain/goals'
 import { planMonth, type PlanInput, type PlanMonth } from '@/lib/domain/plan'
 import { detectRecurrences, recurringTransactionIds, upcoming as upcomingOf } from '@/lib/domain/recurrence'
 import { cardIds, monthHistory, monthSummary, savingsCapacity } from '@/lib/domain/summary'
 import type { GoalProgress, Insight, MonthPoint, MonthSummary, Recurrence, UpcomingCharge } from '@/lib/domain/types'
 import { toast } from '@/components/ui/toast'
+import { useDiscreet } from './discreet'
 import { api, ApiError, type CardInput, type CardPatch, type GoalPatch, type WalletCheckin } from './api'
+import { createWriter, type Write } from './write'
 
 export const SNAPSHOT_KEY = '/api/snapshot'
 
@@ -48,6 +51,7 @@ export const SNAPSHOT_KEY = '/api/snapshot'
 
 interface Derived {
   today: string
+  covered: boolean
   month: string
   recurrences: Recurrence[]
   recurringIds: Set<string>
@@ -61,14 +65,17 @@ interface Derived {
   goalProgress: (goal: Goal) => GoalProgress
   planInput: PlanInput
   planMonth: (month: string) => PlanMonth
+  // quanto dá para gastar hoje; null sem recebimento no plano
+  daily: Daily | null
 }
 
 const derivedCache = new WeakMap<Snapshot, Derived>()
 
-function derive(snap: Snapshot): Derived {
+function derive(snap: Snapshot, covered: boolean): Derived {
   const today = todayBR()
   const hit = derivedCache.get(snap)
-  if (hit && hit.today === today) return hit
+  // os textos prontos (dicas) levam o valor escrito: cobrir ou mostrar refaz
+  if (hit && hit.today === today && hit.covered === covered) return hit
 
   const txs = snap.transactions
   const recurrences = detectRecurrences(txs, snap.recurrence_overrides, today)
@@ -82,10 +89,12 @@ function derive(snap: Snapshot): Derived {
   const histories = new Map<string, MonthPoint[]>()
   const monthInsights = new Map<string, Insight[]>()
   const plans = new Map<string, PlanMonth>()
-  const planInput: PlanInput = { plan: snap.plan, txs, debts: snap.debts, cards, today }
+  const planInput: PlanInput = { plan: snap.plan, txs, debts: snap.debts, cards, today, vault: snap.vault }
+  let daily: Daily | null | undefined
 
   const d: Derived = {
     today,
+    covered,
     month,
     recurrences,
     recurringIds,
@@ -134,6 +143,10 @@ function derive(snap: Snapshot): Derived {
       }
       return p
     },
+    get daily() {
+      if (daily === undefined) daily = dailySpend({ accounts: snap.accounts, banks: snap.banks, plan: planInput, planOf: d.planMonth })
+      return daily
+    },
     goalProgress(goal) {
       let p = progress.get(goal.id)
       if (!p) {
@@ -154,41 +167,15 @@ export function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : 'Algo deu errado. Tente de novo.'
 }
 
-interface Run<R> {
-  optimistic?: (s: Snapshot) => Snapshot
-  request: () => Promise<R>
-  // troca o dado provisório pelo que o servidor devolveu
-  commit?: (s: Snapshot, r: R) => Snapshot
-}
+const write = createWriter<Snapshot>(SNAPSHOT_KEY, 'Os dados ainda estão carregando. Tente de novo em instantes.')
 
-function needSnapshot(s: Snapshot | undefined): Snapshot {
-  if (!s) throw new Error('Os dados ainda estão carregando. Tente de novo em instantes.')
-  return s
-}
-
-async function run<R>({ optimistic, request, commit }: Run<R>): Promise<R> {
-  let result: R | undefined
+async function run<R>(w: Write<Snapshot, R>): Promise<R> {
   try {
-    await globalMutate<Snapshot>(
-      SNAPSHOT_KEY,
-      async (current) => {
-        const cur = needSnapshot(current)
-        result = await request()
-        // sem `commit`, mantém o resultado otimista (devolver `cur` traria de volta o estado antigo por um instante)
-        return commit ? commit(cur, result) : optimistic ? optimistic(cur) : cur
-      },
-      {
-        optimisticData: optimistic ? (current) => optimistic(needSnapshot(current)) : undefined,
-        rollbackOnError: true,
-        populateCache: true,
-        revalidate: true,
-      },
-    )
+    return await write(w)
   } catch (e) {
     toast.error(errorMessage(e))
     throw e
   }
-  return result as R
 }
 
 let tmpSeq = 0
@@ -296,7 +283,6 @@ export const snapshotActions = {
     return run({
       optimistic: (s) => syncWallets(s, { ...s, transactions: s.transactions.filter((t) => t.id !== id) }),
       request: () => api.transactions.remove(id),
-      commit: (s) => syncWallets(s, { ...s, transactions: s.transactions.filter((t) => t.id !== id) }),
     })
   },
 
@@ -337,18 +323,15 @@ export const snapshotActions = {
 
   // decision null = apaga a decisão do dono (volta à detecção automática)
   setRecurrence(input: { key: string; decision: 'sim' | 'nao' | null; label?: string | null }) {
-    // sem `commit` a tela voltava ao estado antigo até a revalidação chegar: a mesma troca vale nos dois momentos
-    const apply = (s: Snapshot): Snapshot => ({
-      ...s,
-      recurrence_overrides: [
-        ...s.recurrence_overrides.filter((o) => o.key !== input.key),
-        ...(input.decision ? [{ key: input.key, decision: input.decision, label: input.label ?? null }] : []),
-      ],
-    })
     return run({
-      optimistic: apply,
+      optimistic: (s) => ({
+        ...s,
+        recurrence_overrides: [
+          ...s.recurrence_overrides.filter((o) => o.key !== input.key),
+          ...(input.decision ? [{ key: input.key, decision: input.decision, label: input.label ?? null }] : []),
+        ],
+      }),
       request: () => api.recurrences.set(input),
-      commit: (s) => apply(s),
     })
   },
 
@@ -357,6 +340,22 @@ export const snapshotActions = {
       optimistic: (s) => ({ ...s, settings }),
       request: () => api.settings.save(settings),
       commit: (s, saved) => ({ ...s, settings: saved }),
+    })
+  },
+
+  closeVault(closed: boolean) {
+    return run({
+      optimistic: (s) => ({ ...s, vault: { ...s.vault, since: closed ? todayBR() : null } }),
+      request: () => api.vault.close(closed),
+      commit: (s, vault) => ({ ...s, vault }),
+    })
+  },
+
+  markWithdrawal(id: string, meant: boolean) {
+    return run({
+      optimistic: (s) => ({ ...s, vault: { ...s.vault, ok: meant ? [...s.vault.ok, id] : s.vault.ok.filter((x) => x !== id) } }),
+      request: () => api.vault.mark(id, meant),
+      commit: (s, vault) => ({ ...s, vault }),
     })
   },
 
@@ -431,7 +430,7 @@ export const snapshotActions = {
       wallets: s.wallets.filter((w) => w.id !== id),
       transactions: s.transactions.map((t) => (t.wallet_id === id ? { ...t, wallet_id: null } : t)),
     })
-    return run({ optimistic: unlink, request: () => api.wallets.remove(id), commit: (s) => unlink(s) })
+    return run({ optimistic: unlink, request: () => api.wallets.remove(id) })
   },
 
   // "Quanto entrou e quanto tem agora?": o servidor registra as entradas e a diferença como gasto
@@ -711,7 +710,8 @@ export function useSnapshot() {
     dedupingInterval: 2000,
   })
 
-  const derived = useMemo(() => (data ? derive(data) : null), [data])
+  const covered = useDiscreet()
+  const derived = useMemo(() => (data ? derive(data, covered) : null), [data, covered])
 
   return {
     data,
@@ -731,6 +731,10 @@ export function useSnapshot() {
     summary: (month: string): MonthSummary => (derived ? derived.summary(month) : monthSummary([], month)),
     upcoming: (days: number): UpcomingCharge[] => (derived ? derived.upcoming(days) : (EMPTY_ARRAY as UpcomingCharge[])),
     planMonth: derived?.planMonth ?? null,
+    // só faz a conta quem usa
+    get daily() {
+      return derived?.daily ?? null
+    },
     planInput: derived?.planInput ?? null,
     goalProgress: (goal: Goal): GoalProgress => (derived ? derived.goalProgress(goal) : goalProgress(goal, 0)),
   }

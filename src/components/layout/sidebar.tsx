@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
+import { DiscreetToggle } from '@/components/ui/discreet-toggle'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { FOOT_NAV, MAIN_NAV, isActive, type NavItem } from './nav'
 import { NavGlyph } from './nav-glyph'
@@ -49,7 +50,10 @@ export function Sidebar() {
           ))}
         </nav>
         <div className="mt-2 flex items-center justify-between gap-2 px-3">
-          <ThemeToggle onSide className="-ml-3" />
+          <div className="-ml-3 flex">
+            <ThemeToggle onSide />
+            <DiscreetToggle onSide />
+          </div>
           <SyncStatus onSide />
         </div>
       </div>

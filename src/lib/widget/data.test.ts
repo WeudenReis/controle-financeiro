@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanItem, Snapshot, Transaction } from '@/types/finance'
+import { dailySpend } from '@/lib/domain/daily'
 import { widgetData } from './data'
 import { widgetSize } from './size'
 
@@ -44,6 +45,17 @@ describe('dados do widget', () => {
     expect(d.sides[0]).toMatchObject({ moment: 'salario', payday: '2026-12-04', toPay: 500 })
     expect(d.bills[0]).toMatchObject({ name: 'aluguel', amount: 350 })
     expect(d.sides[0].blocks.slice(0, 2)).toMatchObject([{ cents: 25000, tone: 'paid' }, { cents: 35000, tone: 'open' }])
+  })
+})
+
+describe('para gastar hoje, no widget', () => {
+  it('some sem recebimento no plano; com ele, é o mesmo número do Início', () => {
+    expect(widgetData(snap([item('luz', {})]), '2026-12-22').today).toBeNull()
+    const itens = [...ITEMS, item('vendas', { kind: 'entrada', moment: 'comissao', amount: 500 })]
+    const recebeu = [tx('1', 'Salario', 2400, '2026-12-04', 'receita'), tx('2', 'Aluguel', 600, '2026-12-05'), tx('3', 'Luz', 150, '2026-12-05'), tx('4', 'Vendas', 500, '2026-12-20', 'receita'), tx('5', 'Streaming', 29.9, '2026-12-20')]
+    const s = snap(itens, recebeu)
+    const inicio = dailySpend({ accounts: s.accounts, banks: s.banks, plan: { plan: s.plan, txs: s.transactions, debts: [], cards: new Set(), today: '2026-12-22' } })
+    expect(widgetData(s, '2026-12-22').today).toBe(inicio!.left)
   })
 })
 

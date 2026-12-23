@@ -1,4 +1,4 @@
-// Avisos das contas: o que vence amanhã, o que vence hoje, o que ficou em aberto e a hora de guardar.
+// Avisos das contas: o que vence amanhã, o que vence hoje, o que ficou em aberto, a hora de guardar e o cofre que abriu.
 // Função pura, com os mesmos números das telas.
 import type { Snapshot, Transaction } from '@/types/finance'
 import { addDays, monthKey } from './dates'
@@ -8,15 +8,16 @@ import { isScheduledBill } from './nature'
 import { planKeys, planMonth, type PlanMonth, type PlanSide } from './plan'
 import { instant, MIN } from './reminders'
 import { cardIds } from './summary'
+import { owedCents } from './vault'
 
 export interface BillNotice {
-  topic: 'amanha' | 'hoje' | 'aberto' | 'guardar'
+  topic: 'amanha' | 'hoje' | 'aberto' | 'guardar' | 'cofre'
   title: string
   body: string
   path: string
 }
 
-type Source = Pick<Snapshot, 'transactions' | 'accounts' | 'debts' | 'plan'>
+type Source = Pick<Snapshot, 'transactions' | 'accounts' | 'debts' | 'plan' | 'vault'>
 type Due = { name: string; cents: number }
 
 // Dias depois do vencimento em que pergunta pelo que ficou. O banco só mostra o pagamento à noite: antes de dois dias,
@@ -41,11 +42,38 @@ function dueNotice(topic: 'amanha' | 'hoje', list: Due[], path: string): BillNot
     : { topic, title: `${day}: ${list.length} contas, ${totalOf(list)}`, body: namesOf(list), path }
 }
 
-export function billNotices(snap: Source, today: string): BillNotice[] {
+// Do cofre só é novidade o que apareceu entre a conferência anterior e esta: cada retirada avisa uma vez só.
+export interface Seen {
+  from: Date
+  to?: Date
+}
+
+// a leitura do banco pode atrasar um dia ou dois; retirada mais velha que isso não é novidade
+const VAULT_DAYS = 3
+
+function vaultNotice({ vault, transactions }: Source, today: string, seen: Seen): BillNotice | null {
+  if (!vault?.since) return null
+  const from = addDays(today, -VAULT_DAYS)
+  const fresh = transactions.filter((t) => {
+    if (t.nature !== 'investimento' || t.type !== 'receita' || t.status === 'agendado' || t.date <= vault.since! || t.date < from || vault.ok.includes(t.id)) return false
+    const at = Date.parse(t.created_at)
+    return at >= seen.from.getTime() && (!seen.to || at < seen.to.getTime())
+  })
+  if (fresh.length === 0) return null
+  const owed = owedCents(transactions, vault, today)
+  return {
+    topic: 'cofre',
+    title: `Saíram ${formatBRL(fromCents(fresh.reduce((s, t) => s + toCents(t.amount), 0)))} do cofre`,
+    body: `${owed > 0 ? `Faltam ${formatBRL(fromCents(owed))} para ele voltar ao que era. ` : ''}Era para tirar? Marque no Poupi.`,
+    path: '/dashboard?cofre=1',
+  }
+}
+
+export function billNotices(snap: Source, today: string, seen: Seen = { from: instant(addDays(today, -1), '00:00') }): BillNotice[] {
   const cards = cardIds(snap.accounts)
   const plans = new Map<string, PlanMonth>()
   const planOf = (month: string) => {
-    if (!plans.has(month)) plans.set(month, planMonth({ plan: snap.plan, txs: snap.transactions, debts: snap.debts, cards, today }, month))
+    if (!plans.has(month)) plans.set(month, planMonth({ plan: snap.plan, txs: snap.transactions, debts: snap.debts, cards, today, vault: snap.vault }, month))
     return plans.get(month)!
   }
   // Lançamento com data marcada que já é uma conta do plano não conta duas vezes. Sem nome no extrato, vale o valor.
@@ -77,6 +105,9 @@ export function billNotices(snap: Source, today: string): BillNotice[] {
   const missing = toCents(month.save) - toCents(month.saved)
   if (commission?.received && missing > 0 && openBills(commission).length === 0)
     out.push({ topic: 'guardar', title: `Guarde ${formatBRL(fromCents(missing))} na caixinha`, body: month.saved > 0 ? `Já foram ${formatBRL(month.saved)} neste mês.` : 'As contas da comissão estão pagas.', path: '/plan' })
+
+  const vault = vaultNotice(snap, today, seen)
+  if (vault) out.push(vault)
   return out
 }
 

@@ -2,7 +2,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import type { BillNoticeSettings } from '@/types/finance'
 import { billNotices, nextCheck, secondsLeft, tooLate, type BillNotice } from '@/lib/domain/bill-notices'
-import { monthKey, todayBR } from '@/lib/domain/dates'
+import { addDays, monthKey, todayBR } from '@/lib/domain/dates'
 import { instant } from '@/lib/domain/reminders'
 import type { Db } from './db/client'
 import { appMeta } from './db/schema'
@@ -24,6 +24,8 @@ interface Stored extends BillNoticeSettings {
   last?: string
   // mês em que já avisou para guardar: esse aviso é um só
   saved?: string
+  // até quando as retiradas do cofre já foram conferidas
+  vault_at?: string
 }
 
 const row = eq(appMeta.key, KEY)
@@ -76,7 +78,8 @@ export async function ringBills(db: Db, site: string, now: Date = new Date()): P
   const { stored, due, lease } = got
   const today = todayBR(now)
   const month = monthKey(today)
-  const list = billNotices(await buildSnapshot(db), today).filter((n) => n.topic !== 'guardar' || stored.saved !== month)
+  const seen = { from: stored.vault_at ? new Date(stored.vault_at) : instant(addDays(today, -1), stored.time), to: now }
+  const list = billNotices(await buildSnapshot(db), today, seen).filter((n) => n.topic !== 'guardar' || stored.saved !== month)
   const results = await Promise.all(list.map((n) => send(db, n, site, secondsLeft(today, now))))
   const sent = results.reduce((s, r) => s + r.sent, 0)
   const again = results.some((r) => r.failed > 0) && now.getTime() - due.getTime() < (sent > 0 ? RETRY_SOME_MS : RETRY_FOR_MS)
@@ -84,6 +87,9 @@ export async function ringBills(db: Db, site: string, now: Date = new Date()): P
     const told = list.some((n, i) => n.topic === 'guardar' && results[i].sent > 0)
     await db.update(appMeta).set(merge({ last: today, ...(told && { saved: month }) })).where(row)
   }
+  // ninguém recebeu o do cofre: amanhã confere de novo desde o mesmo ponto
+  const lost = list.some((n, i) => n.topic === 'cofre' && results[i].sent === 0 && results[i].failed > 0)
+  if (!again) await db.update(appMeta).set(merge({ vault_at: (lost ? seen.from : now).toISOString() })).where(row)
   // mudou a hora ou desligou nesse meio tempo: vale o que ele escolheu
   await db
     .update(appMeta)

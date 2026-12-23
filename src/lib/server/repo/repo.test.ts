@@ -218,7 +218,7 @@ describe('semente e snapshot', () => {
     const old = await buildSnapshot(s)
     const today = new Date()
     expect(Object.keys(old).sort()).toEqual(
-      ['accounts', 'banks', 'boards', 'budgets', 'categories', 'debts', 'goals', 'last_sync_at', 'plan', 'pluggy_configured', 'realtime', 'recurrence_overrides', 'rev', 'rules', 'server_time', 'settings', 'transactions', 'wallets'].sort(),
+      ['accounts', 'banks', 'boards', 'budgets', 'categories', 'debts', 'goals', 'last_sync_at', 'plan', 'pluggy_configured', 'realtime', 'recurrence_overrides', 'rev', 'rules', 'server_time', 'settings', 'transactions', 'vault', 'wallets'].sort(),
     )
     const dates = old.transactions.map(t => t.date)
     expect(dates).toEqual([...dates].sort().reverse())
@@ -230,6 +230,7 @@ describe('semente e snapshot', () => {
     expect(old.categories.length).toBeGreaterThan(10)
     expect(old.boards).toHaveLength(1)
     expect(old.settings).toEqual({ full_name: '', monthly_income: 0 })
+    expect(old.vault).toEqual({ since: null, ok: [] })
     expect(typeof old.server_time).toBe('string')
     expect(today.getFullYear()).toBeGreaterThan(2000)
   })

@@ -1,7 +1,7 @@
 'use client'
 
 import { forwardRef, useEffect, useLayoutEffect, useRef } from 'react'
-import { formatBRL } from '@/lib/domain/money'
+import { plainBRL } from '@/lib/domain/money'
 import { cn } from '@/lib/utils'
 
 interface MoneyInputProps {
@@ -53,7 +53,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
       type="text"
       inputMode="numeric"
       autoComplete="off"
-      value={formatBRL(cents / 100)}
+      value={plainBRL(cents / 100)}
       onChange={(e) => {
         const digits = e.target.value.replace(/\D/g, '').slice(0, MAX_DIGITS)
         onChange(digits ? Number(digits) : 0)

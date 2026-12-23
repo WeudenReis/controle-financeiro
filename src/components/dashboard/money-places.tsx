@@ -6,7 +6,9 @@ import { cn } from '@/lib/utils'
 
 // Em cima, os dois números que importam: o guardado e o que está na conta para usar.
 // Embaixo, o que fica fora dos dois (carteira), a fatura que ainda vai sair e o total.
-export function MoneyPlaces({ places, total, invoices }: { places: MoneyPlace[]; total: number; invoices: number }) {
+// `vault` = a linha do cofre, embaixo do guardado. `planned` = a fatura é uma conta do plano, e quem avisa do que falta é o
+// "Para gastar hoje".
+export function MoneyPlaces({ places, total, invoices, vault, planned = false }: { places: MoneyPlace[]; total: number; invoices: number; vault?: React.ReactNode; planned?: boolean }) {
   const { saved, account, wallets } = moneySides(places)
   const missing = fromCents(toCents(invoices) - toCents(account.total))
   const rest = [
@@ -17,7 +19,9 @@ export function MoneyPlaces({ places, total, invoices }: { places: MoneyPlace[];
   return (
     <div>
       <div className="grid grid-cols-2 gap-4 lg:gap-8">
-        <Side icon={PiggyBank} label="Guardado" side={saved} />
+        <Side icon={PiggyBank} label="Guardado" side={saved}>
+          {vault}
+        </Side>
         <Side icon={Bank} label="Na conta" side={account} />
       </div>
       <dl className="mt-5 flex flex-wrap gap-x-7 gap-y-3 border-t border-p-line pt-4 lg:mt-7 lg:gap-x-10 lg:pt-5">
@@ -30,7 +34,7 @@ export function MoneyPlaces({ places, total, invoices }: { places: MoneyPlace[];
           </div>
         ))}
       </dl>
-      {missing > 0 && (
+      {missing > 0 && !planned && (
         <p className="mt-3 text-base text-p-warn">
           Faltam <Money value={missing} /> na conta para a fatura
         </p>
@@ -43,9 +47,10 @@ interface SideProps {
   icon: typeof Bank
   label: string
   side: { total: number; places: MoneyPlace[] }
+  children?: React.ReactNode
 }
 
-function Side({ icon: Glyph, label, side }: SideProps) {
+function Side({ icon: Glyph, label, side, children }: SideProps) {
   return (
     <div className="min-w-0">
       <p className="flex items-center gap-2 text-base text-p-ink-2">
@@ -62,6 +67,7 @@ function Side({ icon: Glyph, label, side }: SideProps) {
           </p>
         ))}
       </div>
+      {children}
     </div>
   )
 }

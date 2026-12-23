@@ -31,6 +31,7 @@ import type {
   Reminder,
   ReminderInput,
   Settings,
+  Vault,
   Wallet,
   WalletInput,
   ShortcutInfo,
@@ -63,7 +64,12 @@ function goToLogin() {
   window.location.href = `/entrar?next=${encodeURIComponent(next)}`
 }
 
-async function request<T>(method: Method, url: string, body?: unknown): Promise<T> {
+// sem resposta nesse tempo, a gravação desiste: presa, ela seguraria toda leitura nova da tela
+const WRITE_TIMEOUT = 30_000
+// a leitura dos bancos pode levar minutos (o servidor tem até 300 s)
+const BANK_TIMEOUT = 310_000
+
+async function request<T>(method: Method, url: string, body?: unknown, timeout = method === 'GET' ? 0 : WRITE_TIMEOUT): Promise<T> {
   let res: Response
   try {
     res = await fetch(url, {
@@ -71,24 +77,28 @@ async function request<T>(method: Method, url: string, body?: unknown): Promise<
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: 'no-store',
+      signal: timeout ? AbortSignal.timeout(timeout) : undefined,
     })
-  } catch {
+  } catch (e) {
+    if ((e as Error).name === 'TimeoutError') throw new ApiError('O servidor demorou a responder. Confira se ficou salvo antes de repetir.', 0)
     throw new ApiError('Sem conexão com o servidor. Confira a internet e tente de novo.', 0)
   }
   if (res.status === 401) {
     goToLogin()
     throw new ApiError('Sessão vencida. Entre de novo.', 401)
   }
-  const data: unknown = await res.json().catch(() => null)
+  const data: unknown = await res.json().catch(() => undefined)
   if (!res.ok) {
     const msg = data && typeof data === 'object' && 'error' in data && typeof (data as { error: unknown }).error === 'string' ? (data as { error: string }).error : null
     throw new ApiError(msg ?? 'Não foi possível concluir. Tente de novo.', res.status)
   }
+  // resposta cortada no meio: não dá para saber o que veio
+  if (data === undefined) throw new ApiError('A resposta chegou incompleta. Confira se ficou salvo antes de repetir.', 0)
   return data as T
 }
 
 const get = <T>(url: string) => request<T>('GET', url)
-const post = <T>(url: string, body?: unknown) => request<T>('POST', url, body ?? {})
+const post = <T>(url: string, body?: unknown, timeout?: number) => request<T>('POST', url, body ?? {}, timeout)
 const patch = <T>(url: string, body: unknown) => request<T>('PATCH', url, body)
 const put = <T>(url: string, body: unknown) => request<T>('PUT', url, body)
 const del = <T = { ok: true }>(url: string) => request<T>('DELETE', url)
@@ -213,6 +223,10 @@ export const api = {
   settings: {
     save: (s: Settings) => put<Settings>('/api/settings', s),
   },
+  vault: {
+    close: (closed: boolean) => put<Vault>('/api/vault', { closed }),
+    mark: (transaction_id: string, meant: boolean) => put<Vault>('/api/vault', { transaction_id, meant }),
+  },
   recurrences: {
     set: (input: { key: string; decision: 'sim' | 'nao' | null; label?: string | null }) =>
       put<RecurrenceOverride | { key: string; decision: null; label: null }>('/api/recurrences', input),
@@ -258,8 +272,8 @@ export const api = {
   },
   openFinance: {
     connectToken: (itemId?: string) => post<{ accessToken: string }>('/api/open-finance/connect-token', itemId ? { itemId } : {}),
-    registerItem: (itemId: string, name: string) => post<SyncSummary>('/api/open-finance/items', { itemId, name }),
+    registerItem: (itemId: string, name: string) => post<SyncSummary>('/api/open-finance/items', { itemId, name }, BANK_TIMEOUT),
     removeItem: (itemId: string, purge = false) => del(`/api/open-finance/items/${encodeURIComponent(itemId)}${purge ? '?purge=1' : ''}`),
-    sync: (opts: { force?: boolean; refresh?: boolean } = {}) => post<SyncSummary>('/api/open-finance/sync', opts),
+    sync: (opts: { force?: boolean; refresh?: boolean } = {}) => post<SyncSummary>('/api/open-finance/sync', opts, BANK_TIMEOUT),
   },
 }

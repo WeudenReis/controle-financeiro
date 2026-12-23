@@ -1,13 +1,15 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { CheckCircle, Info, Plus, Warning } from '@phosphor-icons/react'
 import type { Goal, Transaction } from '@/types/finance'
 import { WalletReminders } from '@/components/accounts/wallet-reminders'
 import { MoneyPlaces } from '@/components/dashboard/money-places'
 import { MonthRuler } from '@/components/dashboard/month-ruler'
 import { NextUp, type NextMoney } from '@/components/dashboard/next-up'
+import { TodayCard } from '@/components/dashboard/today-card'
+import { useVault, VaultLine, VaultLink, VaultSheet } from '@/components/dashboard/vault'
 import { PlanCard } from '@/components/plan/plan-card'
 import { MOMENT_LABEL } from '@/components/plan/plan-utils'
 import { PageShell } from '@/components/layout/page-shell'
@@ -27,6 +29,7 @@ import { formatBRL } from '@/lib/domain/money'
 import { isScheduledBill } from '@/lib/domain/nature'
 import { normalizeDescription } from '@/lib/domain/normalize'
 import { pendingParties } from '@/lib/domain/organize'
+import { invoiceInPlan } from '@/lib/domain/plan'
 import { cardIds } from '@/lib/domain/summary'
 import type { Insight } from '@/lib/domain/types'
 import { moneyPlaces, openInvoices } from '@/lib/domain/wallets'
@@ -43,6 +46,8 @@ export function DashboardView() {
   const { data, error, isLoading, summary, upcoming, insights, today, recurringIds, goalProgress } = snap
   const register = useRegister()
   const detail = useTransactionDetail()
+  const vault = useVault(data, today)
+  const [vaultOpen, setVaultOpen] = useState(false)
 
   const month = monthKey(today)
   const sum = useMemo(() => summary(month), [summary, month])
@@ -108,7 +113,7 @@ export function DashboardView() {
 
   if (isLoading || !data) {
     return (
-      <PageShell title="Início" heading={longDay(today)} cover={<div className="h-[330px] lg:h-[214px]" aria-hidden />}>
+      <PageShell title="Início" heading={longDay(today)} cover={<div className="h-[403px] lg:h-[234px]" aria-hidden />}>
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:gap-6" aria-busy="true" aria-label="Carregando">
           <Skeleton className="h-52 lg:col-span-7" />
           <Skeleton className="h-52 lg:col-span-5" />
@@ -148,7 +153,7 @@ export function DashboardView() {
         <div className="flex flex-col gap-6 pt-3 lg:grid lg:grid-cols-12 lg:items-end lg:gap-12 lg:pt-0">
           {data.accounts.length + data.wallets.length > 0 && (
             <div className="lg:col-span-6">
-              <MoneyPlaces places={money.places} total={money.total} invoices={openInvoices(data.accounts)} />
+              <MoneyPlaces places={money.places} total={money.total} invoices={openInvoices(data.accounts)} planned={!!snap.daily && !!snap.planInput && invoiceInPlan(snap.planInput, month)} vault={vault && <VaultLine view={vault} onOpen={() => setVaultOpen(true)} />} />
             </div>
           )}
           <div className="min-w-0 lg:col-span-6 lg:last:only:col-span-12">
@@ -160,6 +165,8 @@ export function DashboardView() {
       {/* Celular: uma coluna na ordem do DOM. Computador: 7 + 5 (os wrappers somem no celular com `contents`). */}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
         <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-6">
+          {snap.daily && <TodayCard daily={snap.daily} data={data} now={new Date()} className="order-1 lg:order-none" />}
+
           <WalletReminders data={data} today={today} className="order-1 lg:order-none" />
 
           <NextUp money={next} today={today} until={addDays(today, NEXT_DAYS)} className="order-1 lg:order-none" />
@@ -266,6 +273,12 @@ export function DashboardView() {
           </Card>
         </div>
       </div>
+      {vault && (
+        <>
+          <VaultLink onAsk={() => setVaultOpen(true)} />
+          <VaultSheet view={vault} open={vaultOpen} onClose={() => setVaultOpen(false)} />
+        </>
+      )}
     </PageShell>
   )
 }
