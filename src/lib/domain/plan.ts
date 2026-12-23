@@ -64,6 +64,8 @@ export interface PlanSide {
 
 export interface PlanMonth {
   month: string
+  // mês que já acabou: o que vale é o que aconteceu, não o que falta fazer
+  past: boolean
   sides: PlanSide[]
   toPay: number
   billsCount: number
@@ -494,6 +496,7 @@ export function planMonth(o: PlanInput, month: string): PlanMonth {
   const save = Math.min(base + hole, Math.max(base, toCents(left)))
   return {
     month,
+    past: month < monthKey(o.today),
     sides,
     toPay: fromCents(sides.reduce((s, x) => s + toCents(x.toPay), 0)),
     billsCount: bills.length,
@@ -535,13 +538,13 @@ export interface PlanFate {
   carry: number
   // fica na conta depois de guardar; negativo = falta no mês
   stay: number
-  // o que a caixinha leva, sem passar do que sobra
+  // o que a caixinha leva (em mês que passou, o que levou), sem passar do que sobra
   box: number
 }
 
 export function planFate(view: PlanMonth): PlanFate {
   const left = toCents(view.left)
-  const box = Math.min(Math.max(toCents(view.save), toCents(view.saved)), Math.max(0, left))
+  const box = Math.min(Math.max(view.past ? 0 : toCents(view.save), toCents(view.saved)), Math.max(0, left))
   return { carry: view.sides[0].left, stay: fromCents(left - box), box: fromCents(box) }
 }
 

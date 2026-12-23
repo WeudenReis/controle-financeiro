@@ -89,7 +89,7 @@ function Sum({ d, data, now }: { d: Daily; data: Snapshot; now: Date }) {
         {d.marked !== 0 && <SumRow label="Marcado, o banco ainda não mostrou" value={Math.abs(d.marked)} minus={d.marked < 0} />}
         {d.bills > 0 && <SumRow label="Contas a pagar" value={d.bills} minus />}
         {d.save > 0 && <SumRow label="Guardar na caixinha" value={d.save} minus />}
-        {d.ahead > 0 && <SumRow label="O que os próximos recebimentos não cobrem" value={d.ahead} minus />}
+        {d.ahead > 0 && <SumRow label="O que os próximos recebimentos não cobrem, com a caixinha" value={d.ahead} minus />}
         {d.settled > 0 && <SumRow label="Gasto de hoje, já fora do saldo" value={d.settled} />}
         <SumRow label={`${d.short > 0 ? 'Falta' : 'Livre'} ${until(d)}`} value={d.start} strong />
         {d.short === 0 && <SumRow label={`Dividido por ${d.days} ${plural(d.days, 'dia', 'dias')}`} value={d.perDay} />}

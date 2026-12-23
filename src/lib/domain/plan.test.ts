@@ -335,13 +335,27 @@ describe('para onde vai o que sobra', () => {
   })
 
   it('o número de guardar é sempre o do plano; o resto da frase diz quando ou quanto já foi', () => {
-    const ver = (txs: Transaction[], month = '2026-12', today = '2026-12-22') => savingStatus(run(plano(1900, 1600), txs, { month }).view, today)
+    const ver = (txs: Transaction[], month = '2026-12', today = '2026-12-22') => savingStatus(run(plano(1900, 1600), txs, { month, today }).view, today)
     expect(ver([], '2027-01')).toEqual({ state: 'espera', text: 'Quando a comissão cair, 20 jan' })
     expect(ver([VENDAS])).toEqual({ state: 'agora', text: 'A comissão caiu, pode guardar' })
     expect(ver([VENDAS, guardou(100)])).toEqual({ state: 'parcial', text: 'Já foram R$ 100,00, faltam R$ 350,00' })
     expect(ver([VENDAS, guardou(450)])).toEqual({ state: 'feito', text: 'Feito' })
     expect(ver([VENDAS, guardou(700)])).toEqual({ state: 'feito', text: 'Feito: você guardou R$ 700,00' })
     expect(ver([VENDAS, guardou(100)], '2026-12', '2027-01-02')).toEqual({ state: 'passou', text: 'Você guardou R$ 100,00' })
+  })
+
+  it('em mês que passou, fica na conta o que não foi guardado', () => {
+    const jan = (txs: Transaction[]) => planFate(run(plano(1900, 1600), [VENDAS, ...txs], { today: '2027-01-02' }).view)
+    expect(jan([])).toMatchObject({ box: 0, stay: 600 })
+    expect(jan([guardou(100)])).toMatchObject({ box: 100, stay: 500 })
+  })
+
+  it('comissão atrasada não promete data; chegando uma parte, já pode guardar', () => {
+    const itens = [...plano(1900, 1600), item('bonus', 300, ['BONUS'], { kind: 'entrada', moment: 'comissao' })]
+    const ver = (txs: Transaction[], today: string) => savingStatus(run(itens, txs, { today }).view, today).text
+    expect(ver([], '2026-12-18')).toBe('Quando a comissão cair, 20 dez')
+    expect(ver([], '2026-12-28')).toBe('Quando a comissão cair')
+    expect(ver([VENDAS], '2026-12-22')).toBe('A comissão caiu, pode guardar')
   })
 
   it('guardou mais do que sobrava: o bloco da caixinha para onde o dinheiro acaba', () => {

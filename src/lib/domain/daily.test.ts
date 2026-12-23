@@ -144,6 +144,30 @@ describe('para gastar hoje', () => {
     })
   })
 
+  describe('marcado na mão, mas o banco já trouxe sem reconhecer', () => {
+    const rdb = saiu('Aplicação RDB', 2700, '2026-12-20', { nature: 'investimento' })
+    const marca = (item_id: string, date: string): PlanMark => ({ item_id, month: '2026-12', state: 'pago', amount: null, date })
+    const lido = (read_at: string, over: Partial<BankItem> = {}) => ({ ...banco[0], read_at, ...over }) as BankItem
+    const ver = (today: string, saldo: number, txs: Transaction[], marks: PlanMark[], banks: BankItem[], accounts = conta(saldo)) =>
+      dailySpend({ accounts, banks, plan: { plan: { items: [...ENTRADAS, comissao('Internet', 800)], links: [], marks }, txs, debts: [], cards: new Set(['cartao']), today } })
+
+    it('entrada e saída não contam duas vezes', () => {
+      const noite = [lido('2026-12-20T22:20:00.000Z')]
+      const joao = entrou('Joao da Silva', 1500, '2026-12-20')
+      expect(ver('2026-12-20', 4000, [SALARIO, joao], [marca('Vendas', '2026-12-20')], noite)).toMatchObject({ marked: 0, account: 4000 })
+      const loja = saiu('Loja Qualquer', 800, '2026-12-22')
+      expect(ver('2026-12-23', 200, [SALARIO, COMISSAO, rdb, loja], [marca('Internet', '2026-12-22')], [lido('2026-12-22T22:20:00.000Z')])).toMatchObject({ marked: 0, short: 0 })
+      // valor bem diferente é outro lançamento
+      expect(ver('2026-12-23', 1000, [SALARIO, COMISSAO, rdb, { ...loja, amount: 300 }], [marca('Internet', '2026-12-22')], [lido('2026-12-22T22:20:00.000Z')])).toMatchObject({ marked: -800 })
+    })
+
+    it('banco parado há semanas não segura a marca para sempre', () => {
+      const dois = [...conta(1000), { id: 'velha', item_id: 'b2', type: 'BANK', balance: 0 } as Account]
+      const bancos = [lido('2026-12-30T22:20:00.000Z'), lido('2026-12-08T22:20:00.000Z', { item_id: 'b2' })]
+      expect(ver('2026-12-31', 1000, [SALARIO, COMISSAO, rdb], [marca('Internet', '2026-12-22')], bancos, dois)).toMatchObject({ marked: 0 })
+    })
+  })
+
   describe('mês fora do comum', () => {
     const pulou = (item_id: string, month = '2026-12'): PlanMark => ({ item_id, month, state: 'pulado', amount: null, date: null })
     const guardou = (amount: number, date: string) => saiu('Aplicação RDB', amount, date, { nature: 'investimento' })
@@ -184,6 +208,15 @@ describe('para gastar hoje', () => {
       const semComissao = [SALARIO, guardou(1000, '2026-12-05')]
       const atrasada = [comissao('Fatura', 1800)]
       expect(dia('2027-01-01', 1000, atrasada, semComissao)!.start).toBe(dia('2026-12-31', 1000, atrasada, semComissao)!.start)
+    })
+
+    it('um vale pequeno em janeiro não apaga dezembro', () => {
+      const itens = [item('Vale', 300, { kind: 'entrada' }), item('Luz', 150)]
+      const txs = [SALARIO, COMISSAO, entrou('Vale', 300, '2026-12-04'), guardou(1000, '2026-12-21')]
+      const antes = dia('2027-01-01', 2500, itens, txs)!
+      const depois = dia('2027-01-02', 2800, itens, [...txs, entrou('Vale', 300, '2027-01-02')])!
+      expect([depois.bills, depois.save]).toEqual([antes.bills, antes.save])
+      expect(depois.start - antes.start).toBe(300)
     })
 
     it('em janeiro, tirar e guardar o mesmo valor não abate do que falta guardar', () => {

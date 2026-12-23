@@ -50,6 +50,11 @@ const c = toCents
 const isCommission = (s: PlanSide) => s.moment === 'comissao'
 
 const arrived = (s: PlanSide) => s.incomes.some((l) => l.state === 'pago')
+// o banco pode mostrar com uns dias e uns centavos de diferença
+const TWIN_DAYS = 7
+const TWIN_CENTS = 200
+// banco parado há mais que isso não segura a conta dos outros
+const STALE_DAYS = 1
 
 // O que ainda falta guardar neste mês. No começo do mês seguinte, o que entrou e saiu da caixinha depois da virada também vale.
 function toSave(view: PlanMonth, o: PlanInput, month: string): number {
@@ -60,14 +65,32 @@ function toSave(view: PlanMonth, o: PlanInput, month: string): number {
   return Math.max(0, c(view.save) - Math.max(0, saved))
 }
 
-// Marcado no Plano, anotado em Dívidas ou registrado sem dizer a conta: vale até o banco ser lido de novo num outro dia.
-function unread(l: PlanLine, byId: Map<string, Transaction>, read: string): number {
-  if (l.manual) return l.date && l.date >= read ? c(l.paid) : 0
-  return l.payments.reduce((s, p) => {
-    const t = p.transaction_id ? byId.get(p.transaction_id) : null
-    const unseen = !t || (t.source === 'manual' && !t.external_id && !t.account_id && !t.wallet_id)
-    return unseen && p.date >= read ? s + c(p.amount) : s
-  }, 0)
+// Marcado no Plano, anotado em Dívidas ou registrado sem dizer a conta: o saldo do banco ainda não mudou, então a
+// diferença entra na conta do dia. Vale até a leitura de um outro dia, ou até o banco mostrar um lançamento igual que
+// ninguém reconheceu (aí o saldo já sabe). Positivo = entrou.
+function markedCents(lines: PlanLine[], txs: Transaction[], banks: ReadonlySet<string>, read: string): number {
+  const byId = new Map(txs.map((t) => [t.id, t]))
+  const used = new Set(lines.flatMap((l) => l.payments.map((p) => p.transaction_id)))
+  const unknown = txs.filter((t) => t.account_id && banks.has(t.account_id) && (t.external_id || t.source !== 'manual') && t.status !== 'agendado' && t.nature !== 'investimento' && !used.has(t.id))
+  const seen = (type: Transaction['type'], cents: number, date: string) => {
+    const i = unknown.findIndex((t) => t.type === type && Math.abs(c(t.amount) - cents) <= TWIN_CENTS && Math.abs(diffDays(t.date, date)) <= TWIN_DAYS)
+    if (i >= 0) unknown.splice(i, 1)
+    return i >= 0
+  }
+  let total = 0
+  for (const l of lines) {
+    const income = l.item.kind === 'entrada'
+    // conta dividida: no banco aparece o valor cheio
+    const whole = (amount: number) => (l.item.match_amount !== null && l.expected > 0 ? Math.round((c(amount) * c(l.item.match_amount)) / c(l.expected)) : c(amount))
+    const told = l.manual
+      ? [{ date: l.date, amount: l.paid }]
+      : l.payments.filter((p) => {
+          const t = p.transaction_id ? byId.get(p.transaction_id) : null
+          return !t || (t.source === 'manual' && !t.external_id && !t.account_id && !t.wallet_id)
+        })
+    for (const p of told) if (p.date && p.date >= read && !seen(income ? 'receita' : 'despesa', whole(p.amount), p.date)) total += income ? c(p.amount) : -c(p.amount)
+  }
+  return total
 }
 
 export function dailySpend(o: DailyInput): Daily | null {
@@ -76,8 +99,8 @@ export function dailySpend(o: DailyInput): Daily | null {
   const month = monthKey(today)
   const planOf = o.planOf ?? ((m: string) => planMonth(o.plan, m))
   const views = Array.from({ length: MONTHS_AHEAD + 1 }, (_, i) => planOf(addMonths(month, i)))
-  // enquanto nada deste mês chegou, quem está valendo é o mês passado, com o que ficou em aberto nele
-  if (!views[0].sides.some(arrived)) views.unshift(planOf(addMonths(month, -1)))
+  // enquanto nenhum recebimento deste mês se completou, vale também o mês passado, com o que ficou em aberto nele
+  if (!views[0].sides.some((s) => s.received)) views.unshift(planOf(addMonths(month, -1)))
   const all = views.flatMap((v) => v.sides.map((side) => ({ side, old: v.month < month, save: isCommission(side) ? toSave(v, o.plan, month) : 0 })))
   const inHand = all.filter((x) => x.side.received)
   const coming = all.filter((x) => !x.side.received)
@@ -87,11 +110,11 @@ export function dailySpend(o: DailyInput): Daily | null {
 
   const now = accountsNow(o.accounts, o.banks, txs).filter((a) => a.type === 'BANK')
   const account = now.reduce((s, a) => s + c(a.balance), 0)
+  const banks = new Set(now.map((a) => a.id))
   // o banco lido há mais tempo: na dúvida, o dinheiro marcado como pago continua fora
-  const read = o.banks.filter((b) => b.read_at && now.some((a) => a.item_id === b.item_id)).map((b) => todayBR(new Date(b.read_at!))).sort()[0]
-  const byId = new Map(txs.map((t) => [t.id, t]))
-  const sumUnread = (list: PlanLine[]) => (read ? list.reduce((s, l) => s + unread(l, byId, read), 0) : 0)
-  const marked = all.reduce((s, x) => s + sumUnread(x.side.incomes) - sumUnread(x.side.bills), 0)
+  const reads = o.banks.filter((b) => b.read_at && now.some((a) => a.item_id === b.item_id)).map((b) => todayBR(new Date(b.read_at!))).sort()
+  const read = reads.find((d) => diffDays(d, reads[reads.length - 1]) <= STALE_DAYS)
+  const marked = read ? markedCents(all.flatMap((x) => [...x.side.incomes, ...x.side.bills]), txs, banks, read) : 0
   const bills = inHand.reduce((s, x) => s + c(x.side.toPay), 0)
 
   // Cada recebimento à frente paga as contas dele e o que manda guardar. Se um não cobre, a diferença sai de agora.
@@ -111,7 +134,6 @@ export function dailySpend(o: DailyInput): Daily | null {
   }
 
   const known = new Set(o.accounts.map((a) => a.id))
-  const banks = new Set(now.map((a) => a.id))
   const planned = new Set(views.flatMap((v) => v.sides).flatMap((s) => s.bills).flatMap((l) => l.payments.map((p) => p.transaction_id)))
   let spent = 0
   // já descontado do saldo; o anotado sem conta ainda não foi

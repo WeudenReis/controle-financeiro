@@ -38,6 +38,8 @@ describe('dias sem tirar', () => {
     expect(ver(txs, 3000, '2026-12-22')).toMatchObject({ days: 51, record: 51 })
     expect(ver(txs, 3045, '2026-12-22')).toMatchObject({ days: 51, record: 51 })
     expect(ver(txs, 6000, '2026-12-22')).toMatchObject({ days: 200, record: 200 })
+    // sobrou só o rendimento: não está vazia, e os dias contam da última retirada
+    expect(ver([guardou(5000, '2026-01-05'), tirou(5000, '2026-11-10')], 500, '2026-12-22')).toMatchObject({ days: 42 })
     // tirou tudo com o que rendeu
     expect(ver([guardou(200, '2026-06-01'), tirou(203, '2026-06-05')], 0, '2026-12-22')).toMatchObject({ days: 0, record: 4 })
   })
@@ -45,6 +47,9 @@ describe('dias sem tirar', () => {
   it('banco que não diz quanto há guardado fica fora da contagem', () => {
     const txs = [guardou(1000, '2026-06-01'), { ...guardou(2000, '2026-11-01'), account_id: 'outro' }]
     expect(vaultView(txs, aberto, 1000, '2026-12-22', new Set(['outro']))).toMatchObject({ days: 204, record: 204 })
+    // mas a retirada dele aparece na lista: é nela que se marca "era para tirar"
+    const saiu = { ...tirou(200, '2026-12-10', 'x'), account_id: 'outro' }
+    expect(vaultView([...txs, saiu], { since: '2026-12-01', ok: [] }, 1000, '2026-12-22', new Set(['outro']))).toMatchObject({ days: 204, owed: 200, withdrawals: [{ id: 'x' }] })
   })
 
   it('lista as retiradas da mais nova para a mais antiga', () => {

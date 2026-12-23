@@ -75,9 +75,9 @@ function before(days: Array<{ net: number }>, saved: number): number {
 // `saved` = quanto há guardado hoje, em reais. Com ele dá para refazer o caminho e saber quando a caixinha esvaziou.
 // `unknown` = contas de banco que não diz quanto há guardado: fora da contagem de dias.
 export function vaultView(txs: Transaction[], vault: Vault, saved: number, today: string, unknown: ReadonlySet<string> = new Set()): VaultView {
-  const list = moves(txs).filter((t) => t.date <= today && !(t.account_id && unknown.has(t.account_id)))
+  const list = moves(txs).filter((t) => t.date <= today)
   const meant = new Set(vault.ok)
-  const path = byDay(list, meant)
+  const path = byDay(list.filter((t) => !(t.account_id && unknown.has(t.account_id))), meant)
   let level = before(path, toCents(saved))
   let start: string | null = level >= EMPTY && path.length > 0 ? path[0].date : null
   let record = 0
@@ -87,6 +87,8 @@ export function vaultView(txs: Transaction[], vault: Vault, saved: number, today
     if (level < EMPTY) start = null
     else if (d.broke || !start) start = d.date
   }
+  // o que há hoje é do banco, não da conta acima: se há dinheiro, os dias contam desde o último movimento
+  if (!start && toCents(saved) >= EMPTY && path.length > 0) start = path[path.length - 1].date
   const days = start ? diffDays(start, today) : 0
   return {
     closed: vault.since !== null,

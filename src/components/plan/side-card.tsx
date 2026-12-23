@@ -57,7 +57,7 @@ export function SideCard({ side, view, today, flash, onOpen, onToggle, onCreate,
           </li>
         )}
         {last && carry > 0 && <Move icon={<ArrowCircleDown size={26} weight="fill" className="text-p-ink-2" aria-hidden />} label="Veio do 5º dia útil" value={carry} />}
-        {last && carry < 0 && <Move icon={<ArrowCircleUp size={26} weight="fill" className="text-p-ink-2" aria-hidden />} label="Cobre o 5º dia útil" value={-carry} />}
+        {last && carry < 0 && <Move icon={<ArrowCircleUp size={26} weight="fill" className="text-p-ink-2" aria-hidden />} label={side.income > 0 ? 'Cobre o 5º dia útil' : 'Faltou no 5º dia útil'} value={-carry} />}
         {side.bills.map((l) => (
           <Row key={l.item.id} line={l} month={month} flash={flash.has(l.item.id)} onOpen={onOpen} onToggle={onToggle} />
         ))}
@@ -91,7 +91,7 @@ function Fate({ side, view, today, onSaving }: { side: PlanSide; view: PlanMonth
   const waits = waitsCommission(view)
   const left = last ? stay : side.left
   const saving = savingStatus(view, today)
-  const over = view.month < today.slice(0, 7) || (!last && view.sides.some((s) => s.moment === 'comissao' && s.received))
+  const over = view.past || (!last && !waits && view.sides.some((s) => s.moment === 'comissao' && s.income > 0))
   // guardou a mais que o plano: o que ficou na conta já não segue a conta dele
   const beyond = last && view.saved > view.save
   const covers = carry < 0 && view.sides.some((s) => s.moment === 'comissao' && s.income > 0)

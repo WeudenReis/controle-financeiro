@@ -237,4 +237,14 @@ describe('aviso do cofre, de uma conferência à outra', () => {
     expect(await bater(em('2026-12-12', '09:00'))).toBe(1)
     expect(titulos()).toHaveLength(2)
   })
+
+  it('serviço de notificação fora do ar: tenta de novo no dia seguinte', async () => {
+    await saveBillNotices(db, { on: true, time: '09:00' }, em('2026-12-08', '10:00'))
+    await saiu('2026-12-08', em('2026-12-08', '19:20'))
+    falha = () => 503
+    for (const m of ['00', '01', '16']) expect(await bater(em('2026-12-09', `09:${m}`))).toBe(0)
+    falha = () => null
+    expect(await bater(em('2026-12-10', '09:00'))).toBe(1)
+    expect(await bater(em('2026-12-11', '09:00'))).toBe(0)
+  })
 })

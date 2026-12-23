@@ -87,7 +87,9 @@ export async function ringBills(db: Db, site: string, now: Date = new Date()): P
     const told = list.some((n, i) => n.topic === 'guardar' && results[i].sent > 0)
     await db.update(appMeta).set(merge({ last: today, ...(told && { saved: month }) })).where(row)
   }
-  if (!again) await db.update(appMeta).set(merge({ vault_at: now.toISOString() })).where(row)
+  // ninguém recebeu o do cofre: amanhã confere de novo desde o mesmo ponto
+  const lost = list.some((n, i) => n.topic === 'cofre' && results[i].sent === 0 && results[i].failed > 0)
+  if (!again) await db.update(appMeta).set(merge({ vault_at: (lost ? seen.from : now).toISOString() })).where(row)
   // mudou a hora ou desligou nesse meio tempo: vale o que ele escolheu
   await db
     .update(appMeta)

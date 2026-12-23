@@ -32,7 +32,7 @@ function Body({ view, today }: { view: PlanMonth; today: string }) {
         <SumRow label={view.left < 0 ? 'Falta no mês' : 'Sobra'} value={Math.abs(view.left)} strong />
         {view.save > 0 && <SumRow label="Guardar" value={fromCents(toCents(view.save) - toCents(view.owed))} minus />}
         {view.owed > 0 && <SumRow label="Devolver o que saiu do cofre" value={view.owed} minus />}
-        {view.save > 0 && extra === 0 && <SumRow label="Fica na conta" value={fromCents(toCents(view.left) - toCents(view.save))} strong />}
+        {view.save > 0 && extra === 0 && <SumRow label={view.past ? 'Ficaria na conta' : 'Fica na conta'} value={fromCents(toCents(view.left) - toCents(view.save))} strong />}
       </dl>
       {extra > 0 && view.save > 0 && (
         <p className="text-base">
