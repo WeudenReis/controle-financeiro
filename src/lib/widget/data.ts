@@ -3,7 +3,7 @@ import type { PlanMoment, Snapshot } from '@/types/finance'
 import { addMonths, monthKey } from '@/lib/domain/dates'
 import { dailySpend } from '@/lib/domain/daily'
 import { fromCents, toCents } from '@/lib/domain/money'
-import { planBlocks, planMonth, type PlanBlock, type PlanInput, type PlanSide } from '@/lib/domain/plan'
+import { planBlocks, planMonth, type PlanBlock, type PlanInput } from '@/lib/domain/plan'
 import { cardIds } from '@/lib/domain/summary'
 import { moneyPlaces, moneySides } from '@/lib/domain/wallets'
 
@@ -43,17 +43,18 @@ export function widgetData(snap: Snapshot, today: string): WidgetData {
   const input: PlanInput = { plan: snap.plan, txs: snap.transactions, debts: snap.debts, cards: cardIds(snap.accounts), today, vault: snap.vault }
   const month = monthKey(today)
   // o que já foi pago sai da frente e dá lugar ao próximo recebimento
-  const open: PlanSide[] = [month, addMonths(month, 1), addMonths(month, 2)]
-    .flatMap((m) => planMonth(input, m).sides)
-    .filter((s) => s.toPay > 0)
+  const open = [month, addMonths(month, 1), addMonths(month, 2)]
+    .map((m) => planMonth(input, m))
+    .flatMap((view) => view.sides.map((side) => ({ side, view })))
+    .filter((x) => x.side.toPay > 0)
     .slice(0, SIDES)
   return {
     today: dailySpend({ accounts: snap.accounts, banks: snap.banks, plan: input })?.left ?? null,
     account: account.total,
     saved: saved.total,
     wallets: wallets.map((w) => ({ label: w.label, amount: w.amount })),
-    sides: open.map((s) => ({ moment: s.moment, payday: s.payday, received: s.received, toPay: s.toPay, ...planBlocks(s) })),
-    bills: open.flatMap((s) =>
+    sides: open.map(({ side: s, view }) => ({ moment: s.moment, payday: s.payday, received: s.received, toPay: s.toPay, ...planBlocks(s, view) })),
+    bills: open.flatMap(({ side: s }) =>
       s.bills
         .map((l) => ({ id: `${s.payday}-${l.item.id}`, name: l.item.name, payday: s.payday, amount: fromCents(toCents(l.value) - toCents(l.paid)) }))
         .filter((b) => b.amount > 0),

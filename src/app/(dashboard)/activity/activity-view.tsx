@@ -18,6 +18,7 @@ import { clockTime } from '@/lib/client/relative-time'
 import { useFlashIds } from '@/lib/client/use-flash'
 import { useSnapshot } from '@/lib/client/use-snapshot'
 import { addDays, todayBR } from '@/lib/domain/dates'
+import { coverText } from '@/lib/domain/money'
 import type { Period } from '@/lib/domain/search'
 import { cn } from '@/lib/utils'
 
@@ -207,7 +208,7 @@ export function ActivityView() {
                         <Icon name={ICON[e.entity] ?? 'DotsThreeCircle'} size={24} />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-base">{e.summary}</p>
+                        <p className="text-base">{coverText(e.summary)}</p>
                         <p className="text-sm text-p-ink-2">
                           {clockTime(e.at)}
                           {e.device ? `, ${e.device}` : ''}

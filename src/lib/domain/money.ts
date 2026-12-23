@@ -25,6 +25,9 @@ export function setCovered(on: boolean) {
   covered = on
 }
 
+// Texto pronto que já traz o valor escrito (a Atividade vem assim do servidor)
+export const coverText = (text: string) => (covered ? text.replace(/R\$\s?-?\d[\d.]*(?:,\d{1,2})?/g, COVERED) : text)
+
 export function formatBRL(reais: number): string {
   return covered ? COVERED : plainBRL(reais)
 }

@@ -9,6 +9,7 @@ import { PageShell } from '@/components/layout/page-shell'
 import { ItemFormSheet, type ItemDraft } from '@/components/plan/item-form-sheet'
 import { LineSheet } from '@/components/plan/line-sheet'
 import { PlanTop } from '@/components/plan/plan-top'
+import { SaveSheet } from '@/components/plan/save-sheet'
 import { SideCard } from '@/components/plan/side-card'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -28,6 +29,7 @@ export function PlanView() {
   const [openId, setOpenId] = useState<string | null>(null)
   const [draft, setDraft] = useState<ItemDraft | null>(null)
   const [payDebt, setPayDebt] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
 
   const view = useMemo(() => planMonth?.(month) ?? null, [planMonth, month])
   const lines = useMemo(() => view?.sides.flatMap((s) => [...s.incomes, ...s.bills, ...s.reserves]) ?? [], [view])
@@ -50,7 +52,7 @@ export function PlanView() {
 
   if (isLoading || !data || !view || !planInput) {
     return (
-      <PageShell title="Plano" cover={<div className="h-[218px] lg:h-[118px]" aria-hidden />}>
+      <PageShell title="Plano" cover={<div className="h-[237px] lg:h-[115px]" aria-hidden />}>
         <div className="grid gap-4 lg:grid-cols-2 lg:gap-6" aria-busy="true" aria-label="Carregando">
           <Skeleton className="h-96" />
           <Skeleton className="h-96" />
@@ -89,7 +91,7 @@ export function PlanView() {
         items.length > 0 ? (
           <div className="flex flex-col gap-5 pt-2 lg:pt-0">
             {switcher('lg:hidden')}
-            <PlanTop view={view} />
+            <PlanTop view={view} today={today} onSaving={() => setSaving(true)} />
           </div>
         ) : undefined
       }
@@ -104,7 +106,7 @@ export function PlanView() {
         <div className="flex flex-col gap-4 lg:gap-6">
           <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
             {view.sides.map((s) => (
-              <SideCard key={`${s.moment}-${month}`} side={s} month={month} flash={flash} onOpen={setOpenId} onToggle={toggle} onCreate={create} />
+              <SideCard key={`${s.moment}-${month}`} side={s} view={view} today={today} flash={flash} onOpen={setOpenId} onToggle={toggle} onCreate={create} onSaving={() => setSaving(true)} />
             ))}
           </div>
         </div>
@@ -118,6 +120,7 @@ export function PlanView() {
         onEdit={(item) => setDraft({ item, kind: item.kind, moment: item.moment })}
         onPayDebt={setPayDebt}
       />
+      <SaveSheet view={view} today={today} open={saving} onClose={() => setSaving(false)} />
       <ItemFormSheet draft={draft} month={month} stacked={!!open} onClose={() => setDraft(null)} />
       <PaymentSheet debt={data.debts.find((d) => d.id === payDebt) ?? null} today={today} stacked={!!open} onClose={() => setPayDebt(null)} />
     </PageShell>

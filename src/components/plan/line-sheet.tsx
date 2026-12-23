@@ -16,6 +16,7 @@ import { useSnapshot } from '@/lib/client/use-snapshot'
 import { formatBRL, plainBRL, toCents } from '@/lib/domain/money'
 import { fold } from '@/lib/domain/normalize'
 import { planCandidates, type PlanInput, type PlanLine, type PlanMonth } from '@/lib/domain/plan'
+import { SPEND_NOTE } from './plan-utils'
 
 interface Props {
   line: PlanLine | null
@@ -36,7 +37,7 @@ export function LineSheet({ line, ...rest }: Props) {
 
 function statusText(l: PlanLine, view: PlanMonth, today: string): string {
   const income = l.item.kind === 'entrada'
-  if (l.item.kind === 'reserva') return 'Separado para gastar no período'
+  if (l.item.kind === 'reserva') return SPEND_NOTE[l.item.moment]
   if (l.state === 'pulado') return `Fora de ${monthName(view.month)}`
   if (l.state === 'parcial') return `Faltam ${formatBRL(l.expected - l.paid)}`
   if (l.state === 'pago') {

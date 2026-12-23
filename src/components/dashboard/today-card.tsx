@@ -6,10 +6,14 @@ import type { Snapshot } from '@/types/finance'
 import { MOMENT_LABEL } from '@/components/plan/plan-utils'
 import { BigMoney, Money } from '@/components/ui/money'
 import { Sheet } from '@/components/ui/sheet'
+import { SumRow } from '@/components/ui/sum-row'
 import { plural, shortDate } from '@/lib/client/format'
 import { whenLabel } from '@/lib/domain/bank-reads'
 import type { Daily } from '@/lib/domain/daily'
 import { cn } from '@/lib/utils'
+
+// sobrou quase nada para o dia: vale dizer que o dinheiro foi para a caixinha
+const TIGHT = 5
 
 const until = (d: Daily) => `até ${d.next.moment === 'salario' ? 'o' : 'a'} ${MOMENT_LABEL[d.next.moment].toLowerCase()}, ${shortDate(d.next.payday)}`
 
@@ -38,6 +42,7 @@ function Line({ d }: { d: Daily }) {
         Já foram <Money value={d.spent} /> de <Money value={d.perDay} />
       </>
     )
+  if (d.perDay === 0) return <>Tudo o que há na conta já tem destino</>
   return <>Por dia {until(d)}</>
 }
 
@@ -60,7 +65,7 @@ export function TodayCard({ daily: d, data, now, className }: { daily: Daily; da
         <span className="mt-2 block text-base text-p-ink-2">
           <Line d={d} />
         </span>
-        {d.left === 0 && d.extra > 0 && (
+        {d.extra > 0 && d.left < TIGHT && (
           <span className="mt-1 block text-base text-p-ink-2">
             Você guardou <Money value={d.extra} className="font-medium text-p-ink" /> além do plano
           </span>
@@ -73,19 +78,6 @@ export function TodayCard({ daily: d, data, now, className }: { daily: Daily; da
   )
 }
 
-function Row({ label, value, minus = false, strong = false }: { label: string; value: number; minus?: boolean; strong?: boolean }) {
-  return (
-    <div className={cn('flex items-baseline justify-between gap-4 py-2.5 text-base', strong && 'font-semibold')}>
-      <dt className="min-w-0">{label}</dt>
-      <dd className="shrink-0">
-        {minus && <span aria-label="menos">− </span>}
-        {value < 0 && <span aria-label="negativo">− </span>}
-        <Money value={Math.abs(value)} />
-      </dd>
-    </div>
-  )
-}
-
 // De onde sai o número, linha por linha
 function Sum({ d, data, now }: { d: Daily; data: Snapshot; now: Date }) {
   const read = data.banks.map((b) => b.read_at).filter((x): x is string => !!x).sort()[0]
@@ -93,16 +85,17 @@ function Sum({ d, data, now }: { d: Daily; data: Snapshot; now: Date }) {
     <div className="flex flex-col gap-4 pb-2">
       <BigMoney value={d.left} className="p-money-l block" />
       <dl className="p-divide">
-        <Row label="Na conta" value={d.account} />
-        {d.bills > 0 && <Row label="Contas a pagar" value={d.bills} minus />}
-        {d.save > 0 && <Row label="Guardar na caixinha" value={d.save} minus />}
-        {d.ahead > 0 && <Row label="O que os próximos recebimentos não cobrem" value={d.ahead} minus />}
-        {d.settled > 0 && <Row label="Gasto de hoje, já fora do saldo" value={d.settled} />}
-        <Row label={`${d.short > 0 ? 'Falta' : 'Livre'} ${until(d)}`} value={d.start} strong />
-        {d.short === 0 && <Row label={`Dividido por ${d.days} ${plural(d.days, 'dia', 'dias')}`} value={d.perDay} />}
-        {d.spent > 0 && <Row label="Gasto hoje" value={d.spent} minus />}
-        {d.spent > 0 && d.short === 0 && <Row label="Ainda dá hoje" value={d.left} strong />}
-        {d.tomorrow !== null && d.short === 0 && <Row label="Amanhã, por dia" value={d.tomorrow} />}
+        <SumRow label="Na conta" value={d.account} />
+        {d.marked !== 0 && <SumRow label="Marcado, o banco ainda não mostrou" value={Math.abs(d.marked)} minus={d.marked < 0} />}
+        {d.bills > 0 && <SumRow label="Contas a pagar" value={d.bills} minus />}
+        {d.save > 0 && <SumRow label="Guardar na caixinha" value={d.save} minus />}
+        {d.ahead > 0 && <SumRow label="O que os próximos recebimentos não cobrem" value={d.ahead} minus />}
+        {d.settled > 0 && <SumRow label="Gasto de hoje, já fora do saldo" value={d.settled} />}
+        <SumRow label={`${d.short > 0 ? 'Falta' : 'Livre'} ${until(d)}`} value={d.start} strong />
+        {d.short === 0 && <SumRow label={`Dividido por ${d.days} ${plural(d.days, 'dia', 'dias')}`} value={d.perDay} />}
+        {d.spent > 0 && <SumRow label="Gasto hoje" value={d.spent} minus />}
+        {d.spent > 0 && d.short === 0 && <SumRow label="Ainda dá hoje" value={d.left} strong />}
+        {d.tomorrow !== null && d.short === 0 && <SumRow label="Amanhã, por dia" value={d.tomorrow} />}
       </dl>
       {d.extra > 0 && (
         <p className="text-base">

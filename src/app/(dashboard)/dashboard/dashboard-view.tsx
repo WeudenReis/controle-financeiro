@@ -29,6 +29,7 @@ import { formatBRL } from '@/lib/domain/money'
 import { isScheduledBill } from '@/lib/domain/nature'
 import { normalizeDescription } from '@/lib/domain/normalize'
 import { pendingParties } from '@/lib/domain/organize'
+import { invoiceInPlan } from '@/lib/domain/plan'
 import { cardIds } from '@/lib/domain/summary'
 import type { Insight } from '@/lib/domain/types'
 import { moneyPlaces, openInvoices } from '@/lib/domain/wallets'
@@ -112,7 +113,7 @@ export function DashboardView() {
 
   if (isLoading || !data) {
     return (
-      <PageShell title="Início" heading={longDay(today)} cover={<div className="h-[330px] lg:h-[214px]" aria-hidden />}>
+      <PageShell title="Início" heading={longDay(today)} cover={<div className="h-[403px] lg:h-[234px]" aria-hidden />}>
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:gap-6" aria-busy="true" aria-label="Carregando">
           <Skeleton className="h-52 lg:col-span-7" />
           <Skeleton className="h-52 lg:col-span-5" />
@@ -152,7 +153,7 @@ export function DashboardView() {
         <div className="flex flex-col gap-6 pt-3 lg:grid lg:grid-cols-12 lg:items-end lg:gap-12 lg:pt-0">
           {data.accounts.length + data.wallets.length > 0 && (
             <div className="lg:col-span-6">
-              <MoneyPlaces places={money.places} total={money.total} invoices={openInvoices(data.accounts)} planned={!!snap.daily} vault={vault && <VaultLine view={vault} onOpen={() => setVaultOpen(true)} />} />
+              <MoneyPlaces places={money.places} total={money.total} invoices={openInvoices(data.accounts)} planned={!!snap.daily && !!snap.planInput && invoiceInPlan(snap.planInput, month)} vault={vault && <VaultLine view={vault} onOpen={() => setVaultOpen(true)} />} />
             </div>
           )}
           <div className="min-w-0 lg:col-span-6 lg:last:only:col-span-12">

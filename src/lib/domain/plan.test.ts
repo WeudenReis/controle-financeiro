@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Debt, Plan, PlanItem, Transaction } from '@/types/finance'
-import { fifthBusinessDay, planCandidates, planKeys, planMonth, suggestSaving, type PlanInput, type PlanLine } from './plan'
+import { savingStatus } from '@/components/plan/plan-utils'
+import { fifthBusinessDay, invoiceInPlan, planBlocks, planCandidates, planFate, planKeys, planMonth, suggestSaving, type PlanInput, type PlanLine } from './plan'
 
 let n = 0
 const tx = (date: string, description: string, amount: number, extra: Partial<Transaction> = {}): Transaction => ({
@@ -280,5 +281,83 @@ describe('o cofre no quanto guardar', () => {
     const txs = [vendas, caixinha('2026-12-20', 800, 'despesa'), caixinha('2026-12-21', 60, 'receita', 'netflix')]
     expect(ver(txs)).toMatchObject({ saved: 740 })
     expect(ver(txs, { since: null, ok: ['netflix'] })).toMatchObject({ save: 800, saved: 800 })
+  })
+
+  it('depois da virada, o mês que passou continua cobrando a devolução', () => {
+    const txs = [...base, caixinha('2026-12-10', 100, 'receita'), vendas, caixinha('2026-12-21', 600, 'despesa')]
+    const jan = (today: string) => run(ganhos, txs, { vault: fechado, month: '2026-12', today }).view
+    expect(jan('2026-12-31')).toMatchObject({ save: 900, saved: 600, owed: 100 })
+    expect(jan('2027-01-01')).toMatchObject({ save: 900, saved: 600, owed: 100 })
+  })
+
+  it('mês sem comissão: o que foi guardado conta desde o salário', () => {
+    const marks = [{ item_id: 'vendas', month: '2026-12', state: 'pulado' as const, amount: null, date: null }]
+    const txs = [tx('2026-12-04', 'Empresa', 2000, { type: 'receita' }), caixinha('2026-12-05', 300, 'despesa')]
+    expect(run(ganhos.slice(0, 2), txs, { plan: { marks } }).view).toMatchObject({ save: 1600, saved: 300 })
+  })
+})
+
+describe('para onde vai o que sobra', () => {
+  const plano = (salario: number, comissao: number) => [
+    item('salario', salario, ['EMPRESA'], { kind: 'entrada' }),
+    item('vendas', comissao, ['VENDAS'], { kind: 'entrada', moment: 'comissao' }),
+    item('aluguel', 1400, ['ALUGUEL']),
+    item('escola', 1100, ['ESCOLA'], { moment: 'comissao' }),
+    item('dia', 200, [], { kind: 'reserva' }),
+    item('dia2', 200, [], { kind: 'reserva', moment: 'comissao' }),
+  ]
+  const blocos = (view: ReturnType<typeof run>['view'], i: number) => planBlocks(view.sides[i], view).blocks.map((b) => [b.tone, b.cents])
+  const guardou = (amount: number) => tx('2026-12-21', 'Aplicação RDB', amount, { nature: 'investimento' })
+  const VENDAS = tx('2026-12-20', 'Vendas', 1600, { type: 'receita' })
+
+  it('o que sobra do 5º dia útil passa para a comissão, e só ela tem a parte da caixinha', () => {
+    const { view } = run(plano(1900, 1600), [], { month: '2027-01' })
+    expect(view.sides.map((s) => s.left)).toEqual([300, 300])
+    expect(view).toMatchObject({ left: 600, save: 450 })
+    expect(planFate(view)).toEqual({ carry: 300, box: 450, stay: 150 })
+    expect(blocos(view, 0)).toEqual([['open', 140000], ['reserve', 20000], ['left', 30000]])
+    expect(blocos(view, 1)).toEqual([['open', 110000], ['reserve', 20000], ['save', 45000], ['left', 15000]])
+  })
+
+  it('o que falta no 5º dia útil sai da comissão', () => {
+    const { view } = run(plano(1500, 2000), [], { month: '2027-01' })
+    expect(planFate(view)).toEqual({ carry: -100, box: 450, stay: 150 })
+    expect(planBlocks(view.sides[0], view).limit).toBeCloseTo(1500 / 1600)
+    expect(blocos(view, 1)).toEqual([['open', 10000], ['open', 110000], ['reserve', 20000], ['save', 45000], ['left', 15000]])
+    expect(planBlocks(view.sides[1], view).limit).toBeNull()
+  })
+
+  it('mês que não fecha não tem caixinha, e diz onde o dinheiro acaba', () => {
+    const { view } = run(plano(1500, 1000), [], { month: '2027-01' })
+    expect(planFate(view)).toEqual({ carry: -100, box: 0, stay: -400 })
+    expect(planBlocks(view.sides[1], view).limit).toBeCloseTo(1000 / 1400)
+    expect(savingStatus(view, '2027-01-02')).toMatchObject({ state: 'nada', text: 'Neste mês não dá para guardar' })
+  })
+
+  it('o número de guardar é sempre o do plano; o resto da frase diz quando ou quanto já foi', () => {
+    const ver = (txs: Transaction[], month = '2026-12', today = '2026-12-22') => savingStatus(run(plano(1900, 1600), txs, { month }).view, today)
+    expect(ver([], '2027-01')).toEqual({ state: 'espera', text: 'Quando a comissão cair, 20 jan' })
+    expect(ver([VENDAS])).toEqual({ state: 'agora', text: 'A comissão caiu, pode guardar' })
+    expect(ver([VENDAS, guardou(100)])).toEqual({ state: 'parcial', text: 'Já foram R$ 100,00, faltam R$ 350,00' })
+    expect(ver([VENDAS, guardou(450)])).toEqual({ state: 'feito', text: 'Feito' })
+    expect(ver([VENDAS, guardou(700)])).toEqual({ state: 'feito', text: 'Feito: você guardou R$ 700,00' })
+    expect(ver([VENDAS, guardou(100)], '2026-12', '2027-01-02')).toEqual({ state: 'passou', text: 'Você guardou R$ 100,00' })
+  })
+
+  it('guardou mais do que sobrava: o bloco da caixinha para onde o dinheiro acaba', () => {
+    const { view } = run(plano(1900, 1600), [VENDAS, guardou(900)])
+    expect(planFate(view)).toEqual({ carry: 300, box: 600, stay: 0 })
+    expect(planBlocks(view.sides[1], view).limit).toBeNull()
+  })
+})
+
+describe('a fatura está no plano?', () => {
+  const pagou = tx('2026-12-04', 'Pix para Banco Roxo S/A', 90, { nature: 'fatura' })
+  it('só quando alguma conta deste mês é de quem recebe a fatura', () => {
+    const tem = (items: PlanItem[], txs = [pagou]) => invoiceInPlan(run(items, txs).input, '2026-12')
+    expect(tem([item('luz', 100, ['LUZ DO SUL'])])).toBe(false)
+    expect(tem([item('cartao', 90, ['BANCO ROXO S A'])])).toBe(true)
+    expect(tem([item('cartao', 90, ['BANCO ROXO S A'], { until_month: '2026-11' })])).toBe(false)
+    expect(tem([item('cartao', 90, ['BANCO ROXO S A'])], [])).toBe(false)
   })
 })

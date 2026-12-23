@@ -471,13 +471,17 @@ export function planMonth(o: PlanInput, month: string): PlanMonth {
 
   const bills = sides.flatMap((s) => s.bills).filter((l) => l.state !== 'pulado')
   const left = fromCents(sides.reduce((s, x) => s + toCents(x.left), 0))
-  const commission = sides.find((s) => s.moment === 'comissao')
-  // marcada na mão, a data é a do toque e não a de quando chegou: vale a segunda parte do mês inteira
-  const since = commission?.received ? commission.incomes.map((l) => (l.manual ? `${month}-11` : l.date)).filter((d): d is string => d !== null).sort()[0] : undefined
+  // Conta o que foi guardado desde que a comissão começou a chegar. Mês sem comissão: desde o salário.
+  const from = sides.find((s) => s.moment === 'comissao' && s.incomes.some((l) => l.state !== 'pulado')) ?? sides[0]
+  // marcada na mão, a data é a do toque e não a de quando chegou: vale a parte do mês inteira
+  const since = from.incomes
+    .map((l) => (l.state !== 'pago' ? null : l.manual ? `${month}-${from.moment === 'comissao' ? '11' : '01'}` : l.date))
+    .filter((d): d is string => d !== null)
+    .sort()[0] as string | undefined
+  const end = `${month}-${daysInMonth(month)}`
   const meant = new Set(o.vault?.ok)
   let savedC = 0
   if (since) {
-    const end = `${month}-${daysInMonth(month)}`
     for (const t of o.txs) {
       if (t.nature !== 'investimento' || t.status === 'agendado' || t.date < since || t.date > end || meant.has(t.id)) continue
       savedC += t.type === 'despesa' ? toCents(t.amount) : -toCents(t.amount)
@@ -485,8 +489,8 @@ export function planMonth(o: PlanInput, month: string): PlanMonth {
   }
   // O que saiu do cofre volta na comissão, sem passar do que sobra. Tirado depois dela, aumenta o que falta guardar.
   const base = toCents(suggestSaving(left))
-  const closed = o.vault?.since && month === monthKey(o.today) ? o.vault : null
-  const hole = closed ? owedCents(o.txs, closed, since ? addDays(since, -1) : o.today) + Math.max(0, -savedC) : 0
+  const closed = o.vault?.since && month <= monthKey(o.today) ? o.vault : null
+  const hole = closed ? owedCents(o.txs, closed, since ? addDays(since, -1) : end < o.today ? end : o.today) + Math.max(0, -savedC) : 0
   const save = Math.min(base + hole, Math.max(base, toCents(left)))
   return {
     month,
@@ -501,6 +505,15 @@ export function planMonth(o: PlanInput, month: string): PlanMonth {
   }
 }
 
+// O plano tem uma conta para pagar a fatura? (o nome de quem já recebeu a fatura está em alguma conta deste mês)
+export function invoiceInPlan(o: PlanInput, month: string): boolean {
+  const paid = o.txs.filter((t) => t.nature === 'fatura' && t.type === 'despesa' && !(t.account_id && o.cards.has(t.account_id)))
+  const ids = new Set(paid.map((t) => t.id))
+  const keys = Array.from(new Set(paid.flatMap(planKeys)))
+  const linked = new Set(o.plan.links.filter((l) => l.item_id && ids.has(l.transaction_id)).map((l) => l.item_id))
+  return o.plan.items.some((i) => i.kind === 'conta' && runsIn(i, month) && (linked.has(i.id) || i.match.some((m) => keys.some((k) => sameParty(k, m)))))
+}
+
 // Lançamentos do mês (e do fim do anterior) que ainda não são de nenhuma conta, do valor mais perto para o mais longe
 export function planCandidates(o: PlanInput, view: PlanMonth, line: PlanLine): Transaction[] {
   const used = new Set(view.sides.flatMap((s) => [...s.incomes, ...s.bills]).flatMap((l) => l.payments.map((p) => p.transaction_id)))
@@ -513,9 +526,28 @@ export function planCandidates(o: PlanInput, view: PlanMonth, line: PlanLine): T
     .sort((a, b) => Math.abs(toCents(a.amount) - target) - Math.abs(toCents(b.amount) - target) || b.date.localeCompare(a.date))
 }
 
+// ───────────── para onde vai o que sobra ─────────────
+
+// A caixinha é uma vez por mês, na comissão: o que sobra do 5º dia útil espera na conta até lá, e o que falta
+// nele sai dela. Por isso o destino é um só para o mês.
+export interface PlanFate {
+  // o que passa do 5º dia útil para a comissão; negativo = ela cobre o que faltou
+  carry: number
+  // fica na conta depois de guardar; negativo = falta no mês
+  stay: number
+  // o que a caixinha leva, sem passar do que sobra
+  box: number
+}
+
+export function planFate(view: PlanMonth): PlanFate {
+  const left = toCents(view.left)
+  const box = Math.min(Math.max(toCents(view.save), toCents(view.saved)), Math.max(0, left))
+  return { carry: view.sides[0].left, stay: fromCents(left - box), box: fromCents(box) }
+}
+
 // ───────────── a barra do recebimento, em blocos ─────────────
 
-export type BlockTone = 'paid' | 'open' | 'reserve' | 'left'
+export type BlockTone = 'paid' | 'open' | 'reserve' | 'save' | 'left'
 
 export interface PlanBlock {
   key: string
@@ -525,8 +557,12 @@ export interface PlanBlock {
 
 // O dinheiro do recebimento repartido: um bloco por conta, do tamanho do valor.
 // `limit` = onde o dinheiro acaba (0 a 1), quando as contas passam do que entra.
-export function planBlocks(side: PlanSide): { blocks: PlanBlock[]; limit: number | null } {
+export function planBlocks(side: PlanSide, view: PlanMonth): { blocks: PlanBlock[]; limit: number | null } {
   const blocks: PlanBlock[] = []
+  const last = side.moment === 'comissao'
+  const fate = planFate(view)
+  const carry = last ? toCents(fate.carry) : 0
+  if (carry < 0) blocks.push({ key: 'antes', cents: -carry, tone: view.sides[0].toPay > 0 ? 'open' : 'paid' })
   for (const l of side.bills) {
     const paid = toCents(l.paid)
     if (paid > 0) blocks.push({ key: `${l.item.id}-p`, cents: paid, tone: 'paid' })
@@ -534,6 +570,9 @@ export function planBlocks(side: PlanSide): { blocks: PlanBlock[]; limit: number
   }
   for (const l of side.reserves) blocks.push({ key: l.item.id, cents: toCents(l.value), tone: 'reserve' })
   const out = blocks.reduce((s, b) => s + b.cents, 0)
-  if (side.left > 0) blocks.push({ key: 'sobra', cents: toCents(side.left), tone: 'left' })
-  return { blocks, limit: side.left < 0 && out > 0 ? toCents(side.income) / out : null }
+  const have = toCents(side.income) + Math.max(0, carry)
+  const box = last ? toCents(fate.box) : 0
+  if (box > 0) blocks.push({ key: 'caixinha', cents: box, tone: 'save' })
+  if (have - out - box > 0) blocks.push({ key: 'sobra', cents: have - out - box, tone: 'left' })
+  return { blocks, limit: have < out && out > 0 ? have / out : null }
 }

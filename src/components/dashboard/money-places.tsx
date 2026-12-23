@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 
 // Em cima, os dois números que importam: o guardado e o que está na conta para usar.
 // Embaixo, o que fica fora dos dois (carteira), a fatura que ainda vai sair e o total.
-// `vault` = a linha do cofre, embaixo do guardado. `planned` = a fatura já está no plano, e quem avisa do que falta é o
+// `vault` = a linha do cofre, embaixo do guardado. `planned` = a fatura é uma conta do plano, e quem avisa do que falta é o
 // "Para gastar hoje".
 export function MoneyPlaces({ places, total, invoices, vault, planned = false }: { places: MoneyPlace[]; total: number; invoices: number; vault?: React.ReactNode; planned?: boolean }) {
   const { saved, account, wallets } = moneySides(places)

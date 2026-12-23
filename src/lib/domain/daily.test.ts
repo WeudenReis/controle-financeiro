@@ -112,7 +112,85 @@ describe('para gastar hoje', () => {
   })
 
   it('a conta da folha fecha: conta - contas - guardar - depois + gasto de hoje', () => {
-    const d = dia('2026-12-22', 1234.56, [item('Aluguel', 700), comissao('Internet', 99.9)], [SALARIO, COMISSAO, saiu('Aluguel', 700, '2026-12-05'), saiu('Mercado', 37.41, '2026-12-22')])!
-    expect(Math.round((d.account - d.bills - d.save - d.ahead + d.settled) * 100)).toBe(Math.round(d.start * 100))
+    const d = dia('2026-12-22', 4234.56, [item('Aluguel', 700), comissao('Internet', 99.9)], [SALARIO, COMISSAO, saiu('Aluguel', 700, '2026-12-05'), saiu('Mercado', 37.41, '2026-12-22')])!
+    expect(Math.round((d.account + d.marked - d.bills - d.save - d.ahead + d.settled) * 100)).toBe(Math.round(d.start * 100))
+  })
+
+  describe('o que o dono já disse e o banco ainda não mostrou', () => {
+    const rdb = (amount: number) => saiu('Aplicação RDB', amount, '2026-12-20', { nature: 'investimento' })
+    const base = [SALARIO, COMISSAO]
+    const marca = (item_id: string, date: string | null): PlanMark => ({ item_id, month: '2026-12', state: 'pago', amount: null, date })
+
+    it('"Já paguei" não libera o dinheiro da conta', () => {
+      const contas = [comissao('Internet', 800)]
+      const antes = dia('2026-12-22', 1000, contas, [...base, rdb(2700)])!
+      expect(antes).toMatchObject({ bills: 800, marked: 0, start: 200 })
+      expect(dia('2026-12-22', 1000, contas, [...base, rdb(2700)], [marca('Internet', '2026-12-22')])).toMatchObject({ bills: 0, marked: -800, start: 200, perDay: antes.perDay })
+      // a leitura de outro dia já trouxe o saldo sem ele
+      expect(dia('2026-12-22', 200, contas, [...base, rdb(2700)], [marca('Internet', '2026-12-20')])).toMatchObject({ marked: 0, start: 200 })
+    })
+
+    it('"Já recebi" soma o que ainda não caiu no saldo', () => {
+      const d = dia('2026-12-22', 600, [], [SALARIO, rdb(2800)], [marca('Vendas', '2026-12-22')])!
+      expect(d).toMatchObject({ marked: 1500, start: 2100, short: 0 })
+    })
+
+    it('registrado sem dizer a conta vale igual; com a conta, o saldo de agora já sabe', () => {
+      const contas = [comissao('Internet', 100)]
+      const solto = saiu('Internet', 100, '2026-12-22', { source: 'manual', external_id: null, account_id: null })
+      expect(dia('2026-12-22', 1000, contas, [...base, rdb(3000), solto])).toMatchObject({ marked: -100, spent: 0, start: 900 })
+      const naConta = { ...solto, account_id: 'acc-bank', created_at: '2026-12-22T15:00:00.000Z' }
+      expect(dia('2026-12-22', 1000, contas, [...base, rdb(3000), naConta])).toMatchObject({ account: 900, marked: 0, start: 900 })
+    })
+  })
+
+  describe('mês fora do comum', () => {
+    const pulou = (item_id: string, month = '2026-12'): PlanMark => ({ item_id, month, state: 'pulado', amount: null, date: null })
+    const guardou = (amount: number, date: string) => saiu('Aplicação RDB', amount, date, { nature: 'investimento' })
+
+    it('comissão que não vem não leva as contas dela junto', () => {
+      const d = dia('2026-12-10', 1500, [comissao('Fatura', 800)], [SALARIO, guardou(1000, '2026-12-05')], [pulou('Vendas')])!
+      expect(d).toMatchObject({ days: 28, ahead: 800, start: 700, perDay: 25, next: { payday: '2027-01-07' } })
+      expect(dia('2026-12-20', 1500, [comissao('Fatura', 800)], [SALARIO, guardou(1000, '2026-12-05')], [pulou('Vendas')])).toMatchObject({ start: 700, late: null })
+    })
+
+    it('plano só com comissão: a de novembro não soma com a de dezembro', () => {
+      const so = (today: string, saldo: number, txs: Transaction[]) => dailySpend({ accounts: conta(saldo), banks: banco, plan: { plan: { items: [ENTRADAS[1]], links: [], marks: [] }, txs, debts: [], cards: new Set(['cartao']), today } })
+      const nov = entrou('Vendas', 1500, '2026-11-20')
+      expect(so('2026-12-22', 1500, [nov, COMISSAO])).toMatchObject({ save: 1200, start: 300, short: 0 })
+      // antes da de dezembro, quem vale é a de novembro
+      expect(so('2026-12-10', 1500, [nov])).toMatchObject({ save: 1200, start: 300 })
+    })
+
+    it('comissão recebida em parte: o guardado já conta', () => {
+      const bonus = comissao('Bonus', 500, { kind: 'entrada' })
+      const txs = [SALARIO, COMISSAO, guardou(3200, '2026-12-21')]
+      expect(dia('2026-12-22', 300, [bonus], txs)).toMatchObject({ short: 0, start: 300, late: 'comissao' })
+      expect(dia('2026-12-22', 300, [bonus], txs, [pulou('Bonus')])).toMatchObject({ short: 0, start: 300, late: null })
+    })
+
+    it('guardar nunca faz faltar: leva só o que há', () => {
+      expect(dia('2026-12-22', 1000, [comissao('Internet', 400)], [SALARIO, COMISSAO])).toMatchObject({ bills: 400, save: 600, start: 0, short: 0, left: 0 })
+      expect(dia('2026-12-22', 300, [comissao('Internet', 400)], [SALARIO, COMISSAO])).toMatchObject({ bills: 400, save: 0, start: -100, short: 100 })
+    })
+
+    it('a virada do mês não apaga o que ficou em aberto', () => {
+      const contas = [item('Luz', 150), comissao('Internet', 100)]
+      const txs = [SALARIO, COMISSAO, guardou(2600, '2026-12-21')]
+      const fim = dia('2026-12-31', 1000, contas, txs)!
+      const virou = dia('2027-01-01', 1000, contas, txs)!
+      expect([fim.bills, virou.bills, fim.start, virou.start]).toEqual([250, 250, 750, 750])
+      // a comissão atrasada também não: as contas dela continuam por pagar
+      const semComissao = [SALARIO, guardou(1000, '2026-12-05')]
+      const atrasada = [comissao('Fatura', 1800)]
+      expect(dia('2027-01-01', 1000, atrasada, semComissao)!.start).toBe(dia('2026-12-31', 1000, atrasada, semComissao)!.start)
+    })
+
+    it('em janeiro, tirar e guardar o mesmo valor não abate do que falta guardar', () => {
+      const txs = [SALARIO, COMISSAO, guardou(1000, '2026-12-21')]
+      const antes = dia('2027-01-03', 2500, [], txs)!
+      const depois = dia('2027-01-03', 2500, [], [...txs, saiu('Resgate RDB', 1000, '2027-01-02', { nature: 'investimento', type: 'receita' }), guardou(1000, '2027-01-02')])!
+      expect([antes.save, depois.save]).toEqual([1800, 1800])
+    })
   })
 })

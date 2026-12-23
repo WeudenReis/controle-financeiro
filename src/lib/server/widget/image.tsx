@@ -22,7 +22,7 @@ const INK_2 = 'rgba(238, 242, 238, 0.68)'
 const LINE = 'rgba(238, 242, 238, 0.16)'
 const OUT = '#e08a84'
 // `left` é o champagne da marca com transparência: sobre o verde dá a mesma cor, e na tela tingida não se confunde com o pago
-const TONE: Record<BlockTone, string> = { paid: '#5fbf8f', open: 'rgba(238, 242, 238, 0.24)', reserve: 'rgba(238, 242, 238, 0.5)', left: 'rgba(255, 219, 158, 0.76)' }
+const TONE: Record<BlockTone, string> = { paid: '#5fbf8f', open: 'rgba(238, 242, 238, 0.24)', reserve: 'rgba(238, 242, 238, 0.5)', save: 'rgba(255, 219, 158, 0.76)', left: 'rgba(238, 242, 238, 0.5)' }
 
 // Phosphor, peso fill
 const ICON = {

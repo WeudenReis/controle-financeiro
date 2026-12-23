@@ -1,9 +1,9 @@
 // Quanto dá para gastar hoje sem faltar para as contas até o próximo recebimento. Função pura, com os números do Plano.
 import type { Account, BankItem, Transaction } from '@/types/finance'
 import { accountsNow } from './bank-reads'
-import { addDays, addMonths, diffDays, monthKey } from './dates'
+import { addDays, addMonths, diffDays, monthKey, todayBR } from './dates'
 import { fromCents, toCents } from './money'
-import { planMonth, type PlanInput, type PlanMonth, type PlanSide } from './plan'
+import { planMonth, type PlanInput, type PlanLine, type PlanMonth, type PlanSide } from './plan'
 
 export interface Daily {
   // o que dá por dia, de hoje até a véspera do próximo recebimento
@@ -19,8 +19,10 @@ export interface Daily {
   next: { moment: PlanSide['moment']; payday: string }
   // recebimento que já devia ter caído e ainda não apareceu
   late: PlanSide['moment'] | null
-  // a conta, em partes: conta - contas - guardar - depois + gasto de hoje = o que há para dividir
+  // a conta, em partes: conta + marcado - contas - guardar - depois + gasto de hoje = o que há para dividir
   account: number
+  // pago ou recebido que só o dono disse: o saldo do banco ainda não mudou (negativo = já saiu)
+  marked: number
   bills: number
   save: number
   ahead: number
@@ -28,7 +30,7 @@ export interface Daily {
   settled: number
   // o que há para gastar de hoje até lá
   start: number
-  // falta para as contas (o que há ficou negativo)
+  // falta para as contas (guardar nunca faz faltar: só leva o que há)
   short: number
   // guardado neste recebimento além do que o plano pedia, e quanto daria por dia com ele
   extra: number
@@ -47,11 +49,25 @@ const c = toCents
 
 const isCommission = (s: PlanSide) => s.moment === 'comissao'
 
-// O que ainda falta guardar neste mês. No começo do mês seguinte, o que foi guardado depois da virada também vale.
-function toSave(view: PlanMonth, txs: Transaction[], month: string): number {
-  let missing = c(view.save) - c(view.saved)
-  if (view.month < month) for (const t of txs) if (t.nature === 'investimento' && t.status !== 'agendado' && t.type === 'despesa' && monthKey(t.date) === month) missing -= c(t.amount)
-  return Math.max(0, missing)
+const arrived = (s: PlanSide) => s.incomes.some((l) => l.state === 'pago')
+
+// O que ainda falta guardar neste mês. No começo do mês seguinte, o que entrou e saiu da caixinha depois da virada também vale.
+function toSave(view: PlanMonth, o: PlanInput, month: string): number {
+  const meant = new Set(o.vault?.ok)
+  let saved = c(view.saved)
+  if (view.month < month)
+    for (const t of o.txs) if (t.nature === 'investimento' && t.status !== 'agendado' && monthKey(t.date) === month && !meant.has(t.id)) saved += t.type === 'despesa' ? c(t.amount) : -c(t.amount)
+  return Math.max(0, c(view.save) - Math.max(0, saved))
+}
+
+// Marcado no Plano, anotado em Dívidas ou registrado sem dizer a conta: vale até o banco ser lido de novo num outro dia.
+function unread(l: PlanLine, byId: Map<string, Transaction>, read: string): number {
+  if (l.manual) return l.date && l.date >= read ? c(l.paid) : 0
+  return l.payments.reduce((s, p) => {
+    const t = p.transaction_id ? byId.get(p.transaction_id) : null
+    const unseen = !t || (t.source === 'manual' && !t.external_id && !t.account_id && !t.wallet_id)
+    return unseen && p.date >= read ? s + c(p.amount) : s
+  }, 0)
 }
 
 export function dailySpend(o: DailyInput): Daily | null {
@@ -60,30 +76,38 @@ export function dailySpend(o: DailyInput): Daily | null {
   const month = monthKey(today)
   const planOf = o.planOf ?? ((m: string) => planMonth(o.plan, m))
   const views = Array.from({ length: MONTHS_AHEAD + 1 }, (_, i) => planOf(addMonths(month, i)))
-  const all = views.flatMap((v) => v.sides.map((side) => ({ side, save: isCommission(side) ? toSave(v, txs, month) : 0 })))
-  // antes do salário, quem está valendo é a comissão do mês passado
-  if (!views[0].sides[0].received) {
-    const before = planOf(addMonths(month, -1))
-    views.unshift(before)
-    for (const side of before.sides.filter(isCommission)) all.unshift({ side, save: toSave(before, txs, month) })
-  }
+  // enquanto nada deste mês chegou, quem está valendo é o mês passado, com o que ficou em aberto nele
+  if (!views[0].sides.some(arrived)) views.unshift(planOf(addMonths(month, -1)))
+  const all = views.flatMap((v) => v.sides.map((side) => ({ side, old: v.month < month, save: isCommission(side) ? toSave(v, o.plan, month) : 0 })))
   const inHand = all.filter((x) => x.side.received)
-  const coming = all.filter((x) => !x.side.received && c(x.side.income) > 0 && monthKey(x.side.payday) >= month)
-  const nextOne = coming.find((x) => x.side.payday > today)
+  const coming = all.filter((x) => !x.side.received)
+  const isIncome = (x: { side: PlanSide }) => c(x.side.income) > 0
+  const nextOne = coming.find((x) => isIncome(x) && x.side.payday > today)
   if (!nextOne) return null
 
   const now = accountsNow(o.accounts, o.banks, txs).filter((a) => a.type === 'BANK')
   const account = now.reduce((s, a) => s + c(a.balance), 0)
+  // o banco lido há mais tempo: na dúvida, o dinheiro marcado como pago continua fora
+  const read = o.banks.filter((b) => b.read_at && now.some((a) => a.item_id === b.item_id)).map((b) => todayBR(new Date(b.read_at!))).sort()[0]
+  const byId = new Map(txs.map((t) => [t.id, t]))
+  const sumUnread = (list: PlanLine[]) => (read ? list.reduce((s, l) => s + unread(l, byId, read), 0) : 0)
+  const marked = all.reduce((s, x) => s + sumUnread(x.side.incomes) - sumUnread(x.side.bills), 0)
   const bills = inHand.reduce((s, x) => s + c(x.side.toPay), 0)
-  const save = inHand.reduce((s, x) => s + x.save, 0)
 
   // Cada recebimento à frente paga as contas dele e o que manda guardar. Se um não cobre, a diferença sai de agora.
-  let run = 0
-  let lowest = 0
-  for (const x of coming) {
-    const due = x.side.incomes.reduce((s, l) => s + c(l.value) - c(l.paid), 0)
-    run += due - c(x.side.toPay) - c(x.side.reserve) - x.save
-    lowest = Math.min(lowest, run)
+  const uncovered = (withSave: boolean) => {
+    let run = 0
+    let lowest = 0
+    for (const x of coming) {
+      const due = x.side.incomes.reduce((s, l) => s + c(l.value) - c(l.paid), 0)
+      // o dia a dia até o próximo recebimento é justamente o que está sendo dividido
+      const living = x.side.payday < nextOne.side.payday ? 0 : c(x.side.reserve)
+      run += due - c(x.side.toPay) - living - (withSave ? x.save : 0)
+      // dinheiro atrasado do mês passado não serve de folga para o que vem depois
+      if (x.old) run = Math.min(0, run)
+      lowest = Math.min(lowest, run)
+    }
+    return 0 - lowest
   }
 
   const known = new Set(o.accounts.map((a) => a.id))
@@ -103,12 +127,17 @@ export function dailySpend(o: DailyInput): Daily | null {
   settled = Math.max(0, settled)
 
   const days = Math.max(1, diffDays(today, nextOne.side.payday))
-  const start = account - bills - save + lowest + settled
+  // primeiro as contas; guardar leva só o que sobrar delas
+  const must = uncovered(false)
+  const free = account + marked - bills - must + settled
+  const save = Math.min(inHand.reduce((s, x) => s + x.save, 0), Math.max(0, free))
+  const ahead = must + Math.min(uncovered(true) - must, Math.max(0, free - save))
+  const start = account + marked - bills - save - ahead + settled
   const perDay = Math.max(0, Math.floor(start / days))
   const after = start - spent
-  const running = views.filter((v) => v.sides.some((s) => isCommission(s) && s.received)).pop()
+  const running = views.filter((v) => v.sides.some((s) => isCommission(s) && arrived(s))).pop()
   const extra = running ? Math.max(0, c(running.saved) - c(running.save)) : 0
-  const late = coming.find((x) => x.side.payday <= today)
+  const late = coming.find((x) => isIncome(x) && x.side.payday <= today)
   return {
     perDay: fromCents(perDay),
     spent: fromCents(spent),
@@ -119,9 +148,10 @@ export function dailySpend(o: DailyInput): Daily | null {
     next: { moment: nextOne.side.moment, payday: nextOne.side.payday },
     late: late?.side.moment ?? null,
     account: fromCents(account),
+    marked: fromCents(marked),
     bills: fromCents(bills),
     save: fromCents(save),
-    ahead: fromCents(-lowest),
+    ahead: fromCents(ahead),
     settled: fromCents(settled),
     start: fromCents(start),
     short: fromCents(Math.max(0, -start)),

@@ -25,37 +25,67 @@ export interface VaultView {
 // abaixo disso a caixinha está vazia: passar dias sem tirar o que não existe não conta
 const EMPTY = 1000
 
-const moves = (txs: Transaction[]) =>
-  txs.filter((t) => t.nature === 'investimento' && t.status !== 'agendado').sort((a, b) => a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+const cents = (t: Transaction) => (t.type === 'despesa' ? toCents(t.amount) : -toCents(t.amount))
+const moves = (txs: Transaction[]) => txs.filter((t) => t.nature === 'investimento' && t.status !== 'agendado').sort((a, b) => a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+
+// O banco não diz a ordem dentro do dia: o que conta é como o dia terminou.
+function byDay(list: Transaction[], meant: ReadonlySet<string>) {
+  const days = new Map<string, { date: string; net: number; broke: boolean }>()
+  for (const t of list) {
+    const d = days.get(t.date) ?? { date: t.date, net: 0, broke: false }
+    d.net += cents(t)
+    d.broke ||= t.type === 'receita' && !meant.has(t.id)
+    days.set(t.date, d)
+  }
+  return Array.from(days.values())
+}
 
 // Quanto falta para o cofre voltar ao maior valor que já teve desde que foi fechado (centavos).
 export function owedCents(txs: Transaction[], vault: Vault, until: string): number {
-  if (!vault.since) return 0
+  const { since } = vault
+  if (!since) return 0
   const meant = new Set(vault.ok)
   let level = 0
   let peak = 0
-  for (const t of moves(txs)) {
-    if (t.date <= vault.since || t.date > until || meant.has(t.id)) continue
-    level += t.type === 'despesa' ? toCents(t.amount) : -toCents(t.amount)
+  for (const d of byDay(moves(txs).filter((t) => t.date > since && t.date <= until && !meant.has(t.id)), meant)) {
+    level += d.net
     peak = Math.max(peak, level)
   }
   return peak - level
 }
 
+// O que os lançamentos não explicam é rendimento, se for pouco perto do que passou por ali, ou dinheiro mais antigo que eles.
+const YIELD = 0.15
+
+function before(days: Array<{ net: number }>, saved: number): number {
+  let run = 0
+  let low = 0
+  let high = 0
+  for (const d of days) {
+    run += d.net
+    low = Math.min(low, run)
+    high = Math.max(high, run)
+  }
+  // para nunca ter saído mais do que havia
+  const need = -low
+  const rest = saved - run - need
+  return need + (rest > (high - low) * YIELD ? rest : 0)
+}
+
 // `saved` = quanto há guardado hoje, em reais. Com ele dá para refazer o caminho e saber quando a caixinha esvaziou.
-export function vaultView(txs: Transaction[], vault: Vault, saved: number, today: string): VaultView {
-  const list = moves(txs).filter((t) => t.date <= today)
+// `unknown` = contas de banco que não diz quanto há guardado: fora da contagem de dias.
+export function vaultView(txs: Transaction[], vault: Vault, saved: number, today: string, unknown: ReadonlySet<string> = new Set()): VaultView {
+  const list = moves(txs).filter((t) => t.date <= today && !(t.account_id && unknown.has(t.account_id)))
   const meant = new Set(vault.ok)
-  const delta = (t: Transaction) => (t.type === 'despesa' ? toCents(t.amount) : -toCents(t.amount))
-  let level = toCents(saved) - list.reduce((s, t) => s + delta(t), 0)
-  let start: string | null = level >= EMPTY && list.length > 0 ? list[0].date : null
+  const path = byDay(list, meant)
+  let level = before(path, toCents(saved))
+  let start: string | null = level >= EMPTY && path.length > 0 ? path[0].date : null
   let record = 0
-  for (const t of list) {
-    const broke = t.type === 'receita' && !meant.has(t.id)
-    if (broke && start) record = Math.max(record, diffDays(start, t.date))
-    level += delta(t)
+  for (const d of path) {
+    if (d.broke && start) record = Math.max(record, diffDays(start, d.date))
+    level += d.net
     if (level < EMPTY) start = null
-    else if (broke || !start) start = t.date
+    else if (d.broke || !start) start = d.date
   }
   const days = start ? diffDays(start, today) : 0
   return {

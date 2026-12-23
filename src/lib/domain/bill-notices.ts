@@ -42,15 +42,23 @@ function dueNotice(topic: 'amanha' | 'hoje', list: Due[], path: string): BillNot
     : { topic, title: `${day}: ${list.length} contas, ${totalOf(list)}`, body: namesOf(list), path }
 }
 
+// Do cofre só é novidade o que apareceu entre a conferência anterior e esta: cada retirada avisa uma vez só.
+export interface Seen {
+  from: Date
+  to?: Date
+}
+
 // a leitura do banco pode atrasar um dia ou dois; retirada mais velha que isso não é novidade
 const VAULT_DAYS = 3
 
-function vaultNotice({ vault, transactions }: Source, today: string, newSince: Date): BillNotice | null {
+function vaultNotice({ vault, transactions }: Source, today: string, seen: Seen): BillNotice | null {
   if (!vault?.since) return null
   const from = addDays(today, -VAULT_DAYS)
-  const fresh = transactions.filter(
-    (t) => t.nature === 'investimento' && t.type === 'receita' && t.status !== 'agendado' && t.date > vault.since! && t.date >= from && !vault.ok.includes(t.id) && Date.parse(t.created_at) >= newSince.getTime(),
-  )
+  const fresh = transactions.filter((t) => {
+    if (t.nature !== 'investimento' || t.type !== 'receita' || t.status === 'agendado' || t.date <= vault.since! || t.date < from || vault.ok.includes(t.id)) return false
+    const at = Date.parse(t.created_at)
+    return at >= seen.from.getTime() && (!seen.to || at < seen.to.getTime())
+  })
   if (fresh.length === 0) return null
   const owed = owedCents(transactions, vault, today)
   return {
@@ -61,8 +69,7 @@ function vaultNotice({ vault, transactions }: Source, today: string, newSince: D
   }
 }
 
-// `newSince` = a conferência anterior: do cofre, só fala do que apareceu depois dela
-export function billNotices(snap: Source, today: string, newSince: Date = instant(addDays(today, -1), '00:00')): BillNotice[] {
+export function billNotices(snap: Source, today: string, seen: Seen = { from: instant(addDays(today, -1), '00:00') }): BillNotice[] {
   const cards = cardIds(snap.accounts)
   const plans = new Map<string, PlanMonth>()
   const planOf = (month: string) => {
@@ -99,7 +106,7 @@ export function billNotices(snap: Source, today: string, newSince: Date = instan
   if (commission?.received && missing > 0 && openBills(commission).length === 0)
     out.push({ topic: 'guardar', title: `Guarde ${formatBRL(fromCents(missing))} na caixinha`, body: month.saved > 0 ? `Já foram ${formatBRL(month.saved)} neste mês.` : 'As contas da comissão estão pagas.', path: '/plan' })
 
-  const vault = vaultNotice(snap, today, newSince)
+  const vault = vaultNotice(snap, today, seen)
   if (vault) out.push(vault)
   return out
 }

@@ -25,7 +25,7 @@ export interface ItemDraft {
   moment: PlanMoment
 }
 
-const NOUN: Record<PlanKind, string> = { entrada: 'entrada', conta: 'conta', reserva: 'reserva' }
+const NOUN: Record<PlanKind, string> = { entrada: 'entrada', conta: 'conta', reserva: 'gasto do dia a dia' }
 const MAX_KEYS = 12
 const MONTHS_AHEAD = 24
 const LOOK_BACK = 120

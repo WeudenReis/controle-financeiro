@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PushInfo } from '@/types/finance'
 import { createTestDb, setDbForTests, type Db } from './db/client'
-import { appMeta, planItems, planMarks, pushDevices } from './db/schema'
+import { appMeta, planItems, planMarks, pushDevices, transactions } from './db/schema'
 
 const enviados: { title: string; body: string; navigate: string; tag: string }[] = []
 const validades: number[] = []
@@ -27,6 +27,7 @@ import { PUT as gravar } from '@/app/api/push/bills/route'
 import { GET as avisos } from '@/app/api/push/route'
 import { getBillNotices, ringBills, saveBillNotices } from './bill-notices'
 import { createPlanItem, setPlanMark } from './repo/plan'
+import { changeVault } from './repo/settings'
 import * as fotografia from './repo/snapshot'
 
 const SITE = 'https://poupi.exemplo'
@@ -189,5 +190,51 @@ describe('aviso das contas', () => {
     const r = await tocar(new Request(`${SITE}/api/cron/reminders`, { method: 'POST', headers: { authorization: 'Bearer segredo-do-relogio-de-teste' } }), none)
     expect(r.status).toBe(200)
     expect(await r.json()).toEqual({ rung: 0, sent: 0, bills: 0 })
+  })
+})
+
+describe('aviso do cofre, de uma conferência à outra', () => {
+  // o banco trouxe a retirada nesta hora
+  const saiu = (date: string, visto: Date) => db.insert(transactions).values({ description: 'Resgate RDB', amount_cents: 12000, type: 'receita', category: 'Outros', date, nature: 'investimento', source: 'pluggy', created_at: visto })
+  const titulos = () => enviados.map((n) => n.title)
+  beforeEach(async () => {
+    await db.delete(transactions)
+    await changeVault(db, () => ({ since: '2026-12-01', ok: [] }))
+  })
+  afterAll(async () => {
+    await db.delete(transactions)
+    await changeVault(db, () => ({ since: null, ok: [] }))
+  })
+
+  it('trocar para uma hora mais cedo não repete o mesmo aviso', async () => {
+    await saveBillNotices(db, { on: true, time: '21:00' }, em('2026-12-10', '10:00'))
+    await saiu('2026-12-10', em('2026-12-10', '19:20'))
+    expect(await bater(em('2026-12-10', '21:00'))).toBe(1)
+    await saveBillNotices(db, { on: true, time: '09:00' }, em('2026-12-10', '21:30'))
+    expect(await bater(em('2026-12-11', '09:00'))).toBe(0)
+    expect(titulos()).toEqual(['Saíram R$ 120,00 do cofre'])
+  })
+
+  it('trocar para uma hora mais tarde não perde a retirada que chegou no meio', async () => {
+    await saveBillNotices(db, { on: true, time: '09:00' }, em('2026-12-08', '10:00'))
+    await saiu('2026-12-08', em('2026-12-08', '19:20'))
+    expect(await bater(em('2026-12-09', '09:00'))).toBe(1)
+    await saveBillNotices(db, { on: true, time: '21:00' }, em('2026-12-09', '10:00'))
+    await saiu('2026-12-09', em('2026-12-09', '19:20'))
+    expect(await bater(em('2026-12-09', '21:00'))).toBe(0)
+    expect(await bater(em('2026-12-10', '21:00'))).toBe(1)
+    expect(titulos()).toEqual(['Saíram R$ 120,00 do cofre', 'Saíram R$ 120,00 do cofre'])
+  })
+
+  it('relógio atrasado ou parado um dia: nem repete, nem perde', async () => {
+    await saveBillNotices(db, { on: true, time: '09:00' }, em('2026-12-08', '10:00'))
+    await saiu('2026-12-09', em('2026-12-09', '10:30'))
+    expect(await bater(em('2026-12-09', '11:00'))).toBe(1)
+    expect(await bater(em('2026-12-10', '09:00'))).toBe(0)
+    await saiu('2026-12-10', em('2026-12-10', '19:20'))
+    // voltou só às 16h: passou da hora, fica para o dia seguinte
+    expect(await bater(em('2026-12-11', '16:00'))).toBe(0)
+    expect(await bater(em('2026-12-12', '09:00'))).toBe(1)
+    expect(titulos()).toHaveLength(2)
   })
 })

@@ -33,6 +33,20 @@ describe('dias sem tirar', () => {
     expect(ver([], 900, '2026-12-11')).toMatchObject({ days: 0, record: 0, withdrawals: [] })
   })
 
+  it('rendimento não faz a caixinha vazia contar dias; dinheiro antigo conta', () => {
+    const txs = [guardou(200, '2026-06-01'), tirou(200, '2026-06-05'), guardou(3000, '2026-11-01')]
+    expect(ver(txs, 3000, '2026-12-22')).toMatchObject({ days: 51, record: 51 })
+    expect(ver(txs, 3045, '2026-12-22')).toMatchObject({ days: 51, record: 51 })
+    expect(ver(txs, 6000, '2026-12-22')).toMatchObject({ days: 200, record: 200 })
+    // tirou tudo com o que rendeu
+    expect(ver([guardou(200, '2026-06-01'), tirou(203, '2026-06-05')], 0, '2026-12-22')).toMatchObject({ days: 0, record: 4 })
+  })
+
+  it('banco que não diz quanto há guardado fica fora da contagem', () => {
+    const txs = [guardou(1000, '2026-06-01'), { ...guardou(2000, '2026-11-01'), account_id: 'outro' }]
+    expect(vaultView(txs, aberto, 1000, '2026-12-22', new Set(['outro']))).toMatchObject({ days: 204, record: 204 })
+  })
+
   it('lista as retiradas da mais nova para a mais antiga', () => {
     const v = ver([guardou(500, '2026-10-01'), tirou(50, '2026-11-10', 'a'), tirou(20, '2026-11-15', 'b')], 430, '2026-12-22', { since: null, ok: ['a'] })
     expect(v.withdrawals.map((w) => [w.id, w.meant])).toEqual([['b', false], ['a', true]])
@@ -56,5 +70,9 @@ describe('devolver', () => {
     expect(owedCents([...txs, guardou(300, '2026-12-15')], fechado('2026-12-01'), '2026-12-22')).toBe(0)
     // só até o dia pedido
     expect(owedCents(txs, fechado('2026-12-01'), '2026-12-09')).toBe(20000)
+  })
+
+  it('tirar e guardar no mesmo dia não vira dívida, em qualquer ordem que o banco mande', () => {
+    for (const [a, b] of [['1', '2'], ['2', '1']]) expect(owedCents([tirou(500, '2026-12-10', a), guardou(500, '2026-12-10', b)], fechado('2026-12-01'), '2026-12-22')).toBe(0)
   })
 })

@@ -23,7 +23,8 @@ export function useVault(data: Snapshot | undefined, today: string): VaultView |
     const boxes = data?.banks.filter((b) => b.invested !== null) ?? []
     if (!data || boxes.length === 0) return null
     const saved = boxes.reduce((s, b) => s + (b.invested ?? 0), 0)
-    const view = vaultView(data.transactions, data.vault, saved, today)
+    const known = new Set(boxes.map((b) => b.item_id))
+    const view = vaultView(data.transactions, data.vault, saved, today, new Set(data.accounts.filter((a) => !known.has(a.item_id)).map((a) => a.id)))
     // nunca teve nada guardado: ainda não há cofre
     return saved === 0 && view.withdrawals.length === 0 ? null : view
   }, [data, today])
