@@ -3,7 +3,7 @@
 // Estado do app: um snapshot (GET /api/snapshot) em SWR, com contas derivadas memorizadas e ações
 // com atualização otimista. Toda tela lê daqui; nenhuma conta de análise é refeita na tela.
 import { useMemo } from 'react'
-import useSWR, { mutate as globalMutate } from 'swr'
+import useSWR from 'swr'
 import type {
   Account,
   Board,
@@ -43,6 +43,7 @@ import type { GoalProgress, Insight, MonthPoint, MonthSummary, Recurrence, Upcom
 import { toast } from '@/components/ui/toast'
 import { useDiscreet } from './discreet'
 import { api, ApiError, type CardInput, type CardPatch, type GoalPatch, type WalletCheckin } from './api'
+import { createWriter, type Write } from './write'
 
 export const SNAPSHOT_KEY = '/api/snapshot'
 
@@ -166,41 +167,15 @@ export function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : 'Algo deu errado. Tente de novo.'
 }
 
-interface Run<R> {
-  optimistic?: (s: Snapshot) => Snapshot
-  request: () => Promise<R>
-  // troca o dado provisório pelo que o servidor devolveu
-  commit?: (s: Snapshot, r: R) => Snapshot
-}
+const write = createWriter<Snapshot>(SNAPSHOT_KEY, 'Os dados ainda estão carregando. Tente de novo em instantes.')
 
-function needSnapshot(s: Snapshot | undefined): Snapshot {
-  if (!s) throw new Error('Os dados ainda estão carregando. Tente de novo em instantes.')
-  return s
-}
-
-async function run<R>({ optimistic, request, commit }: Run<R>): Promise<R> {
-  let result: R | undefined
+async function run<R>(w: Write<Snapshot, R>): Promise<R> {
   try {
-    await globalMutate<Snapshot>(
-      SNAPSHOT_KEY,
-      async (current) => {
-        const cur = needSnapshot(current)
-        result = await request()
-        // sem `commit`, mantém o resultado otimista (devolver `cur` traria de volta o estado antigo por um instante)
-        return commit ? commit(cur, result) : optimistic ? optimistic(cur) : cur
-      },
-      {
-        optimisticData: optimistic ? (current) => optimistic(needSnapshot(current)) : undefined,
-        rollbackOnError: true,
-        populateCache: true,
-        revalidate: true,
-      },
-    )
+    return await write(w)
   } catch (e) {
     toast.error(errorMessage(e))
     throw e
   }
-  return result as R
 }
 
 let tmpSeq = 0
@@ -308,7 +283,6 @@ export const snapshotActions = {
     return run({
       optimistic: (s) => syncWallets(s, { ...s, transactions: s.transactions.filter((t) => t.id !== id) }),
       request: () => api.transactions.remove(id),
-      commit: (s) => syncWallets(s, { ...s, transactions: s.transactions.filter((t) => t.id !== id) }),
     })
   },
 
@@ -349,18 +323,15 @@ export const snapshotActions = {
 
   // decision null = apaga a decisão do dono (volta à detecção automática)
   setRecurrence(input: { key: string; decision: 'sim' | 'nao' | null; label?: string | null }) {
-    // sem `commit` a tela voltava ao estado antigo até a revalidação chegar: a mesma troca vale nos dois momentos
-    const apply = (s: Snapshot): Snapshot => ({
-      ...s,
-      recurrence_overrides: [
-        ...s.recurrence_overrides.filter((o) => o.key !== input.key),
-        ...(input.decision ? [{ key: input.key, decision: input.decision, label: input.label ?? null }] : []),
-      ],
-    })
     return run({
-      optimistic: apply,
+      optimistic: (s) => ({
+        ...s,
+        recurrence_overrides: [
+          ...s.recurrence_overrides.filter((o) => o.key !== input.key),
+          ...(input.decision ? [{ key: input.key, decision: input.decision, label: input.label ?? null }] : []),
+        ],
+      }),
       request: () => api.recurrences.set(input),
-      commit: (s) => apply(s),
     })
   },
 
@@ -459,7 +430,7 @@ export const snapshotActions = {
       wallets: s.wallets.filter((w) => w.id !== id),
       transactions: s.transactions.map((t) => (t.wallet_id === id ? { ...t, wallet_id: null } : t)),
     })
-    return run({ optimistic: unlink, request: () => api.wallets.remove(id), commit: (s) => unlink(s) })
+    return run({ optimistic: unlink, request: () => api.wallets.remove(id) })
   },
 
   // "Quanto entrou e quanto tem agora?": o servidor registra as entradas e a diferença como gasto
