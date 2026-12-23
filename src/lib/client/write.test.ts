@@ -91,6 +91,34 @@ describe('escrita otimista', () => {
     }
   })
 
+  it('quem gravou não espera pela outra, e a recusada sai da tela na hora', async () => {
+    const slow = defer<{ id: string; v: number }>()
+    const first = add('t0', 2, slow.promise)
+    await expect(add('t1', 3, Promise.resolve({ id: 'r1', v: 3 }))).resolves.toEqual({ id: 'r1', v: 3 })
+    await expect(add('t2', 9, Promise.reject(new Error('recusada')))).rejects.toThrow('recusada')
+    expect(shown(key)).toBe('a=1 t0=2 r1=3')
+    slow.ok({ id: 'r0', v: 2 })
+    await first
+    await vi.waitFor(() => expect(shown(key)).toBe('a=1 r0=2 r1=3'))
+  })
+
+  it('resposta que a tela não sabe usar não trava as próximas', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const broken = (tmp: string) =>
+      write({
+        optimistic: (s) => ({ rows: [...s.rows, { id: tmp, v: 2 }] }),
+        request: async () => null as unknown as { id: string },
+        commit: (s, r) => ({ rows: s.rows.map((x) => (x.id === tmp ? { id: r.id, v: 2 } : x)) }),
+      })
+    await Promise.all([broken('t0'), add('t1', 3, Promise.resolve({ id: 'r1', v: 3 }))])
+    expect(shown(key)).toBe('a=1 t0=2 r1=3')
+    await broken('t2')
+    await add('t3', 4, Promise.resolve({ id: 'r3', v: 4 }))
+    expect(shown(key)).toBe('a=1 t0=2 r1=3 t2=2 r3=4')
+    expect(quiet).toHaveBeenCalled()
+    quiet.mockRestore()
+  })
+
   it('sem os dados ainda, avisa e não manda nada', async () => {
     const send = vi.fn(async () => 1)
     const blank = createWriter<List>('/vazia', 'ainda carregando')

@@ -14,8 +14,20 @@ export interface Write<S, R> {
 const PATIENCE = 8000
 
 interface Op<S> {
-  apply: (s: S) => S
+  // o provisório e, depois da resposta, a troca dele pelo dado do servidor
+  steps: ((s: S) => S)[]
   sending: Promise<void> | null
+}
+
+// Um passo com defeito não derruba os outros: o SWR ficaria sem saber que a gravação acabou e
+// recusaria toda leitura até recarregar. A leitura que vem em seguida corrige a tela.
+function step<S>(s: S, apply: (s: S) => S): S {
+  try {
+    return apply(s)
+  } catch (e) {
+    console.error(e)
+    return s
+  }
 }
 
 export function createWriter<S>(key: string, notReady: string) {
@@ -23,11 +35,12 @@ export function createWriter<S>(key: string, notReady: string) {
   // a cópia sem nenhuma das gravações de `ops`; o SWR recusa leituras enquanto há gravação a caminho
   let base: S | undefined
   let last = 0
-  const replay = () => ops.reduce((s, op) => op.apply(s), base as S)
+  const replay = () => ops.reduce((s, op) => op.steps.reduce(step, s), base as S)
 
   return function write<R>({ optimistic = (s) => s, request, commit }: Write<S, R>): Promise<R> {
     const turn = ++last
-    const op: Op<S> = { apply: optimistic, sending: null }
+    const op: Op<S> = { steps: [optimistic], sending: null }
+    const others = () => ops.some((o) => o !== op && o.sending)
     const drop = () => {
       ops = ops.filter((o) => o !== op)
     }
@@ -40,12 +53,18 @@ export function createWriter<S>(key: string, notReady: string) {
           op.sending = request().then(
             (r) => {
               result = r
-              if (commit) op.apply = (s) => commit(optimistic(s), r)
               op.sending = null
+              if (commit) op.steps.push((s) => commit(s, r))
+              // quem chamou não espera pelas outras
+              if (others()) resolve(r)
+              // chegou depois de a tela já ter desistido de esperar: só uma leitura nova mostra
+              if (!ops.includes(op)) void mutate(key)
             },
             (e) => {
               drop()
               reject(e)
+              // ainda há outra a caminho: redesenha já sem a que falhou
+              if (others()) void write({ request: async () => undefined })
             },
           )
           await op.sending

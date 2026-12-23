@@ -119,17 +119,19 @@ async function read(): Promise<PushView> {
 }
 
 let saving: Promise<unknown> = Promise.resolve()
+let choice = 0
 
 export function usePush() {
   const { data, mutate: reload } = useSWR(KEY, read, { revalidateOnFocus: true })
-  // a tela mostra a escolha na hora; as gravações vão em fila, e a última é a que fica
+  // a tela mostra a escolha na hora; as gravações vão em fila, e das que esperam só a última é mandada
   const saveBills = async (bills: BillNoticeSettings) => {
+    const turn = ++choice
     const show = () => reload((v) => v && { ...v, bills }, { revalidate: false })
     void show()
-    const mine = (saving = saving.catch(() => undefined).then(() => api.push.bills(bills)))
+    const mine = (saving = saving.catch(() => undefined).then(() => (turn === choice ? api.push.bills(bills) : undefined)))
     try {
       await mine
-      if (saving === mine) await show()
+      if (turn === choice) await show()
     } catch (e) {
       await reload()
       throw e
